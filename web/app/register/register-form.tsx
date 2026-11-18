@@ -12,7 +12,7 @@ import { BrandLogo } from "@/components/app/brand-logo";
 const TX = {
   ID: {
     headline: "Mulai Layani Pelanggan Hari Ini",
-    sub: "Buat akun ChatCepat gratis dan satukan semua channel obrolan bisnis Anda dalam hitungan menit.",
+    sub: "Buat akun {brand} gratis dan satukan semua channel obrolan bisnis Anda dalam hitungan menit.",
     f1: "Trial Pro 14 hari gratis, tanpa kartu kredit",
     f2: "AI agent siap 24 jam",
     f3: "Data aman & terisolasi",
@@ -42,7 +42,7 @@ const TX = {
   },
   EN: {
     headline: "Start Serving Customers Today",
-    sub: "Create a free ChatCepat account and unify all your business chat channels in minutes.",
+    sub: "Create a free {brand} account and unify all your business chat channels in minutes.",
     f1: "14-day free Pro trial, no credit card",
     f2: "24/7 AI agent",
     f3: "Secure, isolated data",
@@ -94,6 +94,8 @@ export default function RegisterForm({
   const [shake, setShake] = useState(false);
   const [pending, start] = useTransition();
   const t = TX[lang];
+  // Nama brand dari pengaturan website (platform_settings).
+  const brand = (siteName || "ChatCepat").trim();
 
   function validate() {
     const e: Errors = {};
@@ -140,7 +142,7 @@ export default function RegisterForm({
     <div className="grid min-h-dvh lg:grid-cols-[60fr_40fr]">
       <BrandShowcase
         headline={t.headline}
-        sub={t.sub}
+        sub={t.sub.replace("{brand}", brand)}
         features={features}
         trust={t.trust}
         logoUrl={logoUrl}

@@ -18,7 +18,7 @@ const TX = {
     f3: "Otomasi & chatbot",
     trust: "Dipercaya oleh 1.000+ UMKM Indonesia",
     welcome: "Selamat Datang Kembali ",
-    wsub: "Masuk ke akun ChatCepat Anda",
+    wsub: "Masuk ke akun {brand} Anda",
     email: "Email",
     emailPh: "nama@email.com",
     password: "Password",
@@ -41,7 +41,7 @@ const TX = {
     f3: "Automation & chatbot",
     trust: "Trusted by 1,000+ Indonesian SMBs",
     welcome: "Welcome Back ",
-    wsub: "Sign in to your ChatCepat account",
+    wsub: "Sign in to your {brand} account",
     email: "Email",
     emailPh: "name@email.com",
     password: "Password",
@@ -68,6 +68,8 @@ export default function LoginForm({ logoUrl, siteName }: { logoUrl?: string | nu
   const [shake, setShake] = useState(false);
   const [pending, start] = useTransition();
   const t = TX[lang];
+  // Nama brand dari pengaturan website (platform_settings).
+  const brand = (siteName || "ChatCepat").trim();
 
   function validate() {
     const e: { email?: string; password?: string } = {};
@@ -158,7 +160,7 @@ export default function LoginForm({ logoUrl, siteName }: { logoUrl?: string | nu
             {t.welcome}
             <span className="inline-block origin-[70%_70%] animate-wave">👋</span>
           </h2>
-          <p className="mt-1.5 text-sm text-muted-foreground">{t.wsub}</p>
+          <p className="mt-1.5 text-sm text-muted-foreground">{t.wsub.replace("{brand}", brand)}</p>
 
           {/* Email */}
           <div className="mt-8">

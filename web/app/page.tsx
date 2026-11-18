@@ -1,5 +1,6 @@
 import { listActivePlans } from "@/lib/billing-actions";
-import { getPublicWebSettings } from "@/lib/web-settings-server";
+import { getPublicWebSettings, siteBaseUrl } from "@/lib/web-settings-server";
+import { SiteJsonLd, SiteTracking } from "@/components/landing/site-meta";
 import { ScrollProgress } from "@/components/landing/scroll-progress";
 import { FloatingActions } from "@/components/landing/floating-actions";
 import { Navbar } from "@/components/landing/navbar";
@@ -43,8 +44,10 @@ export default async function Home() {
         <Faq />
         <CtaBand />
       </main>
-      <Footer logoUrl={ws.logoUrl} siteName={ws.siteName} />
-      <FloatingActions whatsapp={ws.social?.whatsapp} />
+      <Footer ws={ws} />
+      <FloatingActions whatsapp={ws.social.whatsapp} siteName={ws.siteName} />
+      <SiteJsonLd ws={ws} baseUrl={siteBaseUrl()} />
+      <SiteTracking ws={ws} />
     </div>
   );
 }

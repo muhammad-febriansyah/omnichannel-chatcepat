@@ -27,7 +27,7 @@ export function Navbar({ logoUrl, siteName }: { logoUrl?: string | null; siteNam
     <ResizableNavbar>
       {/* Desktop */}
       <NavBody>
-        <Link href="/" aria-label="ChatCepat beranda" className="relative z-20 shrink-0">
+        <Link href="/" aria-label={`${siteName || "ChatCepat"} beranda`} className="relative z-20 shrink-0">
           <BrandLogo logoUrl={logoUrl} siteName={siteName} variant="dark" size={28} />
         </Link>
         <NavItems items={NAV_ITEMS} />
@@ -50,7 +50,7 @@ export function Navbar({ logoUrl, siteName }: { logoUrl?: string | null; siteNam
       {/* Mobile */}
       <MobileNav>
         <MobileNavHeader>
-          <Link href="/" aria-label="ChatCepat beranda" className="shrink-0">
+          <Link href="/" aria-label={`${siteName || "ChatCepat"} beranda`} className="shrink-0">
             <BrandLogo logoUrl={logoUrl} siteName={siteName} variant="dark" size={26} />
           </Link>
           <MobileNavToggle isOpen={open} onClick={() => setOpen((v) => !v)} />

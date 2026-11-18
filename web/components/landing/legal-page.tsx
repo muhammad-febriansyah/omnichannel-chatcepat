@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getPublicWebSettings } from "@/lib/web-settings-server";
 import { Navbar } from "@/components/landing/navbar";
 import { Footer } from "@/components/landing/footer";
+import { SiteTracking } from "@/components/landing/site-meta";
 
 export type LegalLang = "id" | "en";
 
@@ -119,7 +120,8 @@ export async function LegalPage({
           </p>
         </div>
       </main>
-      <Footer logoUrl={ws.logoUrl} siteName={ws.siteName} />
+      <Footer ws={ws} />
+      <SiteTracking ws={ws} />
     </div>
   );
 }

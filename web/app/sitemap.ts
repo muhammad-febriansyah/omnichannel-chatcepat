@@ -1,15 +1,16 @@
 import type { MetadataRoute } from "next";
+import { siteBaseUrl } from "@/lib/web-settings-server";
 
-const base = process.env.APP_BASE_URL ?? "http://localhost:3000";
-
-// Hanya halaman publik (landing). Area app di-gate auth → tidak diindeks.
+// Hanya halaman publik. Area app di-gate auth → tidak diindeks.
 export default function sitemap(): MetadataRoute.Sitemap {
+  const base = siteBaseUrl();
+  const now = new Date();
   return [
-    {
-      url: base,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 1,
-    },
+    { url: base, lastModified: now, changeFrequency: "weekly", priority: 1 },
+    { url: `${base}/contact`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${base}/register`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${base}/privacy`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${base}/terms`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${base}/data-deletion`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
   ];
 }

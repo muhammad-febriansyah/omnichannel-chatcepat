@@ -32,6 +32,7 @@ from .referral import (
     ReferralPayout,
     ReferralSettings,
 )
+from .platform_settings import PlatformSettings
 
 __all__ = [
     "Base",
@@ -67,4 +68,5 @@ __all__ = [
     "Referral",
     "ReferralPayout",
     "ReferralCommission",
+    "PlatformSettings",
 ]

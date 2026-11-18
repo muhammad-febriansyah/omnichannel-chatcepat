@@ -709,6 +709,20 @@ export const referralSettings = pgTable("referral_settings", {
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 });
 
+// Branding situs publik (landing/login/kontak). Satu baris global (id = 1), diedit admin platform.
+export const platformSettings = pgTable("platform_settings", {
+	id: smallint().default(1).primaryKey().notNull(),
+	webSettings: jsonb("web_settings").default({}).notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updatedBy: uuid("updated_by"),
+}, (table) => [
+	foreignKey({
+			columns: [table.updatedBy],
+			foreignColumns: [users.id],
+			name: "platform_settings_updated_by_fkey"
+		}).onDelete("set null"),
+]);
+
 // Kode referral + rekening pencairan milik satu tenant.
 export const referralAccounts = pgTable("referral_accounts", {
 	id: uuid().defaultRandom().primaryKey().notNull(),

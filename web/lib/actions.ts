@@ -1,14 +1,14 @@
 "use server";
 
 import { errorMessage, userError } from "@/lib/action-error";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag as refreshCacheTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { db } from "./db";
-import { broadcasts, channels, contacts, flows, passwordResetTokens, products, referrals, tags, templates, tenants, users } from "./db/schema";
+import { broadcasts, channels, contacts, flows, passwordResetTokens, platformSettings, products, referrals, tags, templates, tenants, users } from "./db/schema";
 import { REF_COOKIE, ReferralCodeError, resolveReferralCode } from "./referral";
 import { waUnofficialEnabled } from "./channel-policy";
 import { requireAbility, type Role } from "./rbac";
@@ -33,7 +33,8 @@ import { applyFlowBroadcast, prepareFlowBroadcast, type FlowBroadcastInfo, type 
 import { conflictMessage, findFlowConflicts, triggerInfo, type FlowTriggerInfo } from "./flow-conflicts";
 import { ACTING_TENANT_COOKIE, COOKIE_MAX_AGE, IMPERSONATE_COOKIE, SESSION_COOKIE, signSession, authCookieOptions, authCookieDelete } from "./auth";
 import { normalizeBusinessHours, type BusinessHours } from "./business-hours";
-import { normalizeWebSettings, type WebSettings } from "./web-settings";
+import { prepareWebSettings, tenantWebDefaults, type WebSettings } from "./web-settings";
+import { PLATFORM_SETTINGS_TAG } from "./web-settings-server";
 import { deleteUpload, saveImage } from "./uploads";
 import { writeAudit } from "./audit";
 import {
@@ -1555,29 +1556,33 @@ export async function saveWebSettings(input: WebSettings) {
   const session = await requireSession();
   requireAbility(session, "billing.tenant");
   if (!session.tenantId) throw userError("Tenant tidak ditemukan");
-  const web_settings = normalizeWebSettings(input);
   const t = await db.query.tenants.findFirst({ where: eq(tenants.id, session.tenantId) });
-  const settings = { ...((t?.settings as Record<string, unknown>) ?? {}), web_settings };
+  const prepared = prepareWebSettings(input, tenantWebDefaults(t?.name ?? "Workspace"));
+  if (!prepared.ok) throw userError(prepared.error);
+  const settings = { ...((t?.settings as Record<string, unknown>) ?? {}), web_settings: prepared.value };
   await db.update(tenants).set({ settings, updatedAt: new Date().toISOString() }).where(eq(tenants.id, session.tenantId));
   revalidatePath("/settings/web");
 }
 
-// --- Pengaturan Platform: branding situs publik (landing/login). Hanya admin platform. ---
-// Target = tenant platform (env PLATFORM_TENANT_SLUG, fallback tenant tertua), bukan acting tenant.
-export async function savePlatformWebSettings(input: WebSettings) {
+// --- Pengaturan Platform: branding situs publik (landing/login/kontak). Hanya admin platform. ---
+// Disimpan di platform_settings (satu baris global, id = 1), terpisah dari tenant mana pun.
+export async function savePlatformWebSettings(input: WebSettings): Promise<WebSettings> {
   const session = await requireSession();
   if (!session.isPlatformAdmin) throw userError("Hanya admin platform");
-  const slug = process.env.PLATFORM_TENANT_SLUG;
-  const t = slug
-    ? await db.query.tenants.findFirst({ where: eq(tenants.slug, slug) })
-    : await db.query.tenants.findFirst({ orderBy: (tt, { asc }) => asc(tt.createdAt) });
-  if (!t) throw userError("Tenant platform tidak ditemukan");
-  const web_settings = normalizeWebSettings(input);
-  const settings = { ...((t.settings as Record<string, unknown>) ?? {}), web_settings };
-  await db.update(tenants).set({ settings, updatedAt: new Date().toISOString() }).where(eq(tenants.id, t.id));
+  const prepared = prepareWebSettings(input);
+  if (!prepared.ok) throw userError(prepared.error);
+  const now = new Date().toISOString();
+  await db
+    .insert(platformSettings)
+    .values({ id: 1, webSettings: prepared.value, updatedAt: now, updatedBy: session.id })
+    .onConflictDoUpdate({
+      target: platformSettings.id,
+      set: { webSettings: prepared.value, updatedAt: now, updatedBy: session.id },
+    });
   await writeAudit(session, { action: "platform.settings_update", targetType: "platform" });
-  revalidatePath("/admin/settings");
+  refreshCacheTag(PLATFORM_SETTINGS_TAG);
   revalidatePath("/", "layout");
+  return prepared.value;
 }
 
 // --- Tag & Label (segmentasi kontak, web-owned). RBAC contact.manage. ---
