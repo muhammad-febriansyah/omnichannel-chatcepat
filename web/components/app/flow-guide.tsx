@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import { AlertTriangle, ChevronDown, Lightbulb, MousePointerClick, Plug, Rocket, Variable } from "lucide-react";
 import { NODE_META } from "@/components/app/flow-builder/meta";

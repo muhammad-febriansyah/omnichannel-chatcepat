@@ -1,5 +1,5 @@
 import type { ElementType } from "react";
-import { tnode } from "@/components/t";
+import { tnode } from "@/components/tnode";
 
 // Uniform page header: title + description + actions (right) + optional tabs row.
 // Used on every list/detail page so hierarchy and spacing stay consistent.

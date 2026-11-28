@@ -11,7 +11,7 @@ import type { FaqRow, UnansweredRow } from "@/lib/automation-data";
 import { IgnoreQuestionButton } from "./ignore-question-button";
 import { getLang } from "@/lib/i18n/server";
 import { makeT, type Lang } from "@/lib/i18n/core";
-import { tnode } from "@/components/t";
+import { tnode } from "@/components/tnode";
 
 type Doc = { id: string; title: string; status: string };
 

@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { tnode } from "@/components/t";
+import { tnode } from "@/components/tnode";
 
 // Kartu seksi seragam: judul + deskripsi + slot aksi (kanan) + isi.
 // Menyatukan tampilan semua panel (tabel tim, aktivitas, daftar, dll).

@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { tnode } from "@/components/t";
+import { tnode } from "@/components/tnode";
 
 // Empty state seragam: ikon + judul + deskripsi + aksi opsional.
 export function EmptyState({
