@@ -12,6 +12,7 @@ import { KbMarkdownEditor } from "@/components/app/kb-markdown-editor";
 import { addKnowledge } from "@/lib/actions";
 import { importKnowledgeUrl } from "@/lib/knowledge-actions";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/i18n-provider";
 
 const BACK = "/flows?tab=pengetahuan";
 const ACCEPT = ".pdf,.docx,.txt,.md";
@@ -28,6 +29,7 @@ const MODES: { value: Mode; label: string; icon: React.ElementType; hint: string
 // New knowledge document: written text, an uploaded file, or a page of the business's site.
 export function DocForm() {
   const router = useRouter();
+  const t = useT();
   const [mode, setMode] = useState<Mode>("write");
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
@@ -37,7 +39,7 @@ export function DocForm() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   function pick(f: File | null) {
-    if (f && f.size > MAX_MB * 1024 * 1024) return gooeyToast.error(`File maksimal ${MAX_MB} MB`);
+    if (f && f.size > MAX_MB * 1024 * 1024) return gooeyToast.error(t("File maksimal {n} MB", { n: MAX_MB }));
     setFile(f);
     if (f && !title.trim()) setTitle(f.name.replace(/\.[a-z0-9]+$/i, "").slice(0, 120));
   }
@@ -48,22 +50,22 @@ export function DocForm() {
     fd.append("title", title.trim());
     const res = await fetch("/api/knowledge/upload", { method: "POST", body: fd });
     const json = (await res.json().catch(() => ({}))) as { error?: string };
-    if (!res.ok) throw new Error(json.error ?? "Gagal memproses file");
+    if (!res.ok) throw new Error(json.error ?? t("Gagal memproses file"));
   }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (mode === "write" && (!title.trim() || !text.trim())) return gooeyToast.error("Judul & isi wajib diisi");
-    if (mode === "file" && !file) return gooeyToast.error("Pilih file dulu");
-    if (mode === "url" && !/^https?:\/\/\S+$/i.test(url.trim())) return gooeyToast.error("Masukkan alamat lengkap, mis. https://tokoanda.com/faq");
+    if (mode === "write" && (!title.trim() || !text.trim())) return gooeyToast.error(t("Judul & isi wajib diisi"));
+    if (mode === "file" && !file) return gooeyToast.error(t("Pilih file dulu"));
+    if (mode === "url" && !/^https?:\/\/\S+$/i.test(url.trim())) return gooeyToast.error(t("Masukkan alamat lengkap, mis. https://tokoanda.com/faq"));
     start(async () => {
       try {
         const job: Promise<unknown> =
           mode === "write" ? addKnowledge(title.trim(), text) : mode === "file" ? upload() : importKnowledgeUrl(url, title);
         await gooeyToast.promise(job, {
-          loading: mode === "url" ? "Mengambil halaman…" : "Memproses dokumen…",
-          success: "Dokumen ditambahkan ke pengetahuan AI",
-          error: (err: unknown) => errorMessage(err) ?? "Gagal menambah dokumen",
+          loading: mode === "url" ? t("Mengambil halaman…") : t("Memproses dokumen…"),
+          success: t("Dokumen ditambahkan ke pengetahuan AI"),
+          error: (err: unknown) => errorMessage(err) ?? t("Gagal menambah dokumen"),
         });
         router.push(BACK);
       } catch {
@@ -75,7 +77,7 @@ export function DocForm() {
   return (
     <div className="mx-auto w-full max-w-3xl p-4 sm:p-6">
       <ActionLink href={BACK} variant="ghost" size="sm" className="mb-4">
-        <ArrowLeft className="size-4" /> Pengetahuan
+        <ArrowLeft className="size-4" /> {t("Pengetahuan")}
       </ActionLink>
       <form onSubmit={submit} className="space-y-5 rounded-[20px] border border-border bg-card p-5 shadow-sm sm:p-6">
         <div className="flex items-center gap-3">
@@ -83,12 +85,12 @@ export function DocForm() {
             <BookOpen className="size-5" />
           </span>
           <div>
-            <h1 className="text-base font-semibold">Tambah dokumen pengetahuan</h1>
-            <p className="text-xs text-muted-foreground">Untuk teks panjang. Pertanyaan singkat lebih baik dibuat sebagai Tanya-jawab.</p>
+            <h1 className="text-base font-semibold">{t("Tambah dokumen pengetahuan")}</h1>
+            <p className="text-xs text-muted-foreground">{t("Untuk teks panjang. Pertanyaan singkat lebih baik dibuat sebagai Tanya-jawab.")}</p>
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Sumber dokumen">
+        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t("Sumber dokumen")}>
           {MODES.map((m) => (
             <button
               key={m.value}
@@ -101,26 +103,26 @@ export function DocForm() {
                 mode === m.value ? "border-brand-blue bg-blue-50 text-brand-blue dark:bg-blue-500/10" : "border-transparent bg-muted text-muted-foreground hover:bg-secondary hover:text-foreground",
               )}
             >
-              <m.icon className="size-4" /> {m.label}
+              <m.icon className="size-4" /> {t(m.label)}
             </button>
           ))}
         </div>
-        <p className="-mt-2 text-xs text-muted-foreground">{MODES.find((m) => m.value === mode)?.hint}</p>
+        <p className="-mt-2 text-xs text-muted-foreground">{t(MODES.find((m) => m.value === mode)?.hint ?? "")}</p>
 
         <label className="block space-y-1.5">
-          <span className="block text-sm font-medium">Judul {mode !== "write" && <span className="font-normal text-muted-foreground">(opsional)</span>}</span>
+          <span className="block text-sm font-medium">{t("Judul")} {mode !== "write" && <span className="font-normal text-muted-foreground">{t("(opsional)")}</span>}</span>
           <Input
             value={title}
             maxLength={120}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder={mode === "url" ? "Kosongkan untuk memakai judul halaman" : "mis. Kebijakan pengiriman & retur"}
+            placeholder={mode === "url" ? t("Kosongkan untuk memakai judul halaman") : t("mis. Kebijakan pengiriman & retur")}
             className="h-10"
           />
         </label>
 
         {mode === "write" && (
           <div className="space-y-1.5">
-            <span className="block text-sm font-medium">Isi</span>
+            <span className="block text-sm font-medium">{t("Isi")}</span>
             <KbMarkdownEditor
               value={text}
               onChange={setText}
@@ -140,7 +142,7 @@ export function DocForm() {
                   <p className="truncate text-sm font-medium">{file.name}</p>
                   <p className="text-xs text-muted-foreground">{(file.size / 1024).toFixed(0)} KB</p>
                 </div>
-                <Button type="button" variant="ghost" size="icon" aria-label="Hapus file" onClick={() => pick(null)}>
+                <Button type="button" variant="ghost" size="icon" aria-label={t("Hapus file")} onClick={() => pick(null)}>
                   <X className="size-4" />
                 </Button>
               </div>
@@ -157,29 +159,29 @@ export function DocForm() {
               >
                 <FileUp className="size-7 text-brand-blue" />
                 <span>
-                  <b className="text-foreground">Pilih file</b> atau tarik ke sini
+                  <b className="text-foreground">{t("Pilih file")}</b> {t("atau tarik ke sini")}
                 </span>
-                <span className="text-xs">PDF · Word (.docx) · TXT — maks {MAX_MB} MB</span>
+                <span className="text-xs">{t("PDF · Word (.docx) · TXT — maks {n} MB", { n: MAX_MB })}</span>
               </button>
             )}
-            <p className="text-xs text-muted-foreground">PDF hasil scan (gambar) belum bisa dibaca. Teks di dalam file dibaca otomatis.</p>
+            <p className="text-xs text-muted-foreground">{t("PDF hasil scan (gambar) belum bisa dibaca. Teks di dalam file dibaca otomatis.")}</p>
           </div>
         )}
 
         {mode === "url" && (
           <label className="block space-y-1.5">
-            <span className="block text-sm font-medium">Alamat halaman</span>
+            <span className="block text-sm font-medium">{t("Alamat halaman")}</span>
             <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://tokoanda.com/faq" className="h-10" inputMode="url" />
-            <span className="block text-xs text-muted-foreground">Hanya halaman publik website Anda sendiri. Teks halaman diambil sekali; ambil lagi bila isinya berubah.</span>
+            <span className="block text-xs text-muted-foreground">{t("Hanya halaman publik website Anda sendiri. Teks halaman diambil sekali; ambil lagi bila isinya berubah.")}</span>
           </label>
         )}
 
         <div className="flex justify-end gap-2">
           <ActionLink href={BACK} variant="outline">
-            Batal
+            {t("Batal")}
           </ActionLink>
           <Button type="submit" disabled={pending}>
-            {pending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} Simpan
+            {pending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} {t("Simpan")}
           </Button>
         </div>
       </form>

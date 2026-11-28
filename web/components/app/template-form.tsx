@@ -29,6 +29,7 @@ import { ActionLink } from "@/components/app/action-link";
 import { WaTemplatePreview } from "@/components/app/wa-template-preview";
 import { cn } from "@/lib/utils";
 import { createTemplate, updateTemplate, createWaTemplate, uploadWaTemplateSample } from "@/lib/actions";
+import { useT } from "@/components/i18n-provider";
 
 type Kind = "quick_reply" | "hsm";
 type HeaderFormat = "NONE" | "TEXT" | "IMAGE" | "VIDEO" | "DOCUMENT";
@@ -64,6 +65,7 @@ export function TemplateForm({
   waChannels?: { id: string; name: string }[];
 }) {
   const router = useRouter();
+  const t = useT();
   const isEdit = mode === "edit";
   // HSM dikelola di Meta (immutable setelah submit) → tidak bisa di-edit; edit hanya quick_reply lokal.
   const [kind, setKind] = useState<Kind>(initial?.kind ?? "quick_reply");
@@ -98,7 +100,7 @@ export function TemplateForm({
 
   async function onPickFile(file: File | undefined) {
     if (!file) return;
-    if (!waChannelId) return gooeyToast.error("Pilih channel WhatsApp Official dulu");
+    if (!waChannelId) return gooeyToast.error(t("Pilih channel WhatsApp Official dulu"));
     setUploading(true);
     setHeaderHandle("");
     if (file.type.startsWith("image/")) setHeaderPreview(URL.createObjectURL(file));
@@ -107,10 +109,10 @@ export function TemplateForm({
       fd.set("file", file);
       const { handle } = await uploadWaTemplateSample(waChannelId, fd);
       setHeaderHandle(handle);
-      gooeyToast.success("Contoh media terunggah ke Meta");
+      gooeyToast.success(t("Contoh media terunggah ke Meta"));
     } catch (err) {
       setHeaderPreview(null);
-      gooeyToast.error(errorMessage(err) ?? "Gagal mengunggah media");
+      gooeyToast.error(errorMessage(err) ?? t("Gagal mengunggah media"));
     } finally {
       setUploading(false);
     }
@@ -124,7 +126,7 @@ export function TemplateForm({
       type === "URL"
         ? { id, type, text: "", url: "https://" }
         : type === "PHONE_NUMBER"
-          ? { id, type, text: "Hubungi kami", phone: "" }
+          ? { id, type, text: t("Hubungi kami"), phone: "" }
           : { id, type, text: "" },
     ]);
   }
@@ -134,20 +136,20 @@ export function TemplateForm({
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return gooeyToast.error("Nama template wajib diisi");
-    if (!body.trim()) return gooeyToast.error("Isi template wajib diisi");
+    if (!name.trim()) return gooeyToast.error(t("Nama template wajib diisi"));
+    if (!body.trim()) return gooeyToast.error(t("Isi template wajib diisi"));
 
     if (isHsm) {
       // Validasi: nama HSM Meta = huruf kecil/angka/underscore.
       if (!/^[a-z0-9_]+$/.test(name.trim()))
-        return gooeyToast.error("Nama HSM hanya huruf kecil, angka, underscore (mis. order_update)");
-      if (!waChannelId) return gooeyToast.error("Pilih channel WhatsApp Official");
+        return gooeyToast.error(t("Nama HSM hanya huruf kecil, angka, underscore (mis. order_update)"));
+      if (!waChannelId) return gooeyToast.error(t("Pilih channel WhatsApp Official"));
       const missing = placeholders.filter((n) => !(vars[n] && vars[n].trim()));
-      if (missing.length) return gooeyToast.error(`Isi contoh nilai untuk variabel {{${missing[0]}}}`);
-      if (headerFormat === "TEXT" && !headerText.trim()) return gooeyToast.error("Isi teks header");
+      if (missing.length) return gooeyToast.error(t("Isi contoh nilai untuk variabel {v}", { v: `{{${missing[0]}}}` }));
+      if (headerFormat === "TEXT" && !headerText.trim()) return gooeyToast.error(t("Isi teks header"));
       if (["IMAGE", "VIDEO", "DOCUMENT"].includes(headerFormat) && !headerHandle)
-        return gooeyToast.error("Unggah contoh media header dulu");
-      if (buttons.some((b) => !b.text.trim())) return gooeyToast.error("Setiap tombol wajib punya teks");
+        return gooeyToast.error(t("Unggah contoh media header dulu"));
+      if (buttons.some((b) => !b.text.trim())) return gooeyToast.error(t("Setiap tombol wajib punya teks"));
       const variables = placeholders.map((n) => vars[n].trim());
       start(async () => {
         try {
@@ -171,10 +173,10 @@ export function TemplateForm({
                   : { type: "QUICK_REPLY" as const, text: b.text.trim() },
             ),
           });
-          gooeyToast.success(`Template disubmit ke Meta — status ${res.status}. Tunggu approval.`);
+          gooeyToast.success(t("Template disubmit ke Meta — status {s}. Tunggu approval.", { s: res.status }));
           router.push("/templates");
         } catch (err) {
-          gooeyToast.error(errorMessage(err) ?? "Gagal membuat template");
+          gooeyToast.error(errorMessage(err) ?? t("Gagal membuat template"));
         }
       });
       return;
@@ -187,40 +189,40 @@ export function TemplateForm({
         if (isEdit && templateId) await updateTemplate(templateId, input);
         else await createTemplate(input);
       } catch (err) {
-        const msg = errorMessage(err) ?? "Gagal menyimpan template";
+        const msg = errorMessage(err) ?? t("Gagal menyimpan template");
         if (!msg.includes("NEXT_REDIRECT")) gooeyToast.error(msg);
       }
     });
   }
 
   const kinds: { value: Kind; label: string; desc: string; icon: typeof Zap }[] = [
-    { value: "quick_reply", label: "Balasan Cepat", desc: "Canned reply internal, langsung pakai", icon: Zap },
-    { value: "hsm", label: "Template WhatsApp (HSM)", desc: "Gambar, tombol, variabel — disubmit ke Meta", icon: FileText },
+    { value: "quick_reply", label: t("Balasan Cepat"), desc: t("Canned reply internal, langsung pakai"), icon: Zap },
+    { value: "hsm", label: t("Template WhatsApp (HSM)"), desc: t("Gambar, tombol, variabel — disubmit ke Meta"), icon: FileText },
   ];
   const headerAccept = HEADER_OPTS.find((o) => o.value === headerFormat)?.accept;
 
   return (
     <div className="w-full p-6">
       <Link href="/templates" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> Kembali ke Template
+        <ArrowLeft className="size-4" /> {t("Kembali ke Template")}
       </Link>
 
       <form onSubmit={submit}>
         <div className={cn("grid gap-6", isHsm && "xl:grid-cols-[minmax(0,1fr)_360px]")}>
           <Card>
             <CardHeader>
-              <CardTitle className="text-xl">{isEdit ? "Edit Template" : "Template Baru"}</CardTitle>
+              <CardTitle className="text-xl">{isEdit ? t("Edit Template") : t("Template Baru")}</CardTitle>
               <CardDescription>
                 {isHsm
-                  ? "Template WhatsApp bisa memuat gambar, variabel, dan tombol yang bisa diklik pelanggan."
-                  : "Simpan balasan cepat untuk membantu agen menjawab pelanggan."}
+                  ? t("Template WhatsApp bisa memuat gambar, variabel, dan tombol yang bisa diklik pelanggan.")
+                  : t("Simpan balasan cepat untuk membantu agen menjawab pelanggan.")}
               </CardDescription>
             </CardHeader>
 
             <CardContent className="space-y-6">
               {!isEdit && (
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-foreground">Jenis</label>
+                  <label className="mb-2 block text-sm font-medium text-foreground">{t("Jenis")}</label>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {kinds.filter((k) => waChannels.length > 0 || k.value === "quick_reply").map((k) => {
                       const Icon = k.icon;
@@ -247,7 +249,7 @@ export function TemplateForm({
                   </div>
                   {waChannels.length === 0 && (
                     <p className="mt-2 text-xs text-muted-foreground">
-                      Hubungkan channel WhatsApp Official untuk membuat template WhatsApp.
+                      {t("Hubungkan channel WhatsApp Official untuk membuat template WhatsApp.")}
                     </p>
                   )}
                 </div>
@@ -255,10 +257,10 @@ export function TemplateForm({
 
               {isHsm && (
                 <section className="space-y-4">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Akun & identitas</h3>
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Akun & identitas")}</h3>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
-                      <label htmlFor="waChannel" className="mb-1.5 block text-sm font-medium">Channel WhatsApp Official</label>
+                      <label htmlFor="waChannel" className="mb-1.5 block text-sm font-medium">{t("Channel WhatsApp Official")}</label>
                       <NativeSelect id="waChannel" value={waChannelId} onChange={(e) => setWaChannelId(e.target.value)} className={inputCls}>
                         {waChannels.map((c) => (
                           <NativeSelectOption key={c.id} value={c.id}>{c.name}</NativeSelectOption>
@@ -267,7 +269,7 @@ export function TemplateForm({
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label htmlFor="category" className="mb-1.5 block text-sm font-medium">Kategori</label>
+                        <label htmlFor="category" className="mb-1.5 block text-sm font-medium">{t("Kategori")}</label>
                         <NativeSelect id="category" value={category} onChange={(e) => setCategory(e.target.value)} className={inputCls}>
                           {HSM_CATEGORIES.map((c) => (
                             <NativeSelectOption key={c} value={c}>{c}</NativeSelectOption>
@@ -275,7 +277,7 @@ export function TemplateForm({
                         </NativeSelect>
                       </div>
                       <div>
-                        <label htmlFor="language" className="mb-1.5 block text-sm font-medium">Bahasa</label>
+                        <label htmlFor="language" className="mb-1.5 block text-sm font-medium">{t("Bahasa")}</label>
                         <Input id="language" value={language} onChange={(e) => setLanguage(e.target.value)} placeholder="id / en_US" className={inputCls} />
                       </div>
                     </div>
@@ -284,18 +286,18 @@ export function TemplateForm({
               )}
 
               <div>
-                <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">Nama Template</label>
+                <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">{t("Nama Template")}</label>
                 <div className="relative">
                   <MessageSquareText className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     id="name"
                     value={name}
                     onChange={(e) => setName(isHsm ? e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "_") : e.target.value)}
-                    placeholder={isHsm ? "undangan_event_nov" : "Salam pembuka"}
+                    placeholder={isHsm ? "undangan_event_nov" : t("Salam pembuka")}
                     className={cn(inputCls, "pl-10")}
                   />
                 </div>
-                {isHsm && <p className="mt-1.5 text-xs text-muted-foreground">Huruf kecil, angka, underscore. Unik per bahasa.</p>}
+                {isHsm && <p className="mt-1.5 text-xs text-muted-foreground">{t("Huruf kecil, angka, underscore. Unik per bahasa.")}</p>}
               </div>
 
               {isHsm && (
@@ -318,26 +320,26 @@ export function TemplateForm({
                             : "border-transparent bg-muted text-muted-foreground hover:bg-secondary hover:text-foreground",
                         )}
                       >
-                        {o.label}
+                        {t(o.label)}
                       </button>
                     ))}
                   </div>
                   {headerFormat === "TEXT" && (
-                    <Input value={headerText} maxLength={60} onChange={(e) => setHeaderText(e.target.value)} placeholder="Judul pesan (maks 60)" className={inputCls} />
+                    <Input value={headerText} maxLength={60} onChange={(e) => setHeaderText(e.target.value)} placeholder={t("Judul pesan (maks 60)")} className={inputCls} />
                   )}
                   {headerAccept && (
                     <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-border p-3">
                       <input ref={fileRef} type="file" accept={headerAccept} className="hidden" onChange={(e) => onPickFile(e.target.files?.[0])} />
                       <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => fileRef.current?.click()}>
                         {uploading ? <Loader2 className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
-                        {uploading ? "Mengunggah…" : "Unggah contoh"}
+                        {uploading ? t("Mengunggah…") : t("Unggah contoh")}
                       </Button>
                       {headerHandle ? (
                         <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                          <CheckCircle2 className="size-3.5" /> Contoh siap untuk review Meta
+                          <CheckCircle2 className="size-3.5" /> {t("Contoh siap untuk review Meta")}
                         </span>
                       ) : (
-                        <span className="text-xs text-muted-foreground">Contoh dipakai Meta untuk review. Saat broadcast, media bisa diganti.</span>
+                        <span className="text-xs text-muted-foreground">{t("Contoh dipakai Meta untuk review. Saat broadcast, media bisa diganti.")}</span>
                       )}
                     </div>
                   )}
@@ -345,25 +347,25 @@ export function TemplateForm({
               )}
 
               <div>
-                <label htmlFor="body" className="mb-1.5 block text-sm font-medium text-foreground">Isi Pesan</label>
+                <label htmlFor="body" className="mb-1.5 block text-sm font-medium text-foreground">{t("Isi Pesan")}</label>
                 <Textarea
                   id="body"
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
                   rows={6}
-                  placeholder={isHsm ? "Hai {{1}}, undangan Masterclass {{2}} sudah dibuka. Pilih cara ikut di bawah ya 👇" : "Halo! Ada yang bisa kami bantu?"}
+                  placeholder={isHsm ? t("Hai {{1}}, undangan Masterclass {{2}} sudah dibuka. Pilih cara ikut di bawah ya 👇") : t("Halo! Ada yang bisa kami bantu?")}
                   className="w-full p-3 text-sm"
                 />
                 {isHsm && (
                   <p className="mt-1.5 text-xs text-muted-foreground">
-                    Pakai {"{{1}}"}, {"{{2}}"} untuk variabel (mis. nama pelanggan). Format: *tebal*, _miring_.
+                    {t("Pakai {{1}}, {{2}} untuk variabel (mis. nama pelanggan). Format: *tebal*, _miring_.")}
                   </p>
                 )}
               </div>
 
               {isHsm && placeholders.length > 0 && (
                 <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
-                  <p className="text-xs font-medium text-foreground">Contoh nilai variabel (untuk review Meta)</p>
+                  <p className="text-xs font-medium text-foreground">{t("Contoh nilai variabel (untuk review Meta)")}</p>
                   {placeholders.map((n) => (
                     <div key={n} className="flex items-center gap-2">
                       <span className="w-10 shrink-0 text-xs font-semibold text-muted-foreground">{`{{${n}}}`}</span>
@@ -381,22 +383,21 @@ export function TemplateForm({
               {isHsm && (
                 <div>
                   <label htmlFor="footer" className="mb-1.5 block text-sm font-medium text-foreground">
-                    Footer <span className="text-muted-foreground">(opsional, maks 60)</span>
+                    Footer <span className="text-muted-foreground">{t("(opsional, maks 60)")}</span>
                   </label>
-                  <Input id="footer" value={footer} maxLength={60} onChange={(e) => setFooter(e.target.value)} placeholder="Balas STOP untuk berhenti" className={inputCls} />
+                  <Input id="footer" value={footer} maxLength={60} onChange={(e) => setFooter(e.target.value)} placeholder={t("Balas STOP untuk berhenti")} className={inputCls} />
                 </div>
               )}
 
               {isHsm && (
                 <section className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tombol</h3>
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Tombol")}</h3>
                     <span className="text-[11px] text-muted-foreground">{buttons.length}/10</span>
                   </div>
                   {buttons.length === 0 && (
                     <p className="rounded-lg bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
-                      Tambahkan tombol <b>Balas cepat</b> (mis. “Mau Daftar Offline”). Saat pelanggan klik, ChatCepat menjalankan flow
-                      dengan pemicu <b>Klik tombol</b> yang labelnya sama, dan mencatat kliknya di laporan broadcast.
+                      {t("Tambahkan tombol Balas cepat (mis. “Mau Daftar Offline”). Saat pelanggan klik, ChatCepat menjalankan flow dengan pemicu Klik tombol yang labelnya sama, dan mencatat kliknya di laporan broadcast.")}
                     </p>
                   )}
                   {buttons.map((b, i) => {
@@ -412,7 +413,7 @@ export function TemplateForm({
                           value={b.text}
                           maxLength={25}
                           onChange={(e) => update({ text: e.target.value })}
-                          placeholder={b.type === "QUICK_REPLY" ? "Teks tombol (maks 25)" : "Label tombol"}
+                          placeholder={b.type === "QUICK_REPLY" ? t("Teks tombol (maks 25)") : t("Label tombol")}
                           className="h-9 min-w-[140px] flex-1 text-sm"
                         />
                         {b.type === "URL" && (
@@ -421,7 +422,7 @@ export function TemplateForm({
                         {b.type === "PHONE_NUMBER" && (
                           <Input value={b.phone} onChange={(e) => update({ phone: e.target.value })} placeholder="+62812…" className="h-9 min-w-[140px] flex-1 text-sm" />
                         )}
-                        <button type="button" aria-label="Hapus tombol" onClick={() => setButtons((bs) => bs.filter((_, j) => j !== i))} className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-red-500">
+                        <button type="button" aria-label={t("Hapus tombol")} onClick={() => setButtons((bs) => bs.filter((_, j) => j !== i))} className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-red-500">
                           <Trash2 className="size-4" />
                         </button>
                       </div>
@@ -429,13 +430,13 @@ export function TemplateForm({
                   })}
                   <div className="flex flex-wrap gap-2">
                     <Button type="button" variant="outline" size="sm" disabled={buttons.length >= 10 || quickCount >= 10} onClick={() => addButton("QUICK_REPLY")}>
-                      <Plus className="size-3.5" /> Balas cepat
+                      <Plus className="size-3.5" /> {t("Balas cepat")}
                     </Button>
                     <Button type="button" variant="outline" size="sm" disabled={buttons.length >= 10 || urlCount >= 2} onClick={() => addButton("URL")}>
-                      <Plus className="size-3.5" /> Link
+                      <Plus className="size-3.5" /> {t("Link")}
                     </Button>
                     <Button type="button" variant="outline" size="sm" disabled={buttons.length >= 10 || phoneCount >= 1} onClick={() => addButton("PHONE_NUMBER")}>
-                      <Plus className="size-3.5" /> Telepon
+                      <Plus className="size-3.5" /> {t("Telepon")}
                     </Button>
                   </div>
                 </section>
@@ -444,18 +445,18 @@ export function TemplateForm({
 
             <CardFooter className="justify-end gap-2 border-t border-border">
               <ActionLink href="/templates" variant="outline" className="px-5">
-                Batal
+                {t("Batal")}
               </ActionLink>
               <Button type="submit" size="lg" disabled={pending || uploading} className="px-5">
                 {pending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-                {pending ? "Menyimpan…" : isHsm ? "Submit ke Meta" : "Simpan Template"}
+                {pending ? t("Menyimpan…") : isHsm ? t("Submit ke Meta") : t("Simpan Template")}
               </Button>
             </CardFooter>
           </Card>
 
           {isHsm && (
             <div className="xl:sticky xl:top-6 xl:self-start">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Pratinjau</p>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Pratinjau")}</p>
               <WaTemplatePreview
                 headerFormat={headerFormat}
                 headerText={headerText}
@@ -465,7 +466,7 @@ export function TemplateForm({
                 buttons={buttons.map((b) => ({ type: b.type, text: b.text }))}
               />
               <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-                Template baru berstatus <b>Menunggu Meta</b>. Biasanya disetujui dalam beberapa menit sampai 24 jam.
+                {t("Template baru berstatus Menunggu Meta. Biasanya disetujui dalam beberapa menit sampai 24 jam.")}
               </p>
             </div>
           )}

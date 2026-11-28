@@ -15,6 +15,8 @@ import { EditButton } from "@/components/app/action-button";
 import { disconnectChannel } from "@/lib/actions";
 import { Suspense } from "react";
 import { ConnectToast } from "./connect-toast";
+import { getLang } from "@/lib/i18n/server";
+import { makeT } from "@/lib/i18n/core";
 
 const STATUS_TONE: Record<string, PillTone> = {
   connected: "emerald",
@@ -45,6 +47,8 @@ async function load(tenantId: string | null) {
 export default async function ChannelsPage() {
   const session = await requirePageAbility("channel.view");
   const rows = await load(session.tenantId);
+  const lang = await getLang();
+  const t = makeT(lang);
 
   const connected = rows.filter((c) => c.status === "connected").length;
 
@@ -55,15 +59,15 @@ export default async function ChannelsPage() {
       </Suspense>
       <PageHeader
         icon={Plug}
-        title="Channel"
+        title={t("Channel")}
         description={
           rows.length
-            ? `${rows.length} channel · ${connected} terhubung`
-            : "WhatsApp, Telegram, Facebook, atau Instagram"
+            ? t("{n} channel · {c} terhubung", { n: rows.length, c: connected })
+            : t("WhatsApp, Telegram, Facebook, atau Instagram")
         }
         actions={
           <ActionLink href="/channels/connect">
-            <Plus className="size-4" /> Hubungkan Channel
+            <Plus className="size-4" /> {t("Hubungkan Channel")}
           </ActionLink>
         }
       />
@@ -73,11 +77,11 @@ export default async function ChannelsPage() {
           <CardContent className="pt-6">
             <EmptyState
               icon={Plug}
-              title="Belum ada channel"
-              description="Hubungkan WhatsApp, Telegram, Facebook, atau Instagram untuk mulai menerima pesan."
+              title={t("Belum ada channel")}
+              description={t("Hubungkan WhatsApp, Telegram, Facebook, atau Instagram untuk mulai menerima pesan.")}
               action={
                 <ActionLink href="/channels/connect">
-                  <Plus className="size-4" /> Hubungkan channel pertama
+                  <Plus className="size-4" /> {t("Hubungkan channel pertama")}
                 </ActionLink>
               }
             />
@@ -115,13 +119,15 @@ export default async function ChannelsPage() {
                       {c.name}
                     </div>
                     <div className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {meta?.label} · ditambahkan {timeAgo(c.createdAt)}
-                      {timeAgo(c.createdAt) === "baru saja" ? "" : " lalu"}
+                      {meta?.label} ·{" "}
+                      {timeAgo(c.createdAt) === "baru saja"
+                        ? t("ditambahkan baru saja")
+                        : t("ditambahkan {ago} lalu", { ago: timeAgo(c.createdAt, lang) })}
                     </div>
                   </div>
                   <StatusPill tone={tone} className="shrink-0 gap-1.5">
                     <span className={`size-1.5 rounded-full ${dot}`} />
-                    {statusLabel(c.status)}
+                    {t(statusLabel(c.status))}
                   </StatusPill>
                 </div>
 
@@ -129,10 +135,10 @@ export default async function ChannelsPage() {
                 <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/40 px-4 py-2.5">
                   <span className="text-[11.5px] text-muted-foreground">
                     {c.status === "connected"
-                      ? "Siap menerima & mengirim pesan"
+                      ? t("Siap menerima & mengirim pesan")
                       : c.status === "pending"
-                        ? "Menunggu dihubungkan"
-                        : "Terputus — hubungkan ulang"}
+                        ? t("Menunggu dihubungkan")
+                        : t("Terputus — hubungkan ulang")}
                   </span>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {needsPairing && (
@@ -146,7 +152,7 @@ export default async function ChannelsPage() {
                         ) : (
                           <RefreshCw className="size-4" />
                         )}
-                        {c.status === "pending" ? "Scan QR" : "Hubungkan ulang"}
+                        {c.status === "pending" ? t("Scan QR") : t("Hubungkan ulang")}
                       </ActionLink>
                     )}
                     {needsMetaLogin && (
@@ -155,29 +161,28 @@ export default async function ChannelsPage() {
                         href={`/api/channels/facebook/oauth/start?platform=${c.type}`}
                         className="inline-flex h-7 items-center gap-1 rounded-[min(var(--radius-md),12px)] border border-border bg-background px-2.5 text-[0.8rem] font-medium hover:bg-muted"
                       >
-                        <RefreshCw className="size-3.5" /> Hubungkan ulang
+                        <RefreshCw className="size-3.5" /> {t("Hubungkan ulang")}
                       </a>
                     )}
                     <EditButton
                       href={`/channels/${c.id}/edit`}
-                      label="Ubah nama"
+                      label={t("Ubah nama")}
                     />
                     <DeleteButton
                       onConfirm={async () => {
                         "use server";
                         await disconnectChannel(c.id);
                       }}
-                      title="Putuskan channel?"
+                      title={t("Putuskan channel?")}
                       description={
                         <>
-                          Channel{" "}
-                          <span className="font-semibold">{c.name}</span> akan
-                          diputus. Pesan masuk berhenti dan kredensial dihapus.
-                          Hubungkan ulang untuk mengaktifkan lagi.
+                          {t("Channel")}{" "}
+                          <span className="font-semibold">{c.name}</span>{" "}
+                          {t("akan diputus. Pesan masuk berhenti dan kredensial dihapus. Hubungkan ulang untuk mengaktifkan lagi.")}
                         </>
                       }
-                      successMessage="Channel diputus"
-                      triggerLabel="Putuskan"
+                      successMessage={t("Channel diputus")}
+                      triggerLabel={t("Putuskan")}
                     />
                   </div>
                 </div>

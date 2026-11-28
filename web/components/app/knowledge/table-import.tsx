@@ -10,6 +10,7 @@ import { ActionLink } from "@/components/app/action-link";
 import { importFaqs } from "@/lib/knowledge-actions";
 import { importProducts } from "@/lib/import-actions";
 import { FIELD_LABEL, TEMPLATE_CSV, rowsToFaqs, rowsToProducts, type ImportKind } from "@/lib/table-import";
+import { useT } from "@/components/i18n-provider";
 
 const COPY: Record<ImportKind, { title: string; back: string; backLabel: string; columns: string; note: string }> = {
   products: {
@@ -34,6 +35,7 @@ const rupiah = (n: number) => "Rp" + n.toLocaleString("id-ID");
 export function TableImport({ kind }: { kind: ImportKind }) {
   const router = useRouter();
   const copy = COPY[kind];
+  const t = useT();
   const [file, setFile] = useState<File | null>(null);
   const [table, setTable] = useState<{ columns: string[]; rows: string[][] } | null>(null);
   const [reading, setReading] = useState(false);
@@ -49,7 +51,7 @@ export function TableImport({ kind }: { kind: ImportKind }) {
     setFile(f);
     setTable(null);
     if (!f) return;
-    if (f.size > 10 * 1024 * 1024) return gooeyToast.error("File maksimal 10 MB");
+    if (f.size > 10 * 1024 * 1024) return gooeyToast.error(t("File maksimal 10 MB"));
     setReading(true);
     try {
       const fd = new FormData();
@@ -57,10 +59,10 @@ export function TableImport({ kind }: { kind: ImportKind }) {
       fd.append("purpose", kind);
       const res = await fetch("/api/import/table", { method: "POST", body: fd });
       const json = (await res.json().catch(() => ({}))) as { columns?: string[]; rows?: string[][]; error?: string };
-      if (!res.ok || !json.columns) throw new Error(json.error ?? "Gagal membaca file");
+      if (!res.ok || !json.columns) throw new Error(json.error ?? t("Gagal membaca file"));
       setTable({ columns: json.columns, rows: json.rows ?? [] });
     } catch (e) {
-      gooeyToast.error(errorMessage(e) ?? "Gagal membaca file");
+      gooeyToast.error(errorMessage(e) ?? t("Gagal membaca file"));
       setFile(null);
     } finally {
       setReading(false);
@@ -82,14 +84,14 @@ export function TableImport({ kind }: { kind: ImportKind }) {
       try {
         if (kind === "products") {
           const r = await importProducts(mapped.items as Parameters<typeof importProducts>[0]);
-          gooeyToast.success(`${r.added} produk ditambahkan, ${r.updated} diperbarui`);
+          gooeyToast.success(t("{a} produk ditambahkan, {u} diperbarui", { a: r.added, u: r.updated }));
         } else {
           const r = await importFaqs(mapped.items as Parameters<typeof importFaqs>[0]);
-          gooeyToast.success(`${r.added} tanya-jawab ditambahkan${r.skipped ? `, ${r.skipped} sudah ada` : ""}`);
+          gooeyToast.success(t("{n} tanya-jawab ditambahkan", { n: r.added }) + (r.skipped ? t(", {n} sudah ada", { n: r.skipped }) : ""));
         }
         router.push(copy.back);
       } catch (e) {
-        gooeyToast.error(errorMessage(e) ?? "Gagal mengimpor");
+        gooeyToast.error(errorMessage(e) ?? t("Gagal mengimpor"));
       }
     });
   }
@@ -99,7 +101,7 @@ export function TableImport({ kind }: { kind: ImportKind }) {
   return (
     <div className="mx-auto w-full max-w-4xl p-4 sm:p-6">
       <ActionLink href={copy.back} variant="ghost" size="sm" className="mb-4">
-        <ArrowLeft className="size-4" /> {copy.backLabel}
+        <ArrowLeft className="size-4" /> {t(copy.backLabel)}
       </ActionLink>
       <div className="space-y-5 rounded-[20px] border border-border bg-card p-5 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -108,12 +110,12 @@ export function TableImport({ kind }: { kind: ImportKind }) {
               <FileSpreadsheet className="size-5" />
             </span>
             <div>
-              <h1 className="text-base font-semibold">{copy.title}</h1>
-              <p className="text-xs text-muted-foreground">{copy.columns}</p>
+              <h1 className="text-base font-semibold">{t(copy.title)}</h1>
+              <p className="text-xs text-muted-foreground">{t(copy.columns)}</p>
             </div>
           </div>
           <Button type="button" variant="outline" size="sm" onClick={downloadTemplate}>
-            <Download className="size-3.5" /> Unduh contoh
+            <Download className="size-3.5" /> {t("Unduh contoh")}
           </Button>
         </div>
 
@@ -123,9 +125,9 @@ export function TableImport({ kind }: { kind: ImportKind }) {
             {reading ? <Loader2 className="size-5 animate-spin text-brand-blue" /> : <FileSpreadsheet className="size-5 text-emerald-600" />}
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{file.name}</p>
-              <p className="text-xs text-muted-foreground">{reading ? "Membaca file…" : table ? `${table.rows.length} baris data` : ""}</p>
+              <p className="text-xs text-muted-foreground">{reading ? t("Membaca file…") : table ? t("{n} baris data", { n: table.rows.length }) : ""}</p>
             </div>
-            <Button type="button" variant="ghost" size="icon" aria-label="Ganti file" onClick={() => read(null)} disabled={pending}>
+            <Button type="button" variant="ghost" size="icon" aria-label={t("Ganti file")} onClick={() => read(null)} disabled={pending}>
               <X className="size-4" />
             </Button>
           </div>
@@ -142,9 +144,9 @@ export function TableImport({ kind }: { kind: ImportKind }) {
           >
             <Upload className="size-7 text-brand-blue" />
             <span>
-              <b className="text-foreground">Pilih file Excel (.xlsx) atau CSV</b> atau tarik ke sini
+              <b className="text-foreground">{t("Pilih file Excel (.xlsx) atau CSV")}</b> {t("atau tarik ke sini")}
             </span>
-            <span className="text-xs">Baris pertama = judul kolom · maks 1.000 baris</span>
+            <span className="text-xs">{t("Baris pertama = judul kolom · maks 1.000 baris")}</span>
           </button>
         )}
 
@@ -152,8 +154,8 @@ export function TableImport({ kind }: { kind: ImportKind }) {
           <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
             <span>
-              Kolom <b>{mapped.missing.join(", ")}</b> tidak ditemukan. Kolom di file: {table?.columns.filter(Boolean).join(", ") || "—"}. Samakan dengan
-              contoh lalu unggah lagi.
+              {t("Kolom")} <b>{mapped.missing.map((m) => t(m)).join(", ")}</b> {t("tidak ditemukan. Kolom di file:")}{" "}
+              {table?.columns.filter(Boolean).join(", ") || "—"}. {t("Samakan dengan contoh lalu unggah lagi.")}
             </span>
           </div>
         )}
@@ -166,7 +168,7 @@ export function TableImport({ kind }: { kind: ImportKind }) {
                   <tr>
                     {(kind === "products" ? ["name", "priceIdr", "stock", "sku", "category"] : ["question", "answer"]).map((f) => (
                       <th key={f} className="px-3 py-2 font-medium">
-                        {FIELD_LABEL[f]}
+                        {t(FIELD_LABEL[f])}
                       </th>
                     ))}
                   </tr>
@@ -194,30 +196,30 @@ export function TableImport({ kind }: { kind: ImportKind }) {
               </table>
             </div>
             <p className="text-xs text-muted-foreground">
-              {mapped.items.length > preview.length ? `Menampilkan ${preview.length} dari ${mapped.items.length} baris. ` : ""}
-              {copy.note}
+              {mapped.items.length > preview.length ? t("Menampilkan {a} dari {b} baris. ", { a: preview.length, b: mapped.items.length }) : ""}
+              {t(copy.note)}
             </p>
 
             {mapped.errors.length > 0 && (
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-                <p className="mb-1 font-semibold">{mapped.errors.length} baris dilewati:</p>
+                <p className="mb-1 font-semibold">{t("{n} baris dilewati:", { n: mapped.errors.length })}</p>
                 <ul className="list-inside list-disc space-y-0.5">
                   {mapped.errors.slice(0, 6).map((e) => (
                     <li key={e.row}>
-                      Baris {e.row}: {e.message}
+                      {t("Baris")} {e.row}: {t(e.message)}
                     </li>
                   ))}
-                  {mapped.errors.length > 6 && <li>… dan {mapped.errors.length - 6} lainnya</li>}
+                  {mapped.errors.length > 6 && <li>{t("… dan {n} lainnya", { n: mapped.errors.length - 6 })}</li>}
                 </ul>
               </div>
             )}
 
             <div className="flex justify-end gap-2">
               <ActionLink href={copy.back} variant="outline">
-                Batal
+                {t("Batal")}
               </ActionLink>
               <Button type="button" onClick={runImport} disabled={pending || mapped.items.length === 0}>
-                {pending ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />} Import {mapped.items.length} baris
+                {pending ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />} {t("Import {n} baris", { n: mapped.items.length })}
               </Button>
             </div>
           </>

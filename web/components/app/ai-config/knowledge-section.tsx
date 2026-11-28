@@ -25,6 +25,7 @@ import { addKnowledge, deleteKnowledge } from "@/lib/actions";
 import { deletePromo, savePromo, type PromoInput } from "@/lib/ai-agent-actions";
 import type { KnowledgeDoc, PromoItem, PromoState } from "@/lib/ai-agent-options";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/i18n-provider";
 
 const inputCls =
   "h-9 w-full text-sm";
@@ -50,6 +51,7 @@ function ConfirmDelete({
   description: React.ReactNode;
   onConfirm: () => Promise<void>;
 }) {
+  const t = useT();
   const [pending, start] = useTransition();
   return (
     <AlertDialog open={open} onOpenChange={(o) => !pending && onOpenChange(o)}>
@@ -59,7 +61,7 @@ function ConfirmDelete({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Batal</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>{t("Batal")}</AlertDialogCancel>
           <Button
             variant="destructive"
             disabled={pending}
@@ -93,6 +95,7 @@ export function KnowledgeDocs({
   onAllChange: (v: boolean) => void;
   onSelectedChange: (ids: string[]) => void;
 }) {
+  const t = useT();
   const router = useRouter();
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState("");
@@ -101,13 +104,13 @@ export function KnowledgeDocs({
   const [pending, start] = useTransition();
 
   function add() {
-    if (!title.trim() || !text.trim()) return gooeyToast.error("Judul & isi wajib diisi");
+    if (!title.trim() || !text.trim()) return gooeyToast.error(t("Judul & isi wajib diisi"));
     start(async () => {
       try {
         await gooeyToast.promise(addKnowledge(title.trim(), text), {
-          loading: "Memproses dokumen…",
-          success: "Dokumen ditambahkan",
-          error: (e: unknown) => (errorMessage(e) ?? "Gagal menambah dokumen"),
+          loading: t("Memproses dokumen…"),
+          success: t("Dokumen ditambahkan"),
+          error: (e: unknown) => (errorMessage(e) ?? t("Gagal menambah dokumen")),
         });
         setTitle("");
         setText("");
@@ -123,15 +126,15 @@ export function KnowledgeDocs({
     <div className="space-y-2">
       <label className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
         <span className="min-w-0">
-          <span className="block text-[13px] font-medium">Pakai semua dokumen</span>
-          <span className="block text-[11px] text-muted-foreground">Matikan untuk memilih dokumen tertentu</span>
+          <span className="block text-[13px] font-medium">{t("Pakai semua dokumen")}</span>
+          <span className="block text-[11px] text-muted-foreground">{t("Matikan untuk memilih dokumen tertentu")}</span>
         </span>
         <Switch checked={all} onCheckedChange={onAllChange} />
       </label>
 
       <div className="rounded-lg border border-border">
         {docs.length === 0 ? (
-          <p className="px-3 py-3 text-xs text-muted-foreground">Belum ada dokumen. Tambahkan FAQ, jam buka, cara order, atau kebijakan toko.</p>
+          <p className="px-3 py-3 text-xs text-muted-foreground">{t("Belum ada dokumen. Tambahkan FAQ, jam buka, cara order, atau kebijakan toko.")}</p>
         ) : (
           <ul className="max-h-48 divide-y divide-border overflow-y-auto">
             {docs.map((d) => {
@@ -139,7 +142,7 @@ export function KnowledgeDocs({
               return (
                 <li key={d.id} className="group flex items-center gap-2 px-2.5 py-1.5">
                   <Checkbox
-                    aria-label={`Pakai ${d.title}`}
+                    aria-label={`${t("Pakai")} ${d.title}`}
                     checked={checked}
                     disabled={all}
                     onCheckedChange={() => onSelectedChange(checked ? selected.filter((x) => x !== d.id) : [...selected, d.id])}
@@ -151,7 +154,7 @@ export function KnowledgeDocs({
                   )}
                   <button
                     type="button"
-                    aria-label={`Hapus ${d.title}`}
+                    aria-label={`${t("Hapus")} ${d.title}`}
                     onClick={() => setToDelete(d)}
                     className="grid size-6 place-items-center rounded-md text-muted-foreground opacity-0 transition hover:bg-muted hover:text-red-500 focus:opacity-100 group-hover:opacity-100"
                   >
@@ -164,23 +167,23 @@ export function KnowledgeDocs({
         )}
         <div className="border-t border-border p-1.5">
           <Button type="button" variant="ghost" size="sm" className="w-full justify-start" onClick={() => setAdding(true)}>
-            <Plus className="size-3.5" /> Tambah dokumen
+            <Plus className="size-3.5" /> {t("Tambah dokumen")}
           </Button>
         </div>
       </div>
-      <p className="text-[11px] text-muted-foreground">Dokumen dipakai bersama semua node AI — tidak perlu upload ulang.</p>
+      <p className="text-[11px] text-muted-foreground">{t("Dokumen dipakai bersama semua node AI — tidak perlu upload ulang.")}</p>
 
       <Dialog open={adding} onOpenChange={(o) => !pending && setAdding(o)}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>Tambah pengetahuan</DialogTitle>
-            <DialogDescription>FAQ, kebijakan, jam buka, cara order — mendukung Markdown. AI menjawab dari isi ini.</DialogDescription>
+            <DialogTitle>{t("Tambah pengetahuan")}</DialogTitle>
+            <DialogDescription>{t("FAQ, kebijakan, jam buka, cara order — mendukung Markdown. AI menjawab dari isi ini.")}</DialogDescription>
           </DialogHeader>
           <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Judul, mis. FAQ Pengiriman" className={inputCls} />
           <KbMarkdownEditor value={text} onChange={setText} rows={10} placeholder={"Tanya: Berapa lama pengiriman?\nJawab: 2–3 hari kerja untuk Jawa…"} />
           <DialogFooter>
             <Button variant="outline" onClick={() => setAdding(false)} disabled={pending}>
-              Batal
+              {t("Batal")}
             </Button>
             <Button onClick={add} disabled={pending}>
               {pending ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />} Simpan dokumen
@@ -192,10 +195,10 @@ export function KnowledgeDocs({
       <ConfirmDelete
         open={toDelete !== null}
         onOpenChange={(o) => !o && setToDelete(null)}
-        title="Hapus dokumen?"
+        title={t("Hapus dokumen?")}
         description={
           <>
-            <b>{toDelete?.title}</b> dihapus permanen dan tidak dipakai lagi oleh semua node AI.
+            <b>{toDelete?.title}</b> {t("dihapus permanen dan tidak dipakai lagi oleh semua node AI.")}
           </>
         }
         onConfirm={async () => {
@@ -203,10 +206,10 @@ export function KnowledgeDocs({
           try {
             await deleteKnowledge(toDelete.id);
             onSelectedChange(selected.filter((x) => x !== toDelete.id));
-            gooeyToast.success("Dokumen dihapus");
+            gooeyToast.success(t("Dokumen dihapus"));
             router.refresh();
           } catch (e) {
-            gooeyToast.error(errorMessage(e) ?? "Gagal menghapus dokumen");
+            gooeyToast.error(errorMessage(e) ?? t("Gagal menghapus dokumen"));
           }
         }}
       />
@@ -219,6 +222,7 @@ export function KnowledgeDocs({
 const EMPTY_PROMO: PromoInput = { title: "", description: "", code: "", startsAt: "", endsAt: "", isActive: true };
 
 export function PromoManager({ promos, enabled, onEnabledChange }: { promos: PromoItem[]; enabled: boolean; onEnabledChange: (v: boolean) => void }) {
+  const t = useT();
   const router = useRouter();
   const [editing, setEditing] = useState<{ id: string | null; v: PromoInput } | null>(null);
   const [toDelete, setToDelete] = useState<PromoItem | null>(null);
@@ -228,16 +232,16 @@ export function PromoManager({ promos, enabled, onEnabledChange }: { promos: Pro
   function save() {
     if (!editing) return;
     const { id, v } = editing;
-    if (!v.title.trim()) return gooeyToast.error("Judul promo wajib diisi");
-    if (v.startsAt && v.endsAt && v.startsAt > v.endsAt) return gooeyToast.error("Tanggal selesai harus setelah tanggal mulai");
+    if (!v.title.trim()) return gooeyToast.error(t("Judul promo wajib diisi"));
+    if (v.startsAt && v.endsAt && v.startsAt > v.endsAt) return gooeyToast.error(t("Tanggal selesai harus setelah tanggal mulai"));
     start(async () => {
       try {
         await savePromo(id, v);
-        gooeyToast.success(id ? "Promo diperbarui" : "Promo ditambahkan");
+        gooeyToast.success(id ? t("Promo diperbarui") : t("Promo ditambahkan"));
         setEditing(null);
         router.refresh();
       } catch (e) {
-        gooeyToast.error(errorMessage(e) ?? "Gagal menyimpan promo");
+        gooeyToast.error(errorMessage(e) ?? t("Gagal menyimpan promo"));
       }
     });
   }
@@ -248,7 +252,7 @@ export function PromoManager({ promos, enabled, onEnabledChange }: { promos: Pro
     <div className="space-y-2">
       <label className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
         <span className="min-w-0">
-          <span className="block text-[13px] font-medium">Sebutkan promo</span>
+          <span className="block text-[13px] font-medium">{t("Sebutkan promo")}</span>
           <span className="block text-[11px] text-muted-foreground">{running ? `${running} promo sedang berjalan` : "Hanya promo yang masih berlaku"}</span>
         </span>
         <Switch checked={enabled} onCheckedChange={onEnabledChange} />
@@ -257,7 +261,7 @@ export function PromoManager({ promos, enabled, onEnabledChange }: { promos: Pro
       {enabled && (
         <div className="rounded-lg border border-border">
           {promos.length === 0 ? (
-            <p className="px-3 py-3 text-xs text-muted-foreground">Belum ada promo. AI tidak akan mengarang promo.</p>
+            <p className="px-3 py-3 text-xs text-muted-foreground">{t("Belum ada promo. AI tidak akan mengarang promo.")}</p>
           ) : (
             <ul className="max-h-48 divide-y divide-border overflow-y-auto">
               {promos.map((p) => (
@@ -273,7 +277,7 @@ export function PromoManager({ promos, enabled, onEnabledChange }: { promos: Pro
                   <span className={cn("shrink-0 rounded px-1.5 text-[10px] font-medium", STATE_STYLE[p.state].cls)}>{STATE_STYLE[p.state].label}</span>
                   <button
                     type="button"
-                    aria-label={`Edit ${p.title}`}
+                    aria-label={`${t("Edit")} ${p.title}`}
                     onClick={() => setEditing({ id: p.id, v: { title: p.title, description: p.description, code: p.code, startsAt: p.startsAt, endsAt: p.endsAt, isActive: p.isActive } })}
                     className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
@@ -281,7 +285,7 @@ export function PromoManager({ promos, enabled, onEnabledChange }: { promos: Pro
                   </button>
                   <button
                     type="button"
-                    aria-label={`Hapus ${p.title}`}
+                    aria-label={`${t("Hapus")} ${p.title}`}
                     onClick={() => setToDelete(p)}
                     className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-red-500"
                   >
@@ -302,31 +306,31 @@ export function PromoManager({ promos, enabled, onEnabledChange }: { promos: Pro
       <Dialog open={editing !== null} onOpenChange={(o) => !pending && !o && setEditing(null)}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{editing?.id ? "Edit promo" : "Promo baru"}</DialogTitle>
-            <DialogDescription>AI hanya menyebut promo yang aktif dan masih dalam periode. Zona waktu WIB.</DialogDescription>
+            <DialogTitle>{editing?.id ? t("Edit promo") : t("Promo baru")}</DialogTitle>
+            <DialogDescription>{t("AI hanya menyebut promo yang aktif dan masih dalam periode. Zona waktu WIB.")}</DialogDescription>
           </DialogHeader>
           {editing && (
             <div className="space-y-3">
-              <Input value={editing.v.title} maxLength={120} onChange={(e) => set("title", e.target.value)} placeholder="Judul, mis. Diskon 20% semua kaos" className={inputCls} />
+              <Input value={editing.v.title} maxLength={120} onChange={(e) => set("title", e.target.value)} placeholder={t("Judul, mis. Diskon 20% semua kaos")} className={inputCls} />
               <Textarea
                 value={editing.v.description}
                 maxLength={500}
                 rows={3}
                 onChange={(e) => set("description", e.target.value)}
-                placeholder="Detail & syarat, mis. min. belanja 100rb"
+                placeholder={t("Detail & syarat, mis. min. belanja 100rb")}
                 className="w-full p-2.5 text-sm"
               />
               <div className="grid grid-cols-3 gap-2">
                 <label className="text-[11px] font-medium text-muted-foreground">
-                  Kode
+                  {t("Kode")}
                   <Input value={editing.v.code} maxLength={40} onChange={(e) => set("code", e.target.value.toUpperCase())} placeholder="KAOS20" className={cn(inputCls, "mt-1 font-mono")} />
                 </label>
                 <label className="text-[11px] font-medium text-muted-foreground">
-                  Mulai
+                  {t("Mulai")}
                   <Input type="date" value={editing.v.startsAt} onChange={(e) => set("startsAt", e.target.value)} className={cn(inputCls, "mt-1 px-2")} />
                 </label>
                 <label className="text-[11px] font-medium text-muted-foreground">
-                  Selesai
+                  {t("Selesai")}
                   <Input type="date" value={editing.v.endsAt} onChange={(e) => set("endsAt", e.target.value)} className={cn(inputCls, "mt-1 px-2")} />
                 </label>
               </div>
@@ -338,7 +342,7 @@ export function PromoManager({ promos, enabled, onEnabledChange }: { promos: Pro
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditing(null)} disabled={pending}>
-              Batal
+              {t("Batal")}
             </Button>
             <Button onClick={save} disabled={pending}>
               {pending ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />} Simpan promo
@@ -350,20 +354,20 @@ export function PromoManager({ promos, enabled, onEnabledChange }: { promos: Pro
       <ConfirmDelete
         open={toDelete !== null}
         onOpenChange={(o) => !o && setToDelete(null)}
-        title="Hapus promo?"
+        title={t("Hapus promo?")}
         description={
           <>
-            <b>{toDelete?.title}</b> dihapus permanen. AI berhenti menyebutnya.
+            <b>{toDelete?.title}</b> {t("dihapus permanen. AI berhenti menyebutnya.")}
           </>
         }
         onConfirm={async () => {
           if (!toDelete) return;
           try {
             await deletePromo(toDelete.id);
-            gooeyToast.success("Promo dihapus");
+            gooeyToast.success(t("Promo dihapus"));
             router.refresh();
           } catch (e) {
-            gooeyToast.error(errorMessage(e) ?? "Gagal menghapus promo");
+            gooeyToast.error(errorMessage(e) ?? t("Gagal menghapus promo"));
           }
         }}
       />

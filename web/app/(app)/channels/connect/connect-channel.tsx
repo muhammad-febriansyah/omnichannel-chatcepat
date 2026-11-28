@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ChannelIcon } from "@/components/app/channel-icon";
 import { WaEmbeddedSignup } from "./wa-embedded-signup";
+import { useT } from "@/components/i18n-provider";
 
 type Tag = { label: string; tone: "green" | "blue" | "amber" | "slate" };
 
@@ -116,6 +117,7 @@ export function ConnectChannelForm({ waUnofficialEnabled }: { waUnofficialEnable
 
 function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean }) {
   const params = useSearchParams();
+  const tr = useT();
   const types = waUnofficialEnabled ? TYPES : TYPES.filter((t) => t.value !== "wa_unofficial");
   const [type, setType] = useState<ChannelType>(() => {
     const t = params.get("type");
@@ -128,8 +130,8 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
   // Errors from the Facebook login callback arrive as ?error=… — show them once.
   const oauthError = params.get("error");
   useEffect(() => {
-    if (oauthError) gooeyToast.error(oauthError === "forbidden" ? "Anda tidak punya akses menghubungkan channel" : oauthError);
-  }, [oauthError]);
+    if (oauthError) gooeyToast.error(oauthError === "forbidden" ? tr("Anda tidak punya akses menghubungkan channel") : oauthError);
+  }, [oauthError, tr]);
   const [name, setName] = useState("");
   const [creds, setCreds] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
@@ -137,12 +139,12 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
 
   function submit() {
     if (!name.trim()) {
-      gooeyToast.error("Nama channel wajib diisi");
+      gooeyToast.error(tr("Nama channel wajib diisi"));
       return;
     }
     for (const field of fields) {
       if (!field.optional && !creds[field.key]?.trim()) {
-        gooeyToast.error(`${field.label} wajib diisi`);
+        gooeyToast.error(tr("{field} wajib diisi", { field: tr(field.label) }));
         return;
       }
     }
@@ -158,7 +160,7 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
       } catch (e) {
         unstable_rethrow(e);
         gooeyToast.error(
-          errorMessage(e) ?? "Gagal menghubungkan channel",
+          errorMessage(e) ?? tr("Gagal menghubungkan channel"),
         );
       }
     });
@@ -176,20 +178,20 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
         href="/channels"
         className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition hover:text-foreground"
       >
-        <ArrowLeft className="size-4" /> Kembali
+        <ArrowLeft className="size-4" /> {tr("Kembali")}
       </Link>
       <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
-        Hubungkan Channel
+        {tr("Hubungkan Channel")}
       </h1>
       <p className="text-sm text-muted-foreground">
-        Pilih tipe channel lalu isi kredensial.
+        {tr("Pilih tipe channel lalu isi kredensial.")}
       </p>
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
         {/* Type picker */}
         <div>
           <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Tipe Channel
+            {tr("Tipe Channel")}
           </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {types.map((t) => {
@@ -233,18 +235,18 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
 
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold">{t.label}</span>
+                      <span className="text-sm font-semibold">{tr(t.label)}</span>
                       <span
                         className={cn(
                           "rounded-full px-2 py-0.5 text-[10px] font-semibold",
                           TAG_CLS[t.tag.tone],
                         )}
                       >
-                        {t.tag.label}
+                        {tr(t.tag.label)}
                       </span>
                     </div>
                     <p className="text-xs leading-snug text-muted-foreground">
-                      {t.desc}
+                      {tr(t.desc)}
                     </p>
                   </div>
                 </button>
@@ -269,10 +271,10 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
               </span>
               <div className="min-w-0">
                 <div className="text-sm font-semibold">
-                  {selectedType?.label}
+                  {selectedType && tr(selectedType.label)}
                 </div>
                 <div className="truncate text-xs text-muted-foreground">
-                  {selectedType?.desc}
+                  {selectedType && tr(selectedType.desc)}
                 </div>
               </div>
             </div>
@@ -291,7 +293,7 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
                         : "border-transparent bg-muted text-muted-foreground hover:bg-secondary hover:text-foreground",
                     )}
                   >
-                    {m === "embedded" ? (isMeta ? "Login Facebook" : "Login Meta") : "Input Manual"}
+                    {m === "embedded" ? (isMeta ? tr("Login Facebook") : tr("Login Meta")) : tr("Input Manual")}
                   </button>
                 ))}
               </div>
@@ -304,34 +306,42 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
             ) : isMeta && waMode === "embedded" ? (
               <div className="space-y-4 p-5">
                 <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">
-                  <li>Klik tombol di bawah lalu login dengan akun Facebook pengelola Page.</li>
-                  <li>Izinkan akses yang diminta (pesan{type === "instagram" ? ", Instagram" : ""}, dan komentar).</li>
-                  <li>Pilih {type === "instagram" ? "Page yang tertaut ke akun Instagram Anda" : "Page"} — channel langsung aktif.</li>
+                  <li>{tr("Klik tombol di bawah lalu login dengan akun Facebook pengelola Page.")}</li>
+                  <li>
+                    {type === "instagram"
+                      ? tr("Izinkan akses yang diminta (pesan, Instagram, dan komentar).")
+                      : tr("Izinkan akses yang diminta (pesan dan komentar).")}
+                  </li>
+                  <li>
+                    {type === "instagram"
+                      ? tr("Pilih Page yang tertaut ke akun Instagram Anda — channel langsung aktif.")
+                      : tr("Pilih Page — channel langsung aktif.")}
+                  </li>
                 </ol>
                 {type === "instagram" && (
                   <p className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
-                    Akun Instagram harus <b>Professional</b> (Bisnis/Kreator) dan sudah ditautkan ke Facebook Page.
+                    {tr("Akun Instagram harus Professional (Bisnis/Kreator) dan sudah ditautkan ke Facebook Page.")}
                   </p>
                 )}
                 <a
                   href={`/api/channels/facebook/oauth/start?platform=${type}`}
                   className={cn(buttonVariants({ size: "lg" }), "w-full")}
                 >
-                  <ChannelIcon type="facebook" className="size-4" /> Login dengan Facebook
+                  <ChannelIcon type="facebook" className="size-4" /> {tr("Login dengan Facebook")}
                 </a>
               </div>
             ) : (
             <div className="space-y-4 p-5">
               <div>
                 <label className="mb-1.5 block text-sm font-medium">
-                  Nama Channel
+                  {tr("Nama Channel")}
                 </label>
                 <div className="relative">
                   <Plug className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="mis. WA Toko Utama"
+                    placeholder={tr("mis. WA Toko Utama")}
                     className={inputCls}
                   />
                 </div>
@@ -340,7 +350,7 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
               {fields.map((f) => (
                   <div key={f.key}>
                     <label className="mb-1.5 block text-sm font-medium">
-                      {f.label}
+                      {tr(f.label)}
                     </label>
                     <div className="relative">
                       <KeyRound className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -355,7 +365,7 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
                     </div>
                     {f.hint && (
                       <p className="mt-1.5 text-xs text-muted-foreground">
-                        {f.hint}
+                        {tr(f.hint)}
                       </p>
                     )}
                   </div>
@@ -367,11 +377,10 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
                     <QrCode className="size-6" />
                   </span>
                   <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
-                    Pairing via Scan QR
+                    {tr("Pairing via Scan QR")}
                   </p>
                   <p className="text-xs leading-snug text-amber-700/90 dark:text-amber-300/80">
-                    Setelah dibuat, kamu diarahkan ke halaman scan QR untuk
-                    pairing.
+                    {tr("Setelah dibuat, kamu diarahkan ke halaman scan QR untuk pairing.")}
                   </p>
                 </div>
               )}
@@ -387,12 +396,12 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
                 ) : (
                   <Plug className="size-4" />
                 )}
-                {pending ? "Menghubungkan…" : "Hubungkan"}
+                {pending ? tr("Menghubungkan…") : tr("Hubungkan")}
               </Button>
 
               <div className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground">
                 <Lock className="size-3" />
-                Kredensial dienkripsi at-rest (AES-256-GCM).
+                {tr("Kredensial dienkripsi at-rest (AES-256-GCM).")}
               </div>
             </div>
             )}

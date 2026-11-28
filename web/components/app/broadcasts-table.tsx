@@ -7,6 +7,9 @@ import { DataTable } from "@/components/ui/data-table";
 import { StatusPill } from "@/components/app/status-pill";
 import { ChannelBadge } from "@/components/app/channel-icon";
 import { cleanIDR, type ChannelType } from "@/lib/format";
+import { useMemo } from "react";
+import { useLang, useT } from "@/components/i18n-provider";
+import { localeOf, type Lang, type TFn } from "@/lib/i18n/core";
 
 export interface BroadcastRow {
   id: string;
@@ -33,8 +36,8 @@ const BROADCAST_STATUS: Record<string, { label: string; tone: "blue" | "amber" |
   cancelled: { label: "Dibatalkan", tone: "slate" },
 };
 
-const fmtWhen = (iso: string) =>
-  new Intl.DateTimeFormat("id-ID", {
+const fmtWhen = (iso: string, lang: Lang) =>
+  new Intl.DateTimeFormat(localeOf(lang), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -43,7 +46,7 @@ const fmtWhen = (iso: string) =>
     timeZone: "Asia/Jakarta",
   }).format(new Date(iso));
 
-const columns: ColumnDef<BroadcastRow>[] = [
+const buildColumns = (t: TFn, lang: Lang): ColumnDef<BroadcastRow>[] => [
   {
     accessorKey: "name",
     header: "Broadcast",
@@ -69,12 +72,12 @@ const columns: ColumnDef<BroadcastRow>[] = [
   },
   {
     accessorKey: "status",
-    header: "Status",
+    header: t("Status"),
     cell: ({ row }) => {
       const s = BROADCAST_STATUS[row.original.status];
       return (
         <div>
-          <StatusPill tone={s?.tone ?? "slate"}>{s?.label ?? row.original.status}</StatusPill>
+          <StatusPill tone={s?.tone ?? "slate"}>{t(s?.label ?? row.original.status)}</StatusPill>
           {row.original.error && <p className="mt-1 max-w-[220px] truncate text-[11px] text-red-600" title={row.original.error}>{row.original.error}</p>}
         </div>
       );
@@ -82,23 +85,23 @@ const columns: ColumnDef<BroadcastRow>[] = [
   },
   {
     accessorKey: "when",
-    header: "Waktu kirim",
-    cell: ({ row }) => <span className="whitespace-nowrap text-muted-foreground">{fmtWhen(row.original.when)} WIB</span>,
+    header: t("Waktu kirim"),
+    cell: ({ row }) => <span className="whitespace-nowrap text-muted-foreground">{fmtWhen(row.original.when, lang)} WIB</span>,
   },
   {
     id: "sent",
     accessorFn: (r) => r.sent,
-    header: "Terkirim",
+    header: t("Terkirim"),
     cell: ({ row }) => (
       <span className="tabular-nums text-muted-foreground">
         <b className="text-foreground">{cleanIDR(row.original.sent)}</b> / {cleanIDR(row.original.total)}
-        {row.original.skipped > 0 && <span className="block text-[11px]">{cleanIDR(row.original.skipped)} opt-out dilewati</span>}
+        {row.original.skipped > 0 && <span className="block text-[11px]">{t("{n} opt-out dilewati", { n: cleanIDR(row.original.skipped) })}</span>}
       </span>
     ),
   },
   {
     accessorKey: "clicks",
-    header: "Klik tombol",
+    header: t("Klik tombol"),
     cell: ({ row }) => (
       <span className="inline-flex items-center gap-1 tabular-nums text-muted-foreground">
         <MousePointerClick className="size-3.5 text-indigo-500" /> {cleanIDR(row.original.clicks)}
@@ -108,5 +111,8 @@ const columns: ColumnDef<BroadcastRow>[] = [
 ];
 
 export function BroadcastsTable({ rows }: { rows: BroadcastRow[] }) {
-  return <DataTable columns={columns} data={rows} searchPlaceholder="Cari broadcast…" emptyMessage="Belum ada broadcast." />;
+  const t = useT();
+  const lang = useLang();
+  const columns = useMemo(() => buildColumns(t, lang), [t, lang]);
+  return <DataTable columns={columns} data={rows} searchPlaceholder={t("Cari broadcast…")} emptyMessage={t("Belum ada broadcast.")} />;
 }

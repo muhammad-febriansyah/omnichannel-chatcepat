@@ -6,6 +6,8 @@ import { cleanIDR } from "@/lib/format";
 import { getReportStats } from "@/lib/report-stats";
 import { PageHeader } from "@/components/app/page-header";
 import { SectionCard } from "@/components/app/section-card";
+import { getLang } from "@/lib/i18n/server";
+import { localeOf, makeT, type TFn } from "@/lib/i18n/core";
 
 const CONV_STATUS: Record<string, { label: string; color: string }> = {
   open: { label: "Terbuka", color: "#2547f9" },
@@ -19,15 +21,15 @@ const OPTIN_STATUS: Record<string, { label: string; color: string }> = {
   unknown: { label: "Unknown", color: "#94a3b8" },
 };
 
-function dayLabel(iso: string) {
-  return new Intl.DateTimeFormat("id-ID", { weekday: "short", timeZone: "Asia/Jakarta" }).format(new Date(iso + "T00:00:00+07:00"));
+function dayLabel(iso: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "Asia/Jakarta" }).format(new Date(iso + "T00:00:00+07:00"));
 }
 
-function Breakdown({ title, rows, map, total }: { title: string; rows: { status: string; n: number }[]; map: Record<string, { label: string; color: string }>; total: number }) {
+function Breakdown({ title, rows, map, total, t }: { title: string; rows: { status: string; n: number }[]; map: Record<string, { label: string; color: string }>; total: number; t: TFn }) {
   return (
-    <SectionCard title={title}>
+    <SectionCard title={t(title)}>
       {total === 0 ? (
-        <p className="text-sm text-muted-foreground">Belum ada data.</p>
+        <p className="text-sm text-muted-foreground">{t("Belum ada data.")}</p>
       ) : (
         <div className="space-y-3">
           {rows.map((r) => {
@@ -35,7 +37,7 @@ function Breakdown({ title, rows, map, total }: { title: string; rows: { status:
             const pct = total ? Math.round((r.n / total) * 100) : 0;
             return (
               <div key={r.status} className="flex items-center gap-3">
-                <span className="w-20 text-sm text-muted-foreground">{m.label}</span>
+                <span className="w-20 text-sm text-muted-foreground">{t(m.label)}</span>
                 <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-muted">
                   <div className="h-full rounded-full" style={{ width: `${pct}%`, background: m.color }} />
                 </div>
@@ -53,13 +55,15 @@ function Breakdown({ title, rows, map, total }: { title: string; rows: { status:
 
 export default async function ReportsPage() {
   const session = await requirePageAbility("report.view");
+  const lang = await getLang();
+  const t = makeT(lang);
   if (!(await hasFeature(session, "reports"))) {
     return (
       <PlanLock
-        title="Laporan"
-        feature="Laporan"
+        title={t("Laporan")}
+        feature={t("Laporan")}
         requiredPlan="Pro"
-        description="Analitik percakapan, kontak, dan pesan terkirim."
+        description={t("Analitik percakapan, kontak, dan pesan terkirim.")}
       />
     );
   }
@@ -68,16 +72,16 @@ export default async function ReportsPage() {
   const maxDay = Math.max(1, ...s.msgPerDay.map((d) => d.n));
 
   const cards = [
-    { label: "Total Percakapan", value: s.conversations, icon: MessageSquare, tone: "#2547f9" },
-    { label: "Tingkat Resolusi", value: `${resRate}%`, icon: CheckCircle2, tone: "#10b981" },
-    { label: "Total Kontak", value: cleanIDR(s.contacts), icon: Users, tone: "#8b5cf6" },
-    { label: "Kontak Opted-in", value: cleanIDR(s.optedIn), icon: ShieldCheck, tone: "#0ea5e9" },
-    { label: "Pesan Terkirim (bln ini)", value: cleanIDR(s.messagesOut), icon: Send, tone: "#f59e0b" },
+    { label: t("Total Percakapan"), value: s.conversations, icon: MessageSquare, tone: "#2547f9" },
+    { label: t("Tingkat Resolusi"), value: `${resRate}%`, icon: CheckCircle2, tone: "#10b981" },
+    { label: t("Total Kontak"), value: cleanIDR(s.contacts), icon: Users, tone: "#8b5cf6" },
+    { label: t("Kontak Opted-in"), value: cleanIDR(s.optedIn), icon: ShieldCheck, tone: "#0ea5e9" },
+    { label: t("Pesan Terkirim (bln ini)"), value: cleanIDR(s.messagesOut), icon: Send, tone: "#f59e0b" },
   ];
 
   return (
     <div className="p-6">
-      <PageHeader title="Laporan" description="Ringkasan metrik & performa workspace." />
+      <PageHeader title={t("Laporan")} description={t("Ringkasan metrik & performa workspace.")} />
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {cards.map((c) => {
@@ -95,7 +99,7 @@ export default async function ReportsPage() {
       </div>
 
       {/* Pesan per hari */}
-      <SectionCard title="Volume Pesan · 7 Hari Terakhir" className="mt-6">
+      <SectionCard title={t("Volume Pesan · 7 Hari Terakhir")} className="mt-6">
         <div className="flex h-44 items-end justify-between gap-2">
           {s.msgPerDay.map((d) => (
             <div key={d.day} className="flex flex-1 flex-col items-center gap-1.5">
@@ -103,10 +107,10 @@ export default async function ReportsPage() {
                 <div
                   className="w-full rounded-t-md bg-gradient-to-b from-brand-blue to-brand-light"
                   style={{ height: `${(d.n / maxDay) * 100}%`, minHeight: d.n > 0 ? 4 : 0 }}
-                  title={`${d.n} pesan`}
+                  title={t("{n} pesan", { n: d.n })}
                 />
               </div>
-              <span className="text-[11px] font-medium text-muted-foreground">{dayLabel(d.day)}</span>
+              <span className="text-[11px] font-medium text-muted-foreground">{dayLabel(d.day, localeOf(lang))}</span>
               <span className="text-[11px] tabular-nums text-foreground">{cleanIDR(d.n)}</span>
             </div>
           ))}
@@ -114,8 +118,8 @@ export default async function ReportsPage() {
       </SectionCard>
 
       <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Breakdown title="Status Percakapan" rows={s.convByStatus} map={CONV_STATUS} total={s.conversations} />
-        <Breakdown title="Opt-in Kontak" rows={s.optInByStatus} map={OPTIN_STATUS} total={s.contacts} />
+        <Breakdown title="Status Percakapan" rows={s.convByStatus} map={CONV_STATUS} total={s.conversations} t={t} />
+        <Breakdown title="Opt-in Kontak" rows={s.optInByStatus} map={OPTIN_STATUS} total={s.contacts} t={t} />
       </div>
     </div>
   );

@@ -9,6 +9,9 @@ import { deleteKnowledge } from "@/lib/actions";
 import { deleteFaq } from "@/lib/knowledge-actions";
 import type { FaqRow, UnansweredRow } from "@/lib/automation-data";
 import { IgnoreQuestionButton } from "./ignore-question-button";
+import { getLang } from "@/lib/i18n/server";
+import { makeT, type Lang } from "@/lib/i18n/core";
+import { tnode } from "@/components/t";
 
 type Doc = { id: string; title: string; status: string };
 
@@ -33,8 +36,8 @@ function Section({
             <Icon className="size-4" />
           </span>
           <div className="min-w-0">
-            <h2 className="text-[15px] font-semibold">{title}</h2>
-            <p className="text-[13px] text-muted-foreground">{hint}</p>
+            <h2 className="text-[15px] font-semibold">{tnode(title)}</h2>
+            <p className="text-[13px] text-muted-foreground">{tnode(hint)}</p>
           </div>
         </div>
         {action}
@@ -44,13 +47,14 @@ function Section({
   );
 }
 
-const ago = (iso: string) => {
-  const t = timeAgo(iso);
+const ago = (iso: string, lang: Lang) => {
+  const t = timeAgo(iso, lang);
+  if (lang === "en") return t === "just now" ? t : `${t} ago`;
   return t === "baru saja" ? t : `${t} lalu`;
 };
 
 // Automation → Pengetahuan: what the AI knows and what it could not answer yet.
-export function KnowledgeTab({
+export async function KnowledgeTab({
   faqs,
   unanswered,
   docs,
@@ -61,11 +65,13 @@ export function KnowledgeTab({
   docs: Doc[];
   productCount: number;
 }) {
+  const lang = await getLang();
+  const t = makeT(lang);
   const stats = [
-    { label: "Tanya-jawab", value: faqs.filter((f) => f.isActive).length, icon: MessageSquareText },
-    { label: "Belum terjawab", value: unanswered.length, icon: CircleHelp, warn: unanswered.length > 0 },
-    { label: "Dokumen", value: docs.length, icon: FileText },
-    { label: "Produk aktif", value: productCount, icon: Package },
+    { label: t("Tanya-jawab"), value: faqs.filter((f) => f.isActive).length, icon: MessageSquareText },
+    { label: t("Belum terjawab"), value: unanswered.length, icon: CircleHelp, warn: unanswered.length > 0 },
+    { label: t("Dokumen"), value: docs.length, icon: FileText },
+    { label: t("Produk aktif"), value: productCount, icon: Package },
   ];
 
   return (
@@ -75,9 +81,7 @@ export function KnowledgeTab({
           <Sparkles className="size-[18px]" />
         </span>
         <p className="text-muted-foreground">
-          AI menjawab dari <b className="text-foreground">Tanya-jawab</b> (prioritas utama), dokumen pengetahuan, katalog produk, dan info bisnis
-          di langkah AI Agent. Pertanyaan yang tidak ada datanya muncul di <b className="text-foreground">Belum terjawab</b> — jawab sekali, AI
-          langsung bisa.
+          {t("AI menjawab dari Tanya-jawab (prioritas utama), dokumen pengetahuan, katalog produk, dan info bisnis di langkah AI Agent. Pertanyaan yang tidak ada datanya muncul di Belum terjawab — jawab sekali, AI langsung bisa.")}
         </p>
       </div>
 
@@ -100,7 +104,7 @@ export function KnowledgeTab({
       >
         {unanswered.length === 0 ? (
           <p className="rounded-xl bg-muted/50 p-4 text-sm text-muted-foreground">
-            Belum ada. Pertanyaan yang tidak bisa dijawab AI akan muncul di sini.
+            {t("Belum ada. Pertanyaan yang tidak bisa dijawab AI akan muncul di sini.")}
           </p>
         ) : (
           <ul className="divide-y divide-border">
@@ -109,12 +113,12 @@ export function KnowledgeTab({
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">{q.question}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    Ditanya {q.askCount}× · terakhir {ago(q.lastAskedAt)}
+                    {t("Ditanya {n}× · terakhir {ago}", { n: q.askCount, ago: ago(q.lastAskedAt, lang) })}
                     {q.conversationId && (
                       <>
                         {" · "}
                         <Link href={`/inbox/${q.conversationId}`} className="font-medium text-brand-blue hover:underline">
-                          lihat chat
+                          {t("lihat chat")}
                         </Link>
                       </>
                     )}
@@ -123,7 +127,7 @@ export function KnowledgeTab({
                 <div className="flex items-center gap-1.5">
                   <IgnoreQuestionButton id={q.id} />
                   <ActionLink href={`/knowledge/faq/new?from=${q.id}`} size="sm">
-                    <Plus className="size-3.5" /> Jawab
+                    <Plus className="size-3.5" /> {t("Jawab")}
                   </ActionLink>
                 </div>
               </li>
@@ -139,17 +143,17 @@ export function KnowledgeTab({
         action={
           <div className="flex gap-1.5">
             <ActionLink href="/knowledge/faq/import" size="sm" variant="outline">
-              <FileSpreadsheet className="size-3.5" /> Import Excel
+              <FileSpreadsheet className="size-3.5" /> {t("Import Excel")}
             </ActionLink>
             <ActionLink href="/knowledge/faq/new" size="sm">
-              <Plus className="size-3.5" /> Tambah
+              <Plus className="size-3.5" /> {t("Tambah")}
             </ActionLink>
           </div>
         }
       >
         {faqs.length === 0 ? (
           <p className="rounded-xl bg-muted/50 p-4 text-sm text-muted-foreground">
-            Belum ada tanya-jawab. Mulai dari yang paling sering ditanya: ongkir, cara bayar, jam buka, retur.
+            {t("Belum ada tanya-jawab. Mulai dari yang paling sering ditanya: ongkir, cara bayar, jam buka, retur.")}
           </p>
         ) : (
           <ul className="divide-y divide-border">
@@ -158,7 +162,7 @@ export function KnowledgeTab({
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                     {f.question}
-                    {!f.isActive && <StatusPill tone="slate">Nonaktif</StatusPill>}
+                    {!f.isActive && <StatusPill tone="slate">{t("Nonaktif")}</StatusPill>}
                   </p>
                   <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-[13px] text-muted-foreground">{f.answer}</p>
                 </div>
@@ -166,13 +170,13 @@ export function KnowledgeTab({
                   <EditButton href={`/knowledge/faq/${f.id}`} />
                   <DeleteButton
                     onConfirm={deleteFaq.bind(null, f.id)}
-                    title="Hapus tanya-jawab?"
+                    title={t("Hapus tanya-jawab?")}
                     description={
                       <>
-                        <span className="font-semibold text-foreground">{f.question}</span> dihapus. AI tidak lagi memakai jawaban ini.
+                        <span className="font-semibold text-foreground">{f.question}</span> {t("dihapus. AI tidak lagi memakai jawaban ini.")}
                       </>
                     }
-                    successMessage="Tanya-jawab dihapus"
+                    successMessage={t("Tanya-jawab dihapus")}
                   />
                 </div>
               </li>
@@ -188,28 +192,28 @@ export function KnowledgeTab({
           hint="Ketik, upload PDF/Word, atau ambil dari halaman website Anda."
           action={
             <ActionLink href="/knowledge/docs/new" size="sm" variant="outline">
-              <Plus className="size-3.5" /> Tambah
+              <Plus className="size-3.5" /> {t("Tambah")}
             </ActionLink>
           }
         >
           {docs.length === 0 ? (
-            <p className="rounded-xl bg-muted/50 p-4 text-sm text-muted-foreground">Belum ada dokumen.</p>
+            <p className="rounded-xl bg-muted/50 p-4 text-sm text-muted-foreground">{t("Belum ada dokumen.")}</p>
           ) : (
             <ul className="divide-y divide-border">
               {docs.map((d) => (
                 <li key={d.id} className="flex items-center gap-3 py-2.5">
                   <FileText className="size-4 shrink-0 text-muted-foreground" />
                   <span className="min-w-0 flex-1 truncate text-sm">{d.title}</span>
-                  {d.status !== "ready" && <StatusPill tone="amber">Diproses</StatusPill>}
+                  {d.status !== "ready" && <StatusPill tone="amber">{t("Diproses")}</StatusPill>}
                   <DeleteButton
                     onConfirm={deleteKnowledge.bind(null, d.id)}
-                    title="Hapus dokumen?"
+                    title={t("Hapus dokumen?")}
                     description={
                       <>
-                        Dokumen <span className="font-semibold text-foreground">{d.title}</span> dihapus dari pengetahuan AI.
+                        {t("Dokumen")} <span className="font-semibold text-foreground">{d.title}</span> {t("dihapus dari pengetahuan AI.")}
                       </>
                     }
-                    successMessage="Dokumen dihapus"
+                    successMessage={t("Dokumen dihapus")}
                   />
                 </li>
               ))}
@@ -220,11 +224,11 @@ export function KnowledgeTab({
         <Section icon={Package} title="Katalog produk" hint="AI mencari produk yang cocok dengan pertanyaan pelanggan dari seluruh katalog.">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/50 p-4">
             <p className="text-sm">
-              <b>{productCount}</b> produk aktif
-              {productCount === 0 && <span className="text-muted-foreground"> — AI belum bisa menyebut produk & harga.</span>}
+              <b>{productCount}</b> {t("produk aktif")}
+              {productCount === 0 && <span className="text-muted-foreground"> — {t("AI belum bisa menyebut produk & harga.")}</span>}
             </p>
             <ActionLink href="/products" size="sm" variant="outline">
-              <Package className="size-3.5" /> Kelola produk
+              <Package className="size-3.5" /> {t("Kelola produk")}
             </ActionLink>
           </div>
         </Section>

@@ -6,6 +6,7 @@ import { tenants } from "@/lib/db/schema";
 import { requirePageAbility } from "@/lib/session";
 import { normalizeWebSettings, tenantWebDefaults } from "@/lib/web-settings";
 import { WebSettingsForm } from "@/components/app/web-settings-form";
+import { T } from "@/components/t";
 
 export default async function WebSettingsPage() {
   const session = await requirePageAbility("billing.tenant");
@@ -29,7 +30,7 @@ export default async function WebSettingsPage() {
         href="/settings"
         className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="size-4" /> Kembali ke Pengaturan
+        <ArrowLeft className="size-4" /> <T>Kembali ke Pengaturan</T>
       </Link>
       <div className="mb-5">
         <h1 className="text-2xl font-bold tracking-tight">Pengaturan Website</h1>

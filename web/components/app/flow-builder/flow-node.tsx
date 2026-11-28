@@ -8,79 +8,82 @@ import { aiNodeMode, outputHandles, type GraphNode, type NodeDataMap, type NodeK
 import { normalizeAiConfig, roleLabel, toneMeta } from "@/lib/ai-agent-options";
 import { NODE_META } from "./meta";
 import { formatWib } from "@/lib/broadcast-flow";
+import { useT } from "@/components/i18n-provider";
+import type { TFn } from "@/lib/i18n/core";
 
 export type FlowNodeData = { kind: NodeKind; payload: GraphNode["data"]; issues: string[]; disabled?: boolean };
 export type FlowRFNode = Node<FlowNodeData>;
 
 // One readable line describing what the node does.
-function summary(kind: NodeKind, payload: GraphNode["data"]): string {
+function summary(kind: NodeKind, payload: GraphNode["data"], tr: TFn): string {
   switch (kind) {
     case "trigger": {
       const d = payload as NodeDataMap["trigger"];
       if (d.kind === "welcome")
-        return d.idleHours ? `Pesan pertama / kembali setelah ${d.idleHours} jam` : "Pesan pertama dari pelanggan";
-      if (d.kind === "fallback") return "Pesan yang tidak cocok flow lain";
-      if (d.kind === "button") return d.keywords.length ? "" : "Belum ada label tombol";
-      if (d.kind === "comment") return d.keywords.length ? "" : "Semua komentar FB/IG";
+        return d.idleHours ? tr("Pesan pertama / kembali setelah {h} jam", { h: d.idleHours }) : tr("Pesan pertama dari pelanggan");
+      if (d.kind === "fallback") return tr("Pesan yang tidak cocok flow lain");
+      if (d.kind === "button") return d.keywords.length ? "" : tr("Belum ada label tombol");
+      if (d.kind === "comment") return d.keywords.length ? "" : tr("Semua komentar FB/IG");
       if (d.kind === "broadcast") {
-        const who = d.tags?.length ? `Tag: ${d.tags.join(", ")}` : "Semua kontak opt-in";
-        const when = d.scheduleAt ? formatWib(d.scheduleAt) : "segera saat diaktifkan";
+        const who = d.tags?.length ? `${tr("Tag")}: ${d.tags.join(", ")}` : tr("Semua kontak opt-in");
+        const when = d.scheduleAt ? formatWib(d.scheduleAt) : tr("segera saat diaktifkan");
         return `${who} · ${when}`;
       }
-      return d.keywords.length ? "" : "Belum ada keyword";
+      return d.keywords.length ? "" : tr("Belum ada keyword");
     }
     case "send_text":
-      return (payload as NodeDataMap["send_text"]).text.split("\n").find((l) => l.trim()) ?? "Pesan kosong";
+      return (payload as NodeDataMap["send_text"]).text.split("\n").find((l) => l.trim()) ?? tr("Pesan kosong");
     case "send_media": {
       const d = payload as NodeDataMap["send_media"];
-      return d.caption || d.url || "URL media belum diisi";
+      return d.caption || d.url || tr("URL media belum diisi");
     }
     case "send_catalog": {
       const d = payload as NodeDataMap["send_catalog"];
-      return d.category ? `Kategori: ${d.category}` : "Semua produk aktif";
+      return d.category ? `${tr("Kategori")}: ${d.category}` : tr("Semua produk aktif");
     }
     case "menu":
-      return (payload as NodeDataMap["menu"]).prompt.split("\n")[0] || "Pesan menu kosong";
+      return (payload as NodeDataMap["menu"]).prompt.split("\n")[0] || tr("Pesan menu kosong");
     case "wait_reply":
-      return `Simpan ke {{${(payload as NodeDataMap["wait_reply"]).saveAs || "?"}}}`;
+      return `${tr("Simpan ke")} {{${(payload as NodeDataMap["wait_reply"]).saveAs || "?"}}}`;
     case "condition":
-      return `Cek {{${(payload as NodeDataMap["condition"]).variable || "?"}}}`;
+      return `${tr("Cek")} {{${(payload as NodeDataMap["condition"]).variable || "?"}}}`;
     case "set_var": {
       const keys = (payload as NodeDataMap["set_var"]).pairs.map((p) => p.key).filter(Boolean);
-      return keys.length ? keys.map((k) => `{{${k}}}`).join(", ") : "Belum ada variabel";
+      return keys.length ? keys.map((k) => `{{${k}}}`).join(", ") : tr("Belum ada variabel");
     }
     case "add_tag": {
       const tags = (payload as NodeDataMap["add_tag"]).tags;
-      return tags.length ? "" : "Belum ada tag";
+      return tags.length ? "" : tr("Belum ada tag");
     }
     case "ai_agent":
     {
       const d = payload as NodeDataMap["ai_agent"];
       const mode = aiNodeMode(d);
-      if (mode === "channel") return "Asisten default";
-      if (mode === "agent") return d.agentId ? `Asisten: ${d.agentName || "terpilih"}` : "Belum pilih asisten";
+      if (mode === "channel") return tr("Asisten default");
+      if (mode === "agent") return d.agentId ? `${tr("Asisten")}: ${d.agentName || tr("terpilih")}` : tr("Belum pilih asisten");
       const ai = normalizeAiConfig(d?.ai);
       const t = toneMeta(ai.tone);
-      return `${t.emoji} ${t.label} · ${roleLabel(ai.role)}`;
+      return `${t.emoji} ${tr(t.label)} · ${tr(roleLabel(ai.role))}`;
     }
     case "handoff":
-      return "Percakapan diteruskan ke CS";
+      return tr("Percakapan diteruskan ke CS");
     case "reply_comment": {
       const texts = (payload as NodeDataMap["reply_comment"]).texts.filter((t) => t.trim());
-      return texts.length ? `${texts[0]}${texts.length > 1 ? ` (+${texts.length - 1} variasi)` : ""}` : "Balasan kosong";
+      return texts.length ? `${texts[0]}${texts.length > 1 ? ` ${tr("(+{n} variasi)", { n: texts.length - 1 })}` : ""}` : tr("Balasan kosong");
     }
     case "private_reply":
-      return (payload as NodeDataMap["private_reply"]).text.split("\n").find((l) => l.trim()) ?? "DM kosong";
+      return (payload as NodeDataMap["private_reply"]).text.split("\n").find((l) => l.trim()) ?? tr("DM kosong");
     case "broadcast_message": {
       const d = payload as NodeDataMap["broadcast_message"];
-      if (d.template) return `Template: ${d.template}`;
-      return d.text.split("\n").find((l) => l.trim()) ?? "Pesan kosong";
+      if (d.template) return `${tr("Template")}: ${d.template}`;
+      return d.text.split("\n").find((l) => l.trim()) ?? tr("Pesan kosong");
     }
   }
 }
 
 function FlowNodeImpl({ id, data, selected }: NodeProps<FlowRFNode>) {
   const meta = NODE_META[data.kind];
+  const tr = useT();
   const Icon = meta.icon;
   const { deleteElements, updateNodeData } = useReactFlow();
   const off = data.kind !== "trigger" && !!data.disabled;
@@ -98,7 +101,7 @@ function FlowNodeImpl({ id, data, selected }: NodeProps<FlowRFNode>) {
         : trig?.kind === "comment"
           ? "bg-pink-100 text-pink-800 dark:bg-pink-500/15 dark:text-pink-300"
         : "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300";
-  const text = summary(data.kind, data.payload);
+  const text = summary(data.kind, data.payload, tr);
 
   return (
     <div
@@ -125,11 +128,11 @@ function FlowNodeImpl({ id, data, selected }: NodeProps<FlowRFNode>) {
           <Icon className="size-4" />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] font-semibold leading-tight">{meta.label}</div>
-          <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{meta.group}</div>
+          <div className="truncate text-[13px] font-semibold leading-tight">{tr(meta.label)}</div>
+          <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{tr(meta.group)}</div>
         </div>
         {hasIssue && (
-          <span title={data.issues.join("\n")} className="text-red-500">
+          <span title={data.issues.map((x) => tr(x)).join("\n")} className="text-red-500">
             <AlertCircle className="size-4" />
           </span>
         )}
@@ -137,9 +140,9 @@ function FlowNodeImpl({ id, data, selected }: NodeProps<FlowRFNode>) {
           // Turned off: skipped at runtime, the flow continues at its next step.
           <button
             type="button"
-            aria-label={off ? `Aktifkan langkah ${meta.label}` : `Nonaktifkan langkah ${meta.label}`}
+            aria-label={off ? `${tr("Aktifkan langkah")} ${tr(meta.label)}` : `${tr("Nonaktifkan langkah")} ${tr(meta.label)}`}
             aria-pressed={off}
-            title={off ? "Aktifkan langkah" : "Nonaktifkan langkah (dilewati)"}
+            title={off ? tr("Aktifkan langkah") : tr("Nonaktifkan langkah (dilewati)")}
             onClick={(e) => {
               e.stopPropagation();
               updateNodeData(id, { disabled: !off });
@@ -157,8 +160,8 @@ function FlowNodeImpl({ id, data, selected }: NodeProps<FlowRFNode>) {
           // Removes the step and every connector attached to it.
           <button
             type="button"
-            aria-label={`Hapus langkah ${meta.label}`}
-            title="Hapus langkah"
+            aria-label={`${tr("Hapus langkah")} ${tr(meta.label)}`}
+            title={tr("Hapus langkah")}
             onClick={(e) => {
               e.stopPropagation();
               void deleteElements({ nodes: [{ id }] });
@@ -176,7 +179,7 @@ function FlowNodeImpl({ id, data, selected }: NodeProps<FlowRFNode>) {
       <div className="px-3 pb-3 pt-2">
         {off && (
           <span className="mb-1.5 inline-block rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
-            Nonaktif · dilewati
+            {tr("Nonaktif · dilewati")}
           </span>
         )}
         {isKeyword && keywords.length > 0 ? (
@@ -192,7 +195,7 @@ function FlowNodeImpl({ id, data, selected }: NodeProps<FlowRFNode>) {
         ) : (
           <p className="line-clamp-2 text-xs leading-snug text-muted-foreground">{text}</p>
         )}
-        {hasIssue && <p className="mt-1.5 text-[11px] font-medium text-red-600 dark:text-red-400">{data.issues[0]}</p>}
+        {hasIssue && <p className="mt-1.5 text-[11px] font-medium text-red-600 dark:text-red-400">{tr(data.issues[0])}</p>}
       </div>
 
       {branching ? (
@@ -205,7 +208,7 @@ function FlowNodeImpl({ id, data, selected }: NodeProps<FlowRFNode>) {
                   h.tone === "muted" ? "text-muted-foreground" : "bg-muted font-medium text-foreground",
                 )}
               >
-                {h.label}
+                {tr(h.label)}
               </span>
               <Handle
                 type="source"

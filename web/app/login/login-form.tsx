@@ -8,6 +8,8 @@ import { gooeyToast } from "@/components/ui/goey-toaster";
 import { login } from "@/lib/actions";
 import { BrandShowcase } from "@/components/auth/showcase";
 import { BrandLogo } from "@/components/app/brand-logo";
+import { setLang as saveLang } from "@/lib/i18n/actions";
+import { FlagGB, FlagID } from "@/components/app/language-switcher";
 
 const TX = {
   ID: {
@@ -58,8 +60,21 @@ const TX = {
   },
 } as const;
 
-export default function LoginForm({ logoUrl, siteName }: { logoUrl?: string | null; siteName?: string | null }) {
-  const [lang, setLang] = useState<"ID" | "EN">("ID");
+export default function LoginForm({
+  logoUrl,
+  siteName,
+  initialLang = "ID",
+}: {
+  logoUrl?: string | null;
+  siteName?: string | null;
+  initialLang?: "ID" | "EN";
+}) {
+  const [lang, setLangState] = useState<"ID" | "EN">(initialLang);
+  // The login choice also sets the dashboard language (cookie), so it carries over after sign-in.
+  function setLang(l: "ID" | "EN") {
+    setLangState(l);
+    void saveLang(l === "EN" ? "en" : "id");
+  }
   const [show, setShow] = useState(false);
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
@@ -124,22 +139,26 @@ export default function LoginForm({ logoUrl, siteName }: { logoUrl?: string | nu
       {/* ====== RIGHT — Form pane ====== */}
       <section className="relative grid place-items-center bg-card">
         {/* lang switcher */}
-        <div className="absolute right-4 top-4 z-10 inline-flex items-center gap-1 rounded-full border border-border bg-background px-2 py-1">
-          {(["ID", "EN"] as const).map((l, i) => (
-            <span key={l} className="inline-flex items-center">
-              {i === 1 && <span className="px-0.5 text-border">/</span>}
+        <div className="absolute right-4 top-4 z-10 inline-flex items-center gap-0.5 rounded-full border border-border bg-background p-0.5">
+          {(["ID", "EN"] as const).map((l) => {
+            const Flag = l === "ID" ? FlagID : FlagGB;
+            return (
               <button
+                key={l}
                 type="button"
                 onClick={() => setLang(l)}
                 aria-pressed={lang === l}
-                className={`rounded-full px-2.5 py-1 text-xs font-semibold tracking-wide transition-colors ${
+                aria-label={l === "ID" ? "Bahasa Indonesia" : "English"}
+                title={l === "ID" ? "Bahasa Indonesia" : "English"}
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold tracking-wide transition-colors ${
                   lang === l ? "bg-brand-navy text-white" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
+                <Flag className={`h-3 w-[18px] shrink-0 rounded-[2px] ring-1 ring-black/10 ${lang === l ? "" : "opacity-60"}`} />
                 {l}
               </button>
-            </span>
-          ))}
+            );
+          })}
         </div>
 
         {/* mobile gradient header */}

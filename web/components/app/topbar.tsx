@@ -15,6 +15,8 @@ import {
 import type { Session } from "@/lib/session";
 import type { ResolvedNavSection } from "@/lib/nav";
 import { MenuSearch } from "@/components/app/menu-search";
+import { LanguageSwitcher } from "@/components/app/language-switcher";
+import { useT } from "@/components/i18n-provider";
 
 export function Topbar({
   session,
@@ -28,12 +30,13 @@ export function Topbar({
   navSections?: ResolvedNavSection[];
 }) {
   const router = useRouter();
+  const t = useT();
   const [pendingLogout, startLogout] = useTransition();
   const [pendingSwitch, startSwitch] = useTransition();
   const workspace = session.tenantName ?? "Workspace";
   // Label workspace di kartu profil: admin platform tanpa impersonasi = "Konsol Platform".
   const workspaceLabel =
-    session.isPlatformAdmin && !session.impersonating ? "Konsol Platform" : workspace;
+    session.isPlatformAdmin && !session.impersonating ? t("Konsol Platform") : workspace;
 
   function switchTenant(id: string) {
     if (id === session.actingTenantId) return;
@@ -49,8 +52,8 @@ export function Topbar({
       <button
         onClick={onToggleSidebar}
         className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-        aria-label="Tampilkan / sembunyikan menu samping"
-        title="Tampilkan / sembunyikan menu"
+        aria-label={t("Tampilkan / sembunyikan menu samping")}
+        title={t("Tampilkan / sembunyikan menu")}
       >
         <PanelLeft className="size-[18px]" />
       </button>
@@ -63,13 +66,13 @@ export function Topbar({
           >
             <Building2 className="size-4 shrink-0 text-brand-blue" />
             <span className="max-w-[180px] truncate font-medium text-foreground">
-              {pendingSwitch ? "Beralih…" : (workspace ?? "Pilih tenant")}
+              {pendingSwitch ? t("Beralih…") : (workspace ?? t("Pilih tenant"))}
             </span>
             <ChevronDown className="size-4 text-muted-foreground" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="max-h-80 w-64 overflow-y-auto">
             <div className="px-1.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              Kelola sebagai tenant
+              {t("Kelola sebagai tenant")}
             </div>
             <DropdownMenuSeparator />
             {tenants.map((t) => (
@@ -79,7 +82,7 @@ export function Topbar({
               </DropdownMenuItem>
             ))}
             {tenants.length === 0 && (
-              <div className="px-2 py-1.5 text-sm text-muted-foreground">Belum ada tenant</div>
+              <div className="px-2 py-1.5 text-sm text-muted-foreground">{t("Belum ada tenant")}</div>
             )}
           </DropdownMenuContent>
         </DropdownMenu>
@@ -89,9 +92,10 @@ export function Topbar({
 
       {/* right */}
       <div className="ml-auto flex items-center gap-2">
+        <LanguageSwitcher />
         <button
           className="relative grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          aria-label="Notifikasi"
+          aria-label={t("Notifikasi")}
         >
           <Bell className="size-[18px]" />
           <span className="absolute right-1.5 top-1.5 size-2 rounded-full border-2 border-card bg-danger" />
@@ -125,11 +129,11 @@ export function Topbar({
             </div>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => router.push("/profile")}>
-              <User className="size-4" /> Profil
+              <User className="size-4" /> {t("Profil")}
             </DropdownMenuItem>
             {session.role !== "client" && (
               <DropdownMenuItem onClick={() => router.push("/settings")}>
-                <Settings className="size-4" /> Pengaturan
+                <Settings className="size-4" /> {t("Pengaturan")}
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />
@@ -138,7 +142,7 @@ export function Topbar({
               disabled={pendingLogout}
               onClick={() => startLogout(() => logout())}
             >
-              <LogOut className="size-4" /> {pendingLogout ? "Keluar…" : "Keluar"}
+              <LogOut className="size-4" /> {pendingLogout ? t("Keluar…") : t("Keluar")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

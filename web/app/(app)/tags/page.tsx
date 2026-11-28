@@ -7,6 +7,7 @@ import { TagsTable, type TagRow } from "@/components/app/tags-table";
 import { PageHeader } from "@/components/app/page-header";
 import { ActionLink } from "@/components/app/action-link";
 import { Card, CardContent } from "@/components/ui/card";
+import { getT } from "@/lib/i18n/server";
 
 async function load(tenantId: string | null): Promise<TagRow[]> {
   if (!tenantId) return [];
@@ -25,15 +26,16 @@ async function load(tenantId: string | null): Promise<TagRow[]> {
 export default async function TagsPage() {
   const session = await requirePageAbility("contact.manage");
   const rows = await load(session.tenantId);
+  const t = await getT();
 
   return (
     <div className="p-6">
       <PageHeader
-        title="Tag & Label"
-        description={`${rows.length} tag · segmentasi kontak untuk broadcast & filter inbox`}
+        title={t("Tag & Label")}
+        description={t("{n} tag · segmentasi kontak untuk broadcast & filter inbox", { n: rows.length })}
         actions={
           <ActionLink href="/tags/new">
-            <Plus className="size-4" /> Tag Baru
+            <Plus className="size-4" /> {t("Tag Baru")}
           </ActionLink>
         }
       />

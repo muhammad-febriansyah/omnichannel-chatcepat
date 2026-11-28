@@ -9,6 +9,7 @@ import { Breadcrumbs } from "@/components/app/breadcrumbs";
 import { navFor } from "@/lib/nav";
 import { stopImpersonation } from "@/lib/actions";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/i18n-provider";
 import type { Session } from "@/lib/session";
 import type { SidebarStats } from "@/lib/plan";
 
@@ -36,6 +37,7 @@ export function AppShell({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
+  const t = useT();
 
   // Tutup drawer mobile saat pindah halaman (sinkron UI drawer ke perubahan route).
   useEffect(() => {
@@ -77,14 +79,14 @@ export function AppShell({
           <div className="flex items-center justify-between gap-3 bg-amber-500 px-4 py-2 text-sm font-medium text-white">
             <span className="flex items-center gap-2">
               <Eye className="size-4" />
-              Mode tenant: <span className="font-semibold">{session.tenantName ?? "—"}</span>
+              {t("Mode tenant:")} <span className="font-semibold">{session.tenantName ?? "—"}</span>
             </span>
             <form action={stopImpersonation}>
               <button
                 type="submit"
                 className="inline-flex items-center gap-1.5 rounded-md bg-white/20 px-2.5 py-1 text-xs font-semibold transition hover:bg-white/30"
               >
-                <LogOut className="size-3.5" /> Keluar mode tenant
+                <LogOut className="size-3.5" /> {t("Keluar mode tenant")}
               </button>
             </form>
           </div>

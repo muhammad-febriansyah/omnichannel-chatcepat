@@ -9,6 +9,7 @@ import { connectMetaPage } from "@/lib/actions";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ChannelIcon } from "@/components/app/channel-icon";
+import { useT } from "@/components/i18n-provider";
 
 export interface PickerPage {
   id: string;
@@ -60,10 +61,11 @@ export function PagePicker({ pages, platform }: { pages: PickerPage[]; platform:
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const isIg = platform === "instagram";
+  const t = useT();
 
   function connect() {
     if (!selected) {
-      setError("Pilih satu akun dulu.");
+      setError(t("Pilih satu akun dulu."));
       return;
     }
     setError(null);
@@ -74,7 +76,7 @@ export function PagePicker({ pages, platform }: { pages: PickerPage[]; platform:
       } catch (e) {
         // redirect() throws NEXT_REDIRECT (not an error) → let Next handle it.
         unstable_rethrow(e);
-        const msg = errorMessage(e) ?? "Gagal menghubungkan akun. Coba lagi.";
+        const msg = errorMessage(e) ?? t("Gagal menghubungkan akun. Coba lagi.");
         setError(msg);
         gooeyToast.error(msg);
       }
@@ -84,10 +86,10 @@ export function PagePicker({ pages, platform }: { pages: PickerPage[]; platform:
   return (
     <div className="space-y-4">
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        {pages.length} {isIg ? "akun ditemukan" : "Page ditemukan"}
+        {isIg ? t("{n} akun ditemukan", { n: pages.length }) : t("{n} Page ditemukan", { n: pages.length })}
       </p>
 
-      <ul className="space-y-2.5" role="radiogroup" aria-label={isIg ? "Akun Instagram" : "Facebook Page"}>
+      <ul className="space-y-2.5" role="radiogroup" aria-label={isIg ? t("Akun Instagram") : "Facebook Page"}>
         {pages.map((p) => {
           const active = selected === p.id;
           const disabled = !selectable(p) || pending;
@@ -134,8 +136,8 @@ export function PagePicker({ pages, platform }: { pages: PickerPage[]; platform:
                   </span>
                   {meta && (
                     <span className="mt-1.5 flex flex-col gap-1">
-                      <span className={cn("w-fit rounded-full px-2 py-0.5 text-[11px] font-medium", meta.cls)}>{meta.label}</span>
-                      <span className="text-[11.5px] leading-snug text-muted-foreground">{meta.hint}</span>
+                      <span className={cn("w-fit rounded-full px-2 py-0.5 text-[11px] font-medium", meta.cls)}>{t(meta.label)}</span>
+                      <span className="text-[11.5px] leading-snug text-muted-foreground">{t(meta.hint)}</span>
                     </span>
                   )}
                 </span>
@@ -164,18 +166,18 @@ export function PagePicker({ pages, platform }: { pages: PickerPage[]; platform:
 
       {available.length === 0 ? (
         <p className="rounded-xl bg-muted/60 p-3.5 text-sm text-muted-foreground">
-          Belum ada akun yang bisa dihubungkan. Lihat keterangan di setiap akun di atas.
+          {t("Belum ada akun yang bisa dihubungkan. Lihat keterangan di setiap akun di atas.")}
         </p>
       ) : (
         <Button onClick={connect} disabled={pending || !selected} size="lg" className="h-11 w-full">
           {pending ? <Loader2 className="size-4 animate-spin" /> : <Plug className="size-4" />}
           {pending
-            ? "Menghubungkan…"
+            ? t("Menghubungkan…")
             : pages.find((p) => p.id === selected)?.status === "here"
-              ? "Hubungkan ulang"
+              ? t("Hubungkan ulang")
               : isIg
-                ? "Hubungkan Instagram"
-                : "Hubungkan Page"}
+                ? t("Hubungkan Instagram")
+                : t("Hubungkan Page")}
         </Button>
       )}
     </div>

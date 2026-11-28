@@ -7,6 +7,7 @@ import { UsersTable, type UserRow } from "@/components/app/users-table";
 import { PageHeader } from "@/components/app/page-header";
 import { ActionLink } from "@/components/app/action-link";
 import { Card, CardContent } from "@/components/ui/card";
+import { T } from "@/components/t";
 
 async function load(tenantId: string | null, selfId: string): Promise<UserRow[]> {
   if (!tenantId) return [];
@@ -37,10 +38,10 @@ export default async function UsersPage() {
     <div className="p-6">
       <PageHeader
         title="Tim"
-        description={`${rows.length} anggota`}
+        description={<T vars={{ n: rows.length }}>{"{n} anggota"}</T>}
         actions={
           <ActionLink href="/settings/users/new">
-            <UserPlus className="size-4" /> Undang Anggota
+            <UserPlus className="size-4" /> <T>Undang Anggota</T>
           </ActionLink>
         }
       />

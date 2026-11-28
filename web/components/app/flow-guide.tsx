@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AlertTriangle, ChevronDown, Lightbulb, MousePointerClick, Plug, Rocket, Variable } from "lucide-react";
 import { NODE_META } from "@/components/app/flow-builder/meta";
 import type { NodeKind } from "@/lib/flow-graph";
+import { useT } from "@/components/i18n-provider";
 
 type NodeDoc = { kind: NodeKind; what: string; when: string; tips?: string };
 
@@ -60,10 +61,11 @@ const STEPS = [
 ];
 
 function Section({ title, children, defaultOpen }: { title: string; children: React.ReactNode; defaultOpen?: boolean }) {
+  const t = useT();
   return (
     <details open={defaultOpen} className="group rounded-[20px] bg-card">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 font-semibold [&::-webkit-details-marker]:hidden">
-        {title}
+        {t(title)}
         <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
       </summary>
       <div className="space-y-4 border-t border-border px-5 py-4 text-sm leading-relaxed text-muted-foreground">{children}</div>
@@ -88,6 +90,7 @@ function Tip({ children, tone = "tip" }: { children: React.ReactNode; tone?: "ti
 }
 
 export function FlowGuide() {
+  const t = useT();
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -97,8 +100,8 @@ export function FlowGuide() {
               <span className="grid size-7 place-items-center rounded-full bg-brand-blue text-xs font-bold text-white">{i + 1}</span>
               <s.icon className="size-4 text-brand-blue" />
             </div>
-            <p className="font-semibold">{s.title}</p>
-            <p className="mt-0.5 text-sm text-muted-foreground">{s.text}</p>
+            <p className="font-semibold">{t(s.title)}</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">{t(s.text)}</p>
           </div>
         ))}
       </div>
@@ -115,17 +118,17 @@ export function FlowGuide() {
                     <Icon className="size-4" />
                   </span>
                   <div>
-                    <p className="font-semibold text-foreground">{m.label}</p>
-                    <p className="text-[11px] uppercase tracking-wide">{m.group}</p>
+                    <p className="font-semibold text-foreground">{t(m.label)}</p>
+                    <p className="text-[11px] uppercase tracking-wide">{t(m.group)}</p>
                   </div>
                 </div>
-                <p className="text-foreground/90">{d.what}</p>
+                <p className="text-foreground/90">{t(d.what)}</p>
                 <p className="mt-1.5">
-                  <b className="text-foreground">Kapan dipakai:</b> {d.when}
+                  <b className="text-foreground">{t("Kapan dipakai:")}</b> {t(d.when)}
                 </p>
                 {d.tips && (
                   <p className="mt-1.5">
-                    <b className="text-foreground">Tips:</b> {d.tips}
+                    <b className="text-foreground">{t("Tips:")}</b> {t(d.tips)}
                   </p>
                 )}
               </div>
@@ -137,60 +140,55 @@ export function FlowGuide() {
       <Section title="Broadcast WhatsApp terjadwal">
         <ol className="list-decimal space-y-2 pl-5">
           <li>
-            Buat flow dengan Pemicu <b>Broadcast terjadwal</b>, atau pakai template di{" "}
+            {t("Buat flow dengan Pemicu Broadcast terjadwal, atau pakai template di")}{" "}
             <Link href="/flows?tab=template&kat=broadcast" className="font-medium text-brand-blue hover:underline">
-              Template → Broadcast
+              {t("Template → Broadcast")}
             </Link>
             .
           </li>
-          <li>Di Pemicu, pilih akun WhatsApp pengirim, penerima (semua kontak opt-in atau tag tertentu), dan waktu kirim.</li>
+          <li>{t("Di Pemicu, pilih akun WhatsApp pengirim, penerima (semua kontak opt-in atau tag tertentu), dan waktu kirim.")}</li>
           <li>
-            Isi <b>Pesan Broadcast</b>. Untuk WhatsApp Official pilih template yang sudah disetujui; tombolnya otomatis jadi cabang di kanvas.
+            {t("Isi Pesan Broadcast. Untuk WhatsApp Official pilih template yang sudah disetujui; tombolnya otomatis jadi cabang di kanvas.")}
           </li>
-          <li>Sambungkan langkah berikutnya: Kondisi, Kirim Teks, Beri Tag, AI Agent, atau Alihkan ke Agen — dijalankan saat kontak membalas.</li>
+          <li>{t("Sambungkan langkah berikutnya: Kondisi, Kirim Teks, Beri Tag, AI Agent, atau Alihkan ke Agen — dijalankan saat kontak membalas.")}</li>
           <li>
-            Simpan → <b>Kirim/Jadwalkan</b>. Progres, jumlah terkirim, dan klik tombol ada di tab{" "}
+            {t("Simpan → Kirim/Jadwalkan. Progres, jumlah terkirim, dan klik tombol ada di tab")}{" "}
             <Link href="/flows?tab=broadcast" className="font-medium text-brand-blue hover:underline">
-              Riwayat Broadcast
+              {t("Riwayat Broadcast")}
             </Link>
             .
           </li>
         </ol>
         <Tip tone="warn">
-          Hanya kontak <b>opt-in</b> yang dikirimi; balasan STOP otomatis membuat kontak opt-out. Satu flow = satu kali kirim: menyimpan ulang setelah terkirim
-          tidak mengirim lagi. Simpan sebagai draft sebelum waktunya untuk membatalkan jadwal.
+          {t("Hanya kontak opt-in yang dikirimi; balasan STOP otomatis membuat kontak opt-out. Satu flow = satu kali kirim: menyimpan ulang setelah terkirim tidak mengirim lagi. Simpan sebagai draft sebelum waktunya untuk membatalkan jadwal.")}
         </Tip>
       </Section>
 
       <Section title="Auto-reply komentar & DM Facebook/Instagram">
         <ol className="list-decimal space-y-2 pl-5">
           <li>
-            Hubungkan Facebook Page / Instagram Professional di menu <Link href="/channels" className="font-medium text-brand-blue hover:underline">Channel</Link> (Login dengan Facebook). Akun yang terhubung
-            sebelum fitur komentar ada perlu <b>dihubungkan ulang</b> agar izin balas komentar ikut diberikan.
+            {t("Hubungkan Facebook Page / Instagram Professional di menu")} <Link href="/channels" className="font-medium text-brand-blue hover:underline">{t("Channel")}</Link>{" "}
+            {t("(Login dengan Facebook). Akun yang terhubung sebelum fitur komentar ada perlu dihubungkan ulang agar izin balas komentar ikut diberikan.")}
           </li>
           <li>
-            Buat flow dengan Pemicu <b>Komentar FB/IG</b>, atau pakai template <b>Komentar → DM Otomatis</b>.
+            {t("Buat flow dengan Pemicu Komentar FB/IG, atau pakai template Komentar → DM Otomatis.")}
           </li>
           <li>
-            Pilih akun di “Akun Facebook/Instagram” (kosong = semua akun). Isi kata kunci bila hanya komentar tertentu yang dibalas, dan ID postingan bila
-            hanya untuk postingan/Reels tertentu.
+            {t("Pilih akun di “Akun Facebook/Instagram” (kosong = semua akun). Isi kata kunci bila hanya komentar tertentu yang dibalas, dan ID postingan bila hanya untuk postingan/Reels tertentu.")}
           </li>
           <li>
-            Tambahkan <b>Balas Komentar</b> (publik) dan/atau <b>Kirim DM</b> (pribadi). Untuk lanjut ngobrol, tambahkan Tunggu Balasan / Menu / AI Agent setelah
-            Kirim DM.
+            {t("Tambahkan Balas Komentar (publik) dan/atau Kirim DM (pribadi). Untuk lanjut ngobrol, tambahkan Tunggu Balasan / Menu / AI Agent setelah Kirim DM.")}
           </li>
-          <li>Simpan → Aktifkan. Komentar baru akan dibalas otomatis dan muncul di Inbox dengan label 💬 Komentar.</li>
+          <li>{t("Simpan → Aktifkan. Komentar baru akan dibalas otomatis dan muncul di Inbox dengan label 💬 Komentar.")}</li>
         </ol>
         <p>
-          Untuk DM biasa (bukan komentar), pakai Pemicu Keyword / Awal percakapan / Cadangan dan atur “Berlaku untuk akun” agar flow hanya membalas akun tertentu.
+          {t("Untuk DM biasa (bukan komentar), pakai Pemicu Keyword / Awal percakapan / Cadangan dan atur “Berlaku untuk akun” agar flow hanya membalas akun tertentu.")}
         </p>
         <Tip tone="warn">
-          Aturan Meta: 1 DM per komentar (maks. 7 hari setelah komentar). Balasan biasa di DM hanya boleh dalam 24 jam sejak pesan terakhir pelanggan. Hindari
-          membalas semua komentar dengan teks yang sama persis — isi beberapa variasi.
+          {t("Aturan Meta: 1 DM per komentar (maks. 7 hari setelah komentar). Balasan biasa di DM hanya boleh dalam 24 jam sejak pesan terakhir pelanggan. Hindari membalas semua komentar dengan teks yang sama persis — isi beberapa variasi.")}
         </Tip>
         <Tip>
-          Flow dengan kata kunci didahulukan dari flow “semua komentar”. Jadi Anda bisa punya flow “harga → DM katalog” sekaligus flow “semua komentar → terima
-          kasih”.
+          {t("Flow dengan kata kunci didahulukan dari flow “semua komentar”. Jadi Anda bisa punya flow “harga → DM katalog” sekaligus flow “semua komentar → terima kasih”.")}
         </Tip>
       </Section>
 
@@ -205,7 +203,7 @@ export function FlowGuide() {
           ].map(([v, d]) => (
             <li key={v} className="flex items-baseline gap-2 rounded-lg border border-border px-3 py-2">
               <code className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">{v}</code>
-              <span>{d}</span>
+              <span>{t(d)}</span>
             </li>
           ))}
         </ul>
@@ -213,22 +211,22 @@ export function FlowGuide() {
 
       <Section title="Urutan balasan otomatis">
         <ol className="list-decimal space-y-1.5 pl-5">
-          <li>Percakapan sedang dipegang CS → bot diam.</li>
-          <li>Pelanggan sedang di tengah flow (Tunggu Balasan/Menu) → flow dilanjutkan.</li>
-          <li>Klik tombol broadcast → flow Pemicu “Klik tombol”.</li>
-          <li>Keyword cocok → flow Keyword. Pesan pertama (atau kembali setelah lama diam) → flow Awal percakapan.</li>
-          <li>Tidak ada yang cocok → flow Cadangan (mis. template CS AI 24 Jam). Tanpa flow Cadangan → pesan default “pesan Anda kami terima”.</li>
+          <li>{t("Percakapan sedang dipegang CS → bot diam.")}</li>
+          <li>{t("Pelanggan sedang di tengah flow (Tunggu Balasan/Menu) → flow dilanjutkan.")}</li>
+          <li>{t("Klik tombol broadcast → flow Pemicu “Klik tombol”.")}</li>
+          <li>{t("Keyword cocok → flow Keyword. Pesan pertama (atau kembali setelah lama diam) → flow Awal percakapan.")}</li>
+          <li>{t("Tidak ada yang cocok → flow Cadangan (mis. template CS AI 24 Jam). Tanpa flow Cadangan → pesan default “pesan Anda kami terima”.")}</li>
         </ol>
-        <p>Komentar FB/IG hanya dibalas flow Komentar — flow Cadangan/AI tidak pernah membalas komentar secara publik.</p>
+        <p>{t("Komentar FB/IG hanya dibalas flow Komentar — flow Cadangan/AI tidak pernah membalas komentar secara publik.")}</p>
       </Section>
 
       <Section title="Tips agar flow rapi & aman">
         <ul className="list-disc space-y-1.5 pl-5">
-          <li>Klik <b>Rapikan</b> di kanvas untuk menata otomatis, <b>Pas layar</b> untuk melihat semua langkah.</li>
-          <li>Langkah bertanda merah belum lengkap — klik untuk melihat masalahnya. Flow tidak bisa disimpan sebelum beres.</li>
-          <li>Popup Simpan menampilkan flow aktif lain yang keyword-nya bentrok.</li>
-          <li>Simpan sebagai Draft dulu, uji AI di tab “Uji AI”, baru aktifkan.</li>
-          <li>Selalu sediakan jalan ke CS (Alihkan ke Agen) untuk komplain dan pertanyaan rumit.</li>
+          <li>{t("Klik Rapikan di kanvas untuk menata otomatis, Pas layar untuk melihat semua langkah.")}</li>
+          <li>{t("Langkah bertanda merah belum lengkap — klik untuk melihat masalahnya. Flow tidak bisa disimpan sebelum beres.")}</li>
+          <li>{t("Popup Simpan menampilkan flow aktif lain yang keyword-nya bentrok.")}</li>
+          <li>{t("Simpan sebagai Draft dulu, uji AI di tab “Uji AI”, baru aktifkan.")}</li>
+          <li>{t("Selalu sediakan jalan ke CS (Alihkan ke Agen) untuk komplain dan pertanyaan rumit.")}</li>
         </ul>
       </Section>
     </div>

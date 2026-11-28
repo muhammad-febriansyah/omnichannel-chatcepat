@@ -48,6 +48,7 @@ import type { KnowledgeDoc, PromoItem } from "@/lib/ai-agent-options";
 import { COMING_SOON, DRAG_MIME, GROUP_FOR_TRIGGER, NODE_META, PALETTE_GROUPS, nodeMatches, type NodeGroup } from "./meta";
 import { SaveFlowDialog, type SaveSummary } from "./save-dialog";
 import type { BroadcastTemplateOpt } from "@/lib/broadcast-flow";
+import { useT } from "@/components/i18n-provider";
 
 const nodeTypes = Object.fromEntries(Object.keys(NODE_META).map((k) => [k, FlowNode]));
 
@@ -127,6 +128,7 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
   const [saveKey, setSaveKey] = useState(0);
   const wrapper = useRef<HTMLDivElement>(null);
   const rf = useReactFlow();
+  const tr = useT();
   const { resolvedTheme } = useTheme();
 
   const graph = useMemo(() => fromRF(nodes, edges), [nodes, edges]);
@@ -158,7 +160,7 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
         setEdges(restored.edges);
         setName(draft.name);
         setDirty(true);
-        gooeyToast.success("Draf dipulihkan", { description: "Klik Simpan untuk menyimpan perubahan Anda." });
+        gooeyToast.success(tr("Draf dipulihkan"), { description: tr("Klik Simpan untuk menyimpan perubahan Anda.") });
       } catch {
         // Corrupt draft: keep the saved version.
       }
@@ -216,14 +218,14 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
 
   const onBeforeDelete: OnBeforeDelete<FlowRFNode, Edge> = useCallback(async ({ nodes: ns, edges: es }) => {
     const keep = ns.filter((n) => n.data.kind !== "trigger");
-    if (keep.length !== ns.length) gooeyToast.error("Pemicu tidak bisa dihapus");
+    if (keep.length !== ns.length) gooeyToast.error(tr("Pemicu tidak bisa dihapus"));
     return { nodes: keep, edges: es };
-  }, []);
+  }, [tr]);
 
   const addNode = useCallback(
     (kind: NodeKind, position?: { x: number; y: number }) => {
       if (!nodeAllowed(allowedNodes, kind)) {
-        gooeyToast.error(`${NODE_META[kind].label} tidak termasuk paket Anda`, { description: "Upgrade paket di menu Tagihan & Paket." });
+        gooeyToast.error(tr("{step} tidak termasuk paket Anda", { step: tr(NODE_META[kind].label) }), { description: tr("Upgrade paket di menu Tagihan & Paket.") });
         return;
       }
       let pos = position;
@@ -247,7 +249,7 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
       setSelectedId(nodeId);
       markDirty();
     },
-    [rf, setNodes, markDirty, allowedNodes],
+    [rf, setNodes, markDirty, allowedNodes, tr],
   );
 
   const onDrop = useCallback(
@@ -301,7 +303,7 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
   }, [graph, setNodes, rf, markDirty]);
 
   const save = useCallback(() => {
-    if (!name.trim()) return gooeyToast.error("Nama flow wajib diisi");
+    if (!name.trim()) return gooeyToast.error(tr("Nama flow wajib diisi"));
     const issues = validateGraph(graph);
     const byNode = new Map<string, string[]>();
     for (const i of issues) if (i.nodeId) byNode.set(i.nodeId, [...(byNode.get(i.nodeId) ?? []), i.message]);
@@ -309,8 +311,8 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
     if (issues.length) {
       const first = issues[0];
       const where = first.nodeId ? nodes.find((n) => n.id === first.nodeId) : null;
-      gooeyToast.error(`${issues.length} masalah perlu diperbaiki`, {
-        description: `${where ? NODE_META[where.data.kind].label + ": " : ""}${first.message}`,
+      gooeyToast.error(tr("{n} masalah perlu diperbaiki", { n: issues.length }), {
+        description: `${where ? tr(NODE_META[where.data.kind].label) + ": " : ""}${tr(first.message)}`,
       });
       if (first.nodeId) {
         setSelectedId(first.nodeId);
@@ -321,7 +323,7 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
     }
     setSaveKey((k) => k + 1);
     setConfirmOpen(true);
-  }, [name, graph, nodes, rf, setNodes]);
+  }, [name, graph, nodes, rf, setNodes, tr]);
 
   // Runs inside the save dialog (it shows the loading steps and errors).
   const persist = useCallback(
@@ -394,7 +396,7 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
     <div className="flex h-full min-h-[560px] flex-col bg-background">
       {/* Top bar */}
       <div className="flex flex-wrap items-center gap-2 border-b border-border bg-card px-3 py-2 sm:px-4">
-        <Link href="/flows" aria-label="Kembali ke daftar flow" className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground">
+        <Link href="/flows" aria-label={tr("Kembali ke daftar flow")} className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground">
           <ArrowLeft className="size-4" />
         </Link>
         <div className="group/name relative flex min-w-0 flex-1 items-center sm:max-w-md">
@@ -404,8 +406,8 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
               setName(e.target.value);
               markDirty();
             }}
-            aria-label="Nama flow"
-            placeholder="Nama flow"
+            aria-label={tr("Nama flow")}
+            placeholder={tr("Nama flow")}
             className="h-9 w-full min-w-0 rounded-lg border border-transparent bg-transparent pl-2 pr-8 text-base font-semibold outline-none hover:border-border focus:border-brand-blue focus:bg-background focus:ring-4 focus:ring-brand-blue/10"
           />
           <Pencil className="pointer-events-none absolute right-2.5 size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover/name:opacity-100" />
@@ -418,10 +420,10 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
             )}
           >
             {dirty ? <AlertTriangle className="size-3.5" /> : <CheckCircle2 className="size-3.5" />}
-            {dirty ? "Belum disimpan" : "Tersimpan"}
+            {dirty ? tr("Belum disimpan") : tr("Tersimpan")}
           </span>
           <span
-            title={status === "active" ? "Flow sedang membalas pelanggan" : "Flow belum dipakai"}
+            title={status === "active" ? tr("Flow sedang membalas pelanggan") : tr("Flow belum dipakai")}
             className={cn(
               "inline-flex h-8 items-center gap-2 rounded-full border px-3 text-xs font-semibold",
               status === "active"
@@ -433,11 +435,11 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
               {status === "active" && <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60" />}
               <span className={cn("relative inline-flex size-2 rounded-full", status === "active" ? "bg-emerald-500" : "bg-slate-400")} />
             </span>
-            {status === "active" ? "Aktif" : "Draft"}
+            {status === "active" ? tr("Aktif") : tr("Draft")}
           </span>
-          <Button onClick={save} size="sm" className="h-9 px-4" title="Simpan (Ctrl/⌘ + S)">
+          <Button onClick={save} size="sm" className="h-9 px-4" title={tr("Simpan (Ctrl/⌘ + S)")}>
             <Save className="size-4" />
-            Simpan
+            {tr("Simpan")}
           </Button>
         </div>
       </div>
@@ -453,8 +455,8 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
         >
           <div className="space-y-2.5 px-3 pb-2 pt-3">
             <div className="flex items-center justify-between px-1">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Langkah</span>
-              <button type="button" aria-label="Sembunyikan palet" onClick={() => setPaletteOpen(false)} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tr("Langkah")}</span>
+              <button type="button" aria-label={tr("Sembunyikan palet")} onClick={() => setPaletteOpen(false)} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted">
                 <PanelLeft className="size-4" />
               </button>
             </div>
@@ -463,14 +465,14 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
               <Input
                 value={paletteQuery}
                 onChange={(e) => setPaletteQuery(e.target.value)}
-                placeholder="Cari langkah… mis. dm, foto, tombol"
-                aria-label="Cari langkah"
+                placeholder={tr("Cari langkah… mis. dm, foto, tombol")}
+                aria-label={tr("Cari langkah")}
                 className="h-8 w-full pl-8 pr-2 text-[13px]"
               />
             </label>
           </div>
           <div className="flex-1 space-y-4 overflow-y-auto px-3 pb-4 pt-1">
-            {paletteGroups.length === 0 && <p className="px-1 py-6 text-center text-xs text-muted-foreground">Tidak ada langkah “{paletteQuery}”</p>}
+            {paletteGroups.length === 0 && <p className="px-1 py-6 text-center text-xs text-muted-foreground">{tr("Tidak ada langkah “{q}”", { q: paletteQuery })}</p>}
             {paletteGroups.map(({ group, hint, kinds }) => {
               // Searching always shows matches, even inside a collapsed group.
               const open = !!q || !collapsed.has(group);
@@ -483,13 +485,13 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
                   className="mb-1 flex w-full items-center gap-1.5 rounded-md px-1 py-0.5 text-left hover:bg-muted/60"
                 >
                   <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/80">{group}</span>
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/80">{tr(group)}</span>
                   <span className="text-[10.5px] text-muted-foreground/60">{kinds.length}</span>
                   {group === preferred && !q && (
-                    <span className="ml-auto rounded-full bg-amber-100 px-1.5 py-px text-[10px] font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">Cocok</span>
+                    <span className="ml-auto rounded-full bg-amber-100 px-1.5 py-px text-[10px] font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">{tr("Cocok")}</span>
                   )}
                 </button>
-                {open && <p className="-mt-0.5 mb-1 px-6 text-[10.5px] text-muted-foreground/70">{hint}</p>}
+                {open && <p className="-mt-0.5 mb-1 px-6 text-[10.5px] text-muted-foreground/70">{tr(hint)}</p>}
                 {open && (
                 <div className="space-y-0.5">
                   {kinds.map((kind) => {
@@ -507,7 +509,7 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
                           e.dataTransfer.effectAllowed = "move";
                         }}
                         onClick={() => addNode(kind)}
-                        title={locked ? `${m.label} tidak termasuk paket Anda — upgrade di Tagihan & Paket` : `${m.desc} — klik atau seret ke kanvas`}
+                        title={locked ? tr("{step} tidak termasuk paket Anda — upgrade di Tagihan & Paket", { step: tr(m.label) }) : tr("{desc} — klik atau seret ke kanvas", { desc: tr(m.desc) })}
                         className={cn(
                           "group/item flex w-full items-center gap-2.5 rounded-lg border border-transparent px-2 py-1.5 text-left transition-colors",
                           locked ? "cursor-not-allowed opacity-50" : "cursor-grab hover:border-border hover:bg-muted/60 active:cursor-grabbing",
@@ -518,14 +520,14 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-1.5">
-                            <span className="truncate text-[13px] font-medium">{m.label}</span>
+                            <span className="truncate text-[13px] font-medium">{tr(m.label)}</span>
                             {m.channels && (
-                              <span className="shrink-0 rounded bg-muted px-1 py-px text-[9.5px] font-semibold text-muted-foreground" title={`Hanya untuk ${m.channels.join(", ")}`}>
+                              <span className="shrink-0 rounded bg-muted px-1 py-px text-[9.5px] font-semibold text-muted-foreground" title={tr("Hanya untuk {ch}", { ch: m.channels.join(", ") })}>
                                 {m.channels.join(" · ")}
                               </span>
                             )}
                           </span>
-                          <span className="block truncate text-[11px] text-muted-foreground">{locked ? "Butuh paket lebih tinggi" : m.desc}</span>
+                          <span className="block truncate text-[11px] text-muted-foreground">{locked ? tr("Butuh paket lebih tinggi") : tr(m.desc)}</span>
                         </span>
                         {locked && <Lock className="ml-auto size-3.5 shrink-0 text-muted-foreground" />}
                       </button>
@@ -538,13 +540,13 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
             })}
             {!q && (
               <div>
-                <div className="mb-1 px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/80">Segera hadir</div>
+                <div className="mb-1 px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/80">{tr("Segera hadir")}</div>
                 {COMING_SOON.map(({ label, icon: Icon }) => (
                   <div key={label} className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 opacity-50">
                     <span className="grid size-8 place-items-center rounded-lg bg-muted text-muted-foreground">
                       <Icon className="size-4" />
                     </span>
-                    <span className="text-[13px] font-medium">{label}</span>
+                    <span className="text-[13px] font-medium">{tr(label)}</span>
                   </div>
                 ))}
               </div>
@@ -553,9 +555,9 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
           <div className="flex items-start gap-2 border-t border-border px-4 py-3 text-[11px] leading-relaxed text-muted-foreground">
             <MousePointerClick className="mt-0.5 size-3.5 shrink-0" />
             <span>
-              Seret langkah ke kanvas, lalu tarik titik bulat untuk menyambungkan. Hapus langkah lewat ikon tempat sampah, konektor lewat tombol ×.{" "}
+              {tr("Seret langkah ke kanvas, lalu tarik titik bulat untuk menyambungkan. Hapus langkah lewat ikon tempat sampah, konektor lewat tombol ×.")}{" "}
               <Link href="/flows?tab=panduan" target="_blank" className="font-medium text-brand-blue hover:underline">
-                Lihat panduan
+                {tr("Lihat panduan")}
               </Link>
             </span>
           </div>
@@ -609,19 +611,19 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
             <div className="pointer-events-auto flex items-center rounded-xl border border-border bg-card p-0.5 shadow-sm">
               {!paletteOpen && (
                 <Button type="button" variant="ghost" size="sm" className="h-8" onClick={() => setPaletteOpen(true)}>
-                  <PanelLeft className="size-3.5" /> Langkah
+                  <PanelLeft className="size-3.5" /> {tr("Langkah")}
                 </Button>
               )}
               <Button type="button" variant="ghost" size="sm" className="h-8" onClick={tidy}>
-                <LayoutGrid className="size-3.5" /> Rapikan
+                <LayoutGrid className="size-3.5" /> {tr("Rapikan")}
               </Button>
               <Button type="button" variant="ghost" size="sm" className="h-8" onClick={() => rf.fitView({ padding: 0.25, maxZoom: 1, duration: 300 })}>
-                <Maximize2 className="size-3.5" /> Pas layar
+                <Maximize2 className="size-3.5" /> {tr("Pas layar")}
               </Button>
             </div>
             {issueCount > 0 && (
               <span className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 text-xs font-medium text-red-700 shadow-sm dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
-                <AlertTriangle className="size-3.5" /> {issueCount} masalah
+                <AlertTriangle className="size-3.5" /> {tr("{n} masalah", { n: issueCount })}
               </span>
             )}
           </div>

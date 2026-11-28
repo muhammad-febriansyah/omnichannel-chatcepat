@@ -9,6 +9,7 @@ import { Loader2, ShieldCheck, MessageCircle, KeyRound } from "lucide-react";
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { connectWhatsAppEmbedded } from "@/lib/actions";
 import { ChannelIcon } from "@/components/app/channel-icon";
+import { useT } from "@/components/i18n-provider";
 
 // FB JS SDK global (di-load via next/script).
 declare global {
@@ -39,6 +40,7 @@ async function waitForSession(
 }
 
 export function WaEmbeddedSignup() {
+  const t = useT();
   const [ready, setReady] = useState(false);
   const [launching, setLaunching] = useState(false);
   const [pending, start] = useTransition();
@@ -91,15 +93,15 @@ export function WaEmbeddedSignup() {
 
   function launch() {
     if (!window.FB || !ready) {
-      gooeyToast.error("SDK Facebook belum siap, tunggu sebentar");
+      gooeyToast.error(t("SDK Facebook belum siap, tunggu sebentar"));
       return;
     }
     if (!CONFIG_ID) {
-      gooeyToast.error("Konfigurasi WhatsApp belum di-set (NEXT_PUBLIC_WA_CONFIG_ID)");
+      gooeyToast.error(t("Konfigurasi WhatsApp belum di-set (NEXT_PUBLIC_WA_CONFIG_ID)"));
       return;
     }
     if (pin && !/^\d{6}$/.test(pin)) {
-      gooeyToast.error("PIN harus 6 digit angka");
+      gooeyToast.error(t("PIN harus 6 digit angka"));
       return;
     }
     setLaunching(true);
@@ -109,23 +111,23 @@ export function WaEmbeddedSignup() {
         setLaunching(false);
         const code = resp?.authResponse?.code;
         if (!code) {
-          gooeyToast.error("Login WhatsApp dibatalkan");
+          gooeyToast.error(t("Login WhatsApp dibatalkan"));
           return;
         }
         start(async () => {
           const { wabaId, phoneNumberId } = await waitForSession(session);
           if (!wabaId || !phoneNumberId) {
-            gooeyToast.error("Nomor/WABA belum terpilih. Ulangi dan selesaikan langkahnya.");
+            gooeyToast.error(t("Nomor/WABA belum terpilih. Ulangi dan selesaikan langkahnya."));
             return;
           }
           try {
             await connectWhatsAppEmbedded({ code, wabaId, phoneNumberId, pin: pin || undefined });
-            gooeyToast.success("WhatsApp terhubung");
+            gooeyToast.success(t("WhatsApp terhubung"));
             window.location.href = "/channels?connected=1";
           } catch (e) {
             // redirect() (mis. dari requireSession) melempar NEXT_REDIRECT → biar Next handle.
             unstable_rethrow(e);
-            gooeyToast.error(errorMessage(e) ?? "Gagal menghubungkan WhatsApp");
+            gooeyToast.error(errorMessage(e) ?? t("Gagal menghubungkan WhatsApp"));
           }
         });
       },
@@ -140,9 +142,9 @@ export function WaEmbeddedSignup() {
 
   const busy = launching || pending;
   const steps = [
-    "Klik tombol, login & pilih nomor WhatsApp Business",
-    "Konfirmasi akun & beri izin ChatCepat",
-    "Selesai — pesan masuk langsung ke inbox",
+    t("Klik tombol, login & pilih nomor WhatsApp Business"),
+    t("Konfirmasi akun & beri izin ChatCepat"),
+    t("Selesai — pesan masuk langsung ke inbox"),
   ];
 
   return (
@@ -166,7 +168,7 @@ export function WaEmbeddedSignup() {
 
       <div>
         <label htmlFor="wa-pin" className="mb-1.5 block text-sm font-medium">
-          PIN verifikasi dua langkah <span className="text-muted-foreground">(untuk nomor baru)</span>
+          {t("PIN verifikasi dua langkah")} <span className="text-muted-foreground">{t("(untuk nomor baru)")}</span>
         </label>
         <div className="relative">
           <KeyRound className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -175,12 +177,12 @@ export function WaEmbeddedSignup() {
             value={pin}
             onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
             inputMode="numeric"
-            placeholder="6 digit"
+            placeholder={t("6 digit")}
             className="h-11 w-full pl-10 pr-3 font-mono text-sm"
           />
         </div>
         <p className="mt-1.5 text-xs text-muted-foreground">
-          Nomor yang belum aktif di Cloud API akan didaftarkan dengan PIN ini. Kalau nomor sudah punya PIN, isi PIN yang sama.
+          {t("Nomor yang belum aktif di Cloud API akan didaftarkan dengan PIN ini. Kalau nomor sudah punya PIN, isi PIN yang sama.")}
         </p>
       </div>
 
@@ -190,17 +192,17 @@ export function WaEmbeddedSignup() {
         className="inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-[#25d366] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1ebe5b] active:scale-[0.99] disabled:opacity-60"
       >
         {busy ? <Loader2 className="size-5 animate-spin" /> : <ChannelIcon type="wa_official" className="size-5" />}
-        {busy ? "Menghubungkan…" : "Hubungkan WhatsApp"}
+        {busy ? t("Menghubungkan…") : t("Hubungkan WhatsApp")}
       </button>
 
       <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs leading-snug text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
         <ShieldCheck className="mt-0.5 size-4 shrink-0" />
-        <span>Resmi via Meta WhatsApp Cloud API. Butuh akun WhatsApp Business & metode pembayaran aktif di Meta.</span>
+        <span>{t("Resmi via Meta WhatsApp Cloud API. Butuh akun WhatsApp Business & metode pembayaran aktif di Meta.")}</span>
       </div>
 
       <div className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground">
         <MessageCircle className="size-3" />
-        Gratis menerima & membalas pesan dalam 24 jam. Kirim template berbayar.
+        {t("Gratis menerima & membalas pesan dalam 24 jam. Kirim template berbayar.")}
       </div>
     </div>
   );

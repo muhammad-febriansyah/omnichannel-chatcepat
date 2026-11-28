@@ -17,6 +17,7 @@ import { flowBroadcastInfo, flowTriggerClashes, type FlowClash } from "@/lib/act
 import { formatWib } from "@/lib/broadcast-flow";
 import type { FlowBroadcastInfo, FlowBroadcastResult } from "@/lib/flow-broadcast";
 import type { TriggerKind } from "@/lib/flow-graph";
+import { useT } from "@/components/i18n-provider";
 
 export type SaveSummary = {
   id: string;
@@ -91,6 +92,7 @@ export function SaveFlowDialog({
   onSave: (activate: boolean) => Promise<FlowBroadcastResult>;
 }) {
   const isBroadcast = summary.trigger === "broadcast";
+  const t = useT();
   const [phase, setPhase] = useState<Phase>("confirm");
   const [activate, setActivate] = useState(initialActivate);
   const [steps, setSteps] = useState<StepState[]>(["wait", "wait", "wait"]);
@@ -126,9 +128,9 @@ export function SaveFlowDialog({
 
   const busy = phase === "saving";
   const labels = [
-    "Memeriksa sambungan langkah",
-    "Menyimpan flow",
-    activate ? (isBroadcast ? (bc?.sent ? "Mengaktifkan balasan broadcast" : "Menjadwalkan broadcast") : "Mengaktifkan pemicu") : "Menandai sebagai draft",
+    t("Memeriksa sambungan langkah"),
+    t("Menyimpan flow"),
+    t(activate ? (isBroadcast ? (bc?.sent ? "Mengaktifkan balasan broadcast" : "Menjadwalkan broadcast") : "Mengaktifkan pemicu") : "Menandai sebagai draft"),
   ];
 
   async function run() {
@@ -149,7 +151,7 @@ export function SaveFlowDialog({
     } catch (e) {
       setSteps(["ok", "fail", "wait"]);
       setStale(isStaleDeploy(e));
-      setError(errorMessage(e) ?? "Gagal menyimpan flow");
+      setError(errorMessage(e) ?? t("Gagal menyimpan flow"));
       setPhase("error");
     }
   }
@@ -157,17 +159,17 @@ export function SaveFlowDialog({
   const triggerText =
     summary.keywords.length && (summary.trigger === "keyword" || summary.trigger === "button" || summary.trigger === "comment")
       ? summary.keywords.slice(0, 4).join(", ") + (summary.keywords.length > 4 ? ` +${summary.keywords.length - 4}` : "")
-      : TRIGGER_TEXT[summary.trigger];
-  const when = summary.scheduleAt ? formatWib(summary.scheduleAt) : "Segera setelah disimpan";
+      : t(TRIGGER_TEXT[summary.trigger]);
+  const when = summary.scheduleAt ? formatWib(summary.scheduleAt) : t("Segera setelah disimpan");
   const doneText = !activate
     ? result?.state === "cancelled"
-      ? "Jadwal broadcast dibatalkan. Aktifkan lagi kapan saja."
-      : "Aktifkan kapan saja saat flow siap."
+      ? t("Jadwal broadcast dibatalkan. Aktifkan lagi kapan saja.")
+      : t("Aktifkan kapan saja saat flow siap.")
     : result?.state === "scheduled" || result?.state === "updated"
-      ? `Broadcast ${result.state === "updated" ? "dijadwalkan ulang" : "dijadwalkan"}: ${formatWib(result.scheduledAt)}. Pantau di tab Riwayat Broadcast.`
+      ? t(result.state === "updated" ? "Broadcast dijadwalkan ulang: {when}. Pantau di tab Riwayat Broadcast." : "Broadcast dijadwalkan: {when}. Pantau di tab Riwayat Broadcast.", { when: formatWib(result.scheduledAt) })
       : result?.state === "sent"
-        ? "Broadcast tidak dikirim ulang. Balasan & klik tombol tetap diproses flow ini."
-        : "Flow sudah siap membalas pelanggan.";
+        ? t("Broadcast tidak dikirim ulang. Balasan & klik tombol tetap diproses flow ini.")
+        : t("Flow sudah siap membalas pelanggan.");
 
   return (
     <AlertDialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
@@ -178,46 +180,46 @@ export function SaveFlowDialog({
               <span className="mb-1 grid size-11 place-items-center rounded-xl bg-blue-50 text-brand-blue dark:bg-blue-500/15">
                 <Save className="size-5" />
               </span>
-              <AlertDialogTitle>Simpan flow?</AlertDialogTitle>
+              <AlertDialogTitle>{t("Simpan flow?")}</AlertDialogTitle>
               <AlertDialogDescription>
                 {isBroadcast
-                  ? "Periksa penerima dan waktu kirim. Pesan hanya dikirim ke kontak yang sudah opt-in."
-                  : "Periksa ringkasan di bawah sebelum flow dipakai untuk membalas pelanggan."}
+                  ? t("Periksa penerima dan waktu kirim. Pesan hanya dikirim ke kontak yang sudah opt-in.")
+                  : t("Periksa ringkasan di bawah sebelum flow dipakai untuk membalas pelanggan.")}
               </AlertDialogDescription>
             </AlertDialogHeader>
 
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-xl border border-border bg-muted/30 p-3.5 text-sm">
-              <dt className="text-muted-foreground">Nama</dt>
+              <dt className="text-muted-foreground">{t("Nama")}</dt>
               <dd className="truncate font-medium">{summary.name}</dd>
-              <dt className="text-muted-foreground">Pemicu</dt>
+              <dt className="text-muted-foreground">{t("Pemicu")}</dt>
               <dd className="flex min-w-0 items-center gap-1.5 font-medium">
                 <Zap className="size-3.5 shrink-0 text-amber-500" />
                 <span className="truncate">{triggerText}</span>
               </dd>
               {isBroadcast && (
                 <>
-                  <dt className="text-muted-foreground">Penerima</dt>
+                  <dt className="text-muted-foreground">{t("Penerima")}</dt>
                   <dd className="flex min-w-0 items-center gap-1.5 font-medium">
                     <Users className="size-3.5 shrink-0 text-brand-blue" />
                     <span className="truncate">
-                      {bc ? `${bc.recipients.toLocaleString("id-ID")} kontak opt-in` : "…"}
+                      {bc ? t("{n} kontak opt-in", { n: bc.recipients.toLocaleString("id-ID") }) : "…"}
                       {summary.tags.length > 0 && <span className="text-muted-foreground"> · #{summary.tags.join(", #")}</span>}
                     </span>
                   </dd>
-                  <dt className="text-muted-foreground">Kirim</dt>
+                  <dt className="text-muted-foreground">{t("Kirim")}</dt>
                   <dd className="flex min-w-0 items-center gap-1.5 font-medium">
                     <CalendarClock className="size-3.5 shrink-0 text-violet-600" />
-                    <span className="truncate">{bc?.sent && !bc.pending ? "Sudah terkirim" : when}</span>
+                    <span className="truncate">{bc?.sent && !bc.pending ? t("Sudah terkirim") : when}</span>
                   </dd>
                 </>
               )}
-              <dt className="text-muted-foreground">Langkah</dt>
+              <dt className="text-muted-foreground">{t("Langkah")}</dt>
               <dd className="font-medium">
-                {summary.steps} langkah{summary.aiNodes > 0 && <span className="text-muted-foreground"> · {summary.aiNodes} AI</span>}
+                {t("{n} langkah", { n: summary.steps })}{summary.aiNodes > 0 && <span className="text-muted-foreground"> · {summary.aiNodes} AI</span>}
               </dd>
             </dl>
 
-            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Status setelah disimpan">
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("Status setelah disimpan")}>
               {[
                 isBroadcast
                   ? { value: true, icon: Megaphone, title: summary.scheduleAt ? "Jadwalkan" : "Kirim", desc: summary.scheduleAt ? "Terkirim sesuai jadwal" : "Mulai kirim sebentar lagi" }
@@ -240,8 +242,8 @@ export function SaveFlowDialog({
                   )}
                 >
                   <o.icon className={cn("size-4", activate === o.value ? (o.value ? "text-emerald-600" : "text-brand-blue") : "text-muted-foreground")} />
-                  <span className="text-sm font-semibold">{o.title}</span>
-                  <span className="text-xs text-muted-foreground">{o.desc}</span>
+                  <span className="text-sm font-semibold">{t(o.title)}</span>
+                  <span className="text-xs text-muted-foreground">{t(o.desc)}</span>
                 </button>
               ))}
             </div>
@@ -250,45 +252,44 @@ export function SaveFlowDialog({
               <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                 <span>
-                  Broadcast ini sudah dikirim ({bc.sent.sent.toLocaleString("id-ID")}/{bc.sent.total.toLocaleString("id-ID")} kontak). Menyimpan tidak
-                  mengirim ulang — perubahan langkah berlaku untuk balasan berikutnya. Untuk kirim lagi, buat flow broadcast baru.
+                  {t("Broadcast ini sudah dikirim ({a}/{b} kontak). Menyimpan tidak mengirim ulang — perubahan langkah berlaku untuk balasan berikutnya. Untuk kirim lagi, buat flow broadcast baru.", { a: bc.sent.sent.toLocaleString("id-ID"), b: bc.sent.total.toLocaleString("id-ID") })}
                 </span>
               </div>
             )}
             {isBroadcast && activate && bc?.recipients === 0 && !bc.sent && (
               <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                Belum ada kontak opt-in yang cocok. Broadcast tetap dijadwalkan dan dikirim ke kontak yang cocok saat waktunya tiba.
+                {t("Belum ada kontak opt-in yang cocok. Broadcast tetap dijadwalkan dan dikirim ke kontak yang cocok saat waktunya tiba.")}
               </div>
             )}
             {isBroadcast && !activate && bc?.pending && (
-              <p className="text-xs text-muted-foreground">Menyimpan sebagai draft membatalkan jadwal broadcast yang belum terkirim.</p>
+              <p className="text-xs text-muted-foreground">{t("Menyimpan sebagai draft membatalkan jadwal broadcast yang belum terkirim.")}</p>
             )}
 
             {!isBroadcast && activate && clashes === null && (
               <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Loader2 className="size-3.5 animate-spin" /> Mengecek flow lain yang aktif…
+                <Loader2 className="size-3.5 animate-spin" /> {t("Mengecek flow lain yang aktif…")}
               </p>
             )}
             {!isBroadcast && activate && clashes && clashes.length > 0 && (
               <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
                 <p className="mb-1 flex items-center gap-1.5 font-semibold">
-                  <AlertTriangle className="size-3.5" /> Akun sudah dipakai flow aktif lain
+                  <AlertTriangle className="size-3.5" /> {t("Akun sudah dipakai flow aktif lain")}
                 </p>
                 <ul className="list-inside list-disc space-y-0.5">
                   {clashes.map((c) => (
                     <li key={c.name}>
-                      <b>{c.name}</b> {c.reason}
+                      <b>{c.name}</b> {t(c.reason)}
                     </li>
                   ))}
                 </ul>
-                <p className="mt-1.5">Satu akun hanya boleh punya satu flow untuk pemicu yang sama. Pilih akun lain di Pemicu, ubah keyword, atau simpan sebagai draft.</p>
+                <p className="mt-1.5">{t("Satu akun hanya boleh punya satu flow untuk pemicu yang sama. Pilih akun lain di Pemicu, ubah keyword, atau simpan sebagai draft.")}</p>
               </div>
             )}
 
             <AlertDialogFooter>
               <Button variant="outline" onClick={() => onOpenChange(false)}>
-                <X className="size-4" /> Batal
+                <X className="size-4" /> {t("Batal")}
               </Button>
               <Button
                 onClick={run}
@@ -296,7 +297,7 @@ export function SaveFlowDialog({
                 className={cn(activate && "bg-emerald-600 hover:bg-emerald-600/90")}
               >
                 {activate ? isBroadcast ? <Megaphone className="size-4" /> : <Rocket className="size-4" /> : <Save className="size-4" />}
-                {activate ? (isBroadcast ? (bc?.sent && !bc.pending ? "Simpan" : summary.scheduleAt ? "Simpan & jadwalkan" : "Simpan & kirim") : "Simpan & aktifkan") : "Simpan draft"}
+                {t(activate ? (isBroadcast ? (bc?.sent && !bc.pending ? "Simpan" : summary.scheduleAt ? "Simpan & jadwalkan" : "Simpan & kirim") : "Simpan & aktifkan") : "Simpan draft")}
               </Button>
             </AlertDialogFooter>
           </>
@@ -320,14 +321,14 @@ export function SaveFlowDialog({
                 )}
               </span>
               <AlertDialogTitle>
-                {phase === "done" ? (activate ? "Flow aktif!" : "Draft tersimpan") : phase === "error" ? "Gagal menyimpan" : activate ? "Mengaktifkan flow…" : "Menyimpan draft…"}
+                {t(phase === "done" ? (activate ? "Flow aktif!" : "Draft tersimpan") : phase === "error" ? "Gagal menyimpan" : activate ? "Mengaktifkan flow…" : "Menyimpan draft…")}
               </AlertDialogTitle>
               <AlertDialogDescription>
                 {phase === "done"
                   ? doneText
                   : phase === "error"
                     ? error
-                    : "Mohon tunggu, jangan tutup halaman ini."}
+                    : t("Mohon tunggu, jangan tutup halaman ini.")}
               </AlertDialogDescription>
             </AlertDialogHeader>
 
@@ -340,15 +341,15 @@ export function SaveFlowDialog({
             {phase === "error" && (
               <AlertDialogFooter>
                 <Button variant="outline" onClick={() => onOpenChange(false)}>
-                  <X className="size-4" /> Tutup
+                  <X className="size-4" /> {t("Tutup")}
                 </Button>
                 {stale && onReload ? (
                   <Button onClick={onReload}>
-                    <RefreshCw className="size-4" /> Muat ulang (draf aman)
+                    <RefreshCw className="size-4" /> {t("Muat ulang (draf aman)")}
                   </Button>
                 ) : (
                   <Button onClick={run}>
-                    <Save className="size-4" /> Coba lagi
+                    <Save className="size-4" /> {t("Coba lagi")}
                   </Button>
                 )}
               </AlertDialogFooter>

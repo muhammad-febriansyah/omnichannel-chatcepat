@@ -5,6 +5,7 @@ import { Bold, Italic, Strikethrough, Code, Smile, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { waToHtml } from "@/lib/wa-format";
+import { useT } from "@/components/i18n-provider";
 
 // Emoji per kategori (seperti picker WhatsApp) — tanpa dependency picker berat.
 const EMOJI_GROUPS: { label: string; icon: string; items: string[] }[] = [
@@ -98,6 +99,7 @@ export function WaFormatToolbar({
   previewActive,
   className,
 }: ToolbarProps) {
+  const t = useT();
   const [emojiOpen, setEmojiOpen] = useState(false);
 
   return (
@@ -109,8 +111,8 @@ export function WaFormatToolbar({
           variant="ghost"
           size="icon-sm"
           disabled={disabled}
-          title={f.title}
-          aria-label={f.title}
+          title={t(f.title)}
+          aria-label={t(f.title)}
           onClick={() => wrapSelection(textareaRef, value, onChange, f.marker)}
         >
           <f.icon />
@@ -145,11 +147,11 @@ export function WaFormatToolbar({
               key={v.token}
               type="button"
               disabled={disabled}
-              title={`Sisipkan ${v.label}`}
+              title={t("Sisipkan {label}", { label: t(v.label) })}
               className="rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition hover:bg-muted disabled:opacity-50"
               onClick={() => insertAtCursor(textareaRef, value, onChange, v.token)}
             >
-              {v.label}
+              {t(v.label)}
             </button>
           ))}
         </div>
@@ -160,8 +162,8 @@ export function WaFormatToolbar({
           type="button"
           variant="ghost"
           size="icon-sm"
-          title="Pratinjau"
-          aria-label="Pratinjau"
+          title={t("Pratinjau")}
+          aria-label={t("Pratinjau")}
           aria-pressed={previewActive}
           className={cn("ml-auto", previewActive && "bg-muted text-foreground")}
           onClick={onTogglePreview}
@@ -198,6 +200,7 @@ export function WaMessageEditor({
   maxLength,
   className,
 }: EditorProps) {
+  const t = useT();
   const ref = useRef<HTMLTextAreaElement>(null);
   const [preview, setPreview] = useState(false);
 
@@ -243,7 +246,7 @@ export function WaMessageEditor({
           rows={rows}
           maxLength={maxLength}
           disabled={disabled}
-          placeholder={placeholder}
+          placeholder={placeholder && t(placeholder)}
           className="w-full resize-none bg-transparent px-3 py-2 text-sm outline-none disabled:cursor-not-allowed"
         />
       )}
@@ -254,12 +257,13 @@ export function WaMessageEditor({
 // Fixed-size popover above the toolbar: category tabs + scrollable grid.
 function EmojiPicker({ onPick, onClose }: { onPick: (e: string) => void; onClose: () => void }) {
   const [group, setGroup] = useState(0);
+  const t = useT();
   return (
     <>
       <div className="fixed inset-0 z-40" onClick={onClose} />
       <div
         role="dialog"
-        aria-label="Pilih emoji"
+        aria-label={t("Pilih emoji")}
         className="absolute bottom-full left-0 z-50 mb-2 w-[300px] overflow-hidden rounded-xl border border-border bg-popover shadow-lg"
       >
         <div className="flex border-b border-border">
@@ -267,7 +271,7 @@ function EmojiPicker({ onPick, onClose }: { onPick: (e: string) => void; onClose
             <button
               key={g.label}
               type="button"
-              title={g.label}
+              title={t(g.label)}
               onClick={() => setGroup(i)}
               className={cn(
                 "flex flex-1 items-center justify-center py-2 text-lg transition-colors",
@@ -278,7 +282,7 @@ function EmojiPicker({ onPick, onClose }: { onPick: (e: string) => void; onClose
             </button>
           ))}
         </div>
-        <p className="px-3 pt-2 text-[11px] font-medium text-muted-foreground">{EMOJI_GROUPS[group].label}</p>
+        <p className="px-3 pt-2 text-[11px] font-medium text-muted-foreground">{t(EMOJI_GROUPS[group].label)}</p>
         <div className="grid max-h-52 grid-cols-8 gap-0.5 overflow-y-auto p-2">
           {EMOJI_GROUPS[group].items.map((e) => (
             <button

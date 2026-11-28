@@ -12,6 +12,8 @@ import { FB_OAUTH_COOKIE, getInstagramProfile, listPages, verifyOAuthSession, ty
 import { ChannelIcon } from "@/components/app/channel-icon";
 import { cn } from "@/lib/utils";
 import { PagePicker, type PickerPage } from "./page-picker";
+import { getT } from "@/lib/i18n/server";
+import type { TFn } from "@/lib/i18n/core";
 
 const HEADER: Record<MetaPlatform, { title: string; text: string; tint: string; icon: string }> = {
   instagram: {
@@ -28,8 +30,8 @@ const HEADER: Record<MetaPlatform, { title: string; text: string; tint: string; 
   },
 };
 
-function Steps() {
-  const steps = ["Login Facebook", "Pilih akun", "Terhubung"];
+function Steps({ t }: { t: TFn }) {
+  const steps = [t("Login Facebook"), t("Pilih akun"), t("Terhubung")];
   return (
     <ol className="flex items-center gap-2 text-xs font-medium">
       {steps.map((s, i) => (
@@ -55,6 +57,7 @@ export default async function SelectPagePage({ searchParams }: { searchParams: P
   const platform: MetaPlatform = (await searchParams).platform === "instagram" ? "instagram" : "facebook";
   const label = platform === "instagram" ? "Instagram" : "Facebook";
   const head = HEADER[platform];
+  const t = await getT();
 
   const sealed = (await cookies()).get(FB_OAUTH_COOKIE)?.value;
   const oauth = sealed ? await verifyOAuthSession(sealed) : null;
@@ -62,7 +65,7 @@ export default async function SelectPagePage({ searchParams }: { searchParams: P
   let error: string | null = null;
   let pages: PickerPage[] = [];
   if (!oauth || oauth.tenantId !== session.tenantId) {
-    error = "Sesi login Facebook sudah habis. Ulangi Login dengan Facebook.";
+    error = t("Sesi login Facebook sudah habis. Ulangi Login dengan Facebook.");
   } else {
     try {
       const raw = await listPages(oauth.userToken);
@@ -93,28 +96,28 @@ export default async function SelectPagePage({ searchParams }: { searchParams: P
           status,
         };
       });
-      if (pages.length === 0) error = "Tidak ada Facebook Page yang diberi akses. Ulangi login dan centang Page Anda.";
+      if (pages.length === 0) error = t("Tidak ada Facebook Page yang diberi akses. Ulangi login dan centang Page Anda.");
     } catch (e) {
-      error = errorMessage(e) ?? "Gagal memuat daftar akun dari Facebook.";
+      error = errorMessage(e) ?? t("Gagal memuat daftar akun dari Facebook.");
     }
   }
 
   return (
     <div className="mx-auto w-full max-w-xl p-4 sm:p-6">
       <Link href="/channels/connect" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition hover:text-foreground">
-        <ArrowLeft className="size-4" /> Kembali
+        <ArrowLeft className="size-4" /> {t("Kembali")}
       </Link>
 
       <div className="overflow-hidden rounded-[20px] border border-border bg-card shadow-sm">
         <div className={cn("space-y-4 border-b border-border bg-gradient-to-br px-5 py-5 sm:px-6", head.tint)}>
-          <Steps />
+          <Steps t={t} />
           <div className="flex items-center gap-3">
             <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl text-white shadow-sm", head.icon)}>
               <ChannelIcon type={platform} className="size-5" />
             </span>
             <div className="min-w-0">
-              <h1 className="text-base font-semibold">{head.title}</h1>
-              <p className="text-sm text-muted-foreground">{head.text}</p>
+              <h1 className="text-base font-semibold">{t(head.title)}</h1>
+              <p className="text-sm text-muted-foreground">{t(head.text)}</p>
             </div>
           </div>
         </div>
@@ -131,7 +134,7 @@ export default async function SelectPagePage({ searchParams }: { searchParams: P
                 href={`/api/channels/facebook/oauth/start?platform=${platform}`}
                 className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#1877f2] px-4 text-sm font-semibold text-white transition hover:bg-[#1568d8]"
               >
-                <ChannelIcon type="facebook" className="size-4" /> Ulangi Login dengan Facebook
+                <ChannelIcon type="facebook" className="size-4" /> {t("Ulangi Login dengan Facebook")}
               </a>
             </div>
           ) : (
@@ -141,11 +144,11 @@ export default async function SelectPagePage({ searchParams }: { searchParams: P
       </div>
 
       <p className="mt-4 px-1 text-xs leading-relaxed text-muted-foreground">
-        Akun {label} tidak muncul? Pastikan akun Instagram sudah <b>Professional</b> dan ditautkan ke Facebook Page, lalu{" "}
+        {t("Akun {label} tidak muncul? Pastikan akun Instagram sudah Professional dan ditautkan ke Facebook Page, lalu", { label })}{" "}
         <a href={`/api/channels/facebook/oauth/start?platform=${platform}`} className="font-medium text-brand-blue hover:underline">
-          ulangi login
+          {t("ulangi login")}
         </a>{" "}
-        dan centang Page tersebut.
+        {t("dan centang Page tersebut.")}
       </p>
     </div>
   );

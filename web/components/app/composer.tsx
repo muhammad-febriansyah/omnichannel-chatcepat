@@ -10,13 +10,15 @@ import { WaFormatToolbar } from "@/components/app/wa-message-editor";
 import { sendReply } from "@/lib/actions";
 import { CHAT_ACCEPT, CHAT_MAX_BYTES, CHAT_MIME, attachmentKind, formatBytes, type ChatAttachment } from "@/lib/chat-attachments";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/i18n-provider";
+import type { TFn } from "@/lib/i18n/core";
 
 type Pending = { file: File; preview: string | null };
 
-function validate(file: File): string | null {
+function validate(file: File, t: TFn): string | null {
   const entry = CHAT_MIME[file.type];
-  if (!entry) return "Format file tidak didukung. Kirim gambar, video, audio, PDF, Office, TXT/CSV, atau ZIP.";
-  if (file.size > CHAT_MAX_BYTES[entry[1]]) return `Ukuran maksimal ${formatBytes(CHAT_MAX_BYTES[entry[1]])} untuk file ini`;
+  if (!entry) return t("Format file tidak didukung. Kirim gambar, video, audio, PDF, Office, TXT/CSV, atau ZIP.");
+  if (file.size > CHAT_MAX_BYTES[entry[1]]) return t("Ukuran maksimal {size} untuk file ini", { size: formatBytes(CHAT_MAX_BYTES[entry[1]]) });
   return null;
 }
 
@@ -30,6 +32,7 @@ async function upload(file: File): Promise<ChatAttachment> {
 }
 
 export function Composer({ conversationId, blockedReason }: { conversationId: string; blockedReason?: string }) {
+  const t = useT();
   const [text, setText] = useState("");
   const [file, setFile] = useState<Pending | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -46,7 +49,7 @@ export function Composer({ conversationId, blockedReason }: { conversationId: st
           <span>
             {blockedReason}{" "}
             <Link href="/inbox/new" className="font-semibold underline underline-offset-2">
-              Kirim template lewat Pesan Baru
+              {t("Kirim template lewat Pesan Baru")}
             </Link>
             .
           </span>
@@ -57,7 +60,7 @@ export function Composer({ conversationId, blockedReason }: { conversationId: st
 
   function pick(f: File | null | undefined) {
     if (!f) return;
-    const err = validate(f);
+    const err = validate(f, t);
     if (err) return gooeyToast.error(err);
     if (file?.preview) URL.revokeObjectURL(file.preview);
     setFile({ file: f, preview: f.type.startsWith("image/") ? URL.createObjectURL(f) : null });
@@ -81,9 +84,9 @@ export function Composer({ conversationId, blockedReason }: { conversationId: st
             await sendReply(conversationId, body, att ? { url: att.url, mime: att.mime, filename: att.filename } : null);
           })(),
           {
-            loading: file ? "Mengunggah & mengirim…" : "Mengirim…",
-            success: file ? "File dikirim" : "Pesan dikirim",
-            error: (e: unknown) => errorMessage(e) ?? "Gagal mengirim",
+            loading: file ? t("Mengunggah & mengirim…") : t("Mengirim…"),
+            success: file ? t("File dikirim") : t("Pesan dikirim"),
+            error: (e: unknown) => errorMessage(e) ?? t("Gagal mengirim"),
           },
         );
         setText("");
@@ -117,7 +120,7 @@ export function Composer({ conversationId, blockedReason }: { conversationId: st
     >
       {dragging && (
         <div className="pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-xl border-2 border-dashed border-primary bg-primary/5 text-sm font-medium text-primary">
-          Lepas file untuk dilampirkan
+          {t("Lepas file untuk dilampirkan")}
         </div>
       )}
 
@@ -128,8 +131,8 @@ export function Composer({ conversationId, blockedReason }: { conversationId: st
             type="button"
             variant="ghost"
             size="icon-sm"
-            title="Lampirkan file (gambar, video, audio, dokumen)"
-            aria-label="Lampirkan file"
+            title={t("Lampirkan file (gambar, video, audio, dokumen)")}
+            aria-label={t("Lampirkan file")}
             disabled={pending}
             onClick={() => fileRef.current?.click()}
           >
@@ -151,10 +154,10 @@ export function Composer({ conversationId, blockedReason }: { conversationId: st
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{file.file.name}</p>
               <p className="text-xs text-muted-foreground">
-                {formatBytes(file.file.size)} · tulis keterangan di bawah (opsional)
+                {formatBytes(file.file.size)} · {t("tulis keterangan di bawah (opsional)")}
               </p>
             </div>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="Hapus lampiran" disabled={pending} onClick={clearFile}>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={t("Hapus lampiran")} disabled={pending} onClick={clearFile}>
               <X />
             </Button>
           </div>
@@ -179,7 +182,7 @@ export function Composer({ conversationId, blockedReason }: { conversationId: st
               }
             }}
             rows={1}
-            placeholder={file ? "Tambahkan keterangan… (opsional)" : "Tulis balasan… (Enter kirim, Shift+Enter baris baru)"}
+            placeholder={file ? t("Tambahkan keterangan… (opsional)") : t("Tulis balasan… (Enter kirim, Shift+Enter baris baru)")}
             className="max-h-32 min-h-[36px] flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none"
           />
           <Button
@@ -187,7 +190,7 @@ export function Composer({ conversationId, blockedReason }: { conversationId: st
             size="icon"
             onClick={submit}
             disabled={pending || (!text.trim() && !file)}
-            aria-label="Kirim"
+            aria-label={t("Kirim")}
             className={cn("size-9 shrink-0 rounded-lg")}
           >
             {pending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}

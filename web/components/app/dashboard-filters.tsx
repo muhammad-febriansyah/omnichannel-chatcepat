@@ -5,6 +5,7 @@ import { useTransition } from "react";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { useT } from "@/components/i18n-provider";
 
 type Opt = { id: string; label: string };
 
@@ -15,6 +16,7 @@ export function DashboardFilters({ ranges, channels, range, channel }: { ranges:
   const pathname = usePathname();
   const params = useSearchParams();
   const [pending, start] = useTransition();
+  const t = useT();
 
   const go = (key: "range" | "ch", value: string | null) => {
     const next = new URLSearchParams(params.toString());
@@ -25,8 +27,8 @@ export function DashboardFilters({ ranges, channels, range, channel }: { ranges:
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {pending && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Memuat" />}
-      <div role="group" aria-label="Rentang waktu" className="inline-flex rounded-lg border border-border bg-card p-0.5">
+      {pending && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label={t("Memuat…")} />}
+      <div role="group" aria-label={t("Rentang waktu")} className="inline-flex rounded-lg border border-border bg-card p-0.5">
         {ranges.map((r) => (
           <button
             key={r.id}
@@ -43,8 +45,8 @@ export function DashboardFilters({ ranges, channels, range, channel }: { ranges:
         ))}
       </div>
       <div className="w-40">
-        <NativeSelect aria-label="Filter channel" value={channel ?? ""} onChange={(e) => go("ch", e.target.value || null)} className="h-9 text-xs">
-          <NativeSelectOption value="">Semua channel</NativeSelectOption>
+        <NativeSelect aria-label={t("Filter channel")} value={channel ?? ""} onChange={(e) => go("ch", e.target.value || null)} className="h-9 text-xs">
+          <NativeSelectOption value="">{t("Semua channel")}</NativeSelectOption>
           {channels.map((c) => (
             <NativeSelectOption key={c.id} value={c.id}>
               {c.label}

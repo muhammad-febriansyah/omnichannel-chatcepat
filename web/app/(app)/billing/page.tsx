@@ -21,24 +21,26 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Progress } from "@/components/ui/progress";
 import { ClientOrdersTable } from "@/components/app/client-orders-table";
 import { cn } from "@/lib/utils";
+import { getLang } from "@/lib/i18n/server";
+import { localeOf, makeT, type TFn } from "@/lib/i18n/core";
 
 const TOTAL_NODES = PALETTE_GROUPS.reduce((n, g) => n + g.kinds.length, 0);
-const fmtDate = (iso: string | null) =>
-  iso ? new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }).format(new Date(iso)) : "Tanpa batas";
+const fmtDate = (iso: string | null, t: TFn, locale = "id-ID") =>
+  iso ? new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }).format(new Date(iso)) : t("Tanpa batas");
 const SOURCE_LABEL: Record<string, string> = { plan: "Kuota paket bulan ini", topup: "Top-up", bonus: "Bonus" };
 
 // What a plan includes, generated from its entitlements (not hand-written bullets).
-function EntitlementList({ e }: { e: PlanEntitlements }) {
+function EntitlementList({ e, t }: { e: PlanEntitlements; t: TFn }) {
   const perType = CHANNEL_KINDS.filter((c) => e.limits.channels[c.value] !== null);
   const nodes = e.flowNodes === null ? TOTAL_NODES : e.flowNodes.length;
   const rows: { ok: boolean; text: string }[] = [
-    { ok: e.aiTokensMonthly > 0, text: e.aiTokensMonthly > 0 ? `${fmtTokens(e.aiTokensMonthly)} token AI / bulan` : "Tanpa token AI" },
+    { ok: e.aiTokensMonthly > 0, text: e.aiTokensMonthly > 0 ? t("{n} token AI / bulan", { n: fmtTokens(e.aiTokensMonthly) }) : t("Tanpa token AI") },
     { ok: true, text: `${fmtLimit(e.limits.maxChannels)} channel${perType.length ? ` (${perType.map((c) => `${e.limits.channels[c.value]} ${c.label}`).join(", ")})` : ""}` },
-    { ok: true, text: `${fmtLimit(e.limits.maxAgents)} anggota tim` },
-    { ok: true, text: `${fmtLimit(e.limits.maxKbDocs)} dokumen pengetahuan` },
-    { ok: e.features.broadcast, text: e.features.broadcast ? `Broadcast ${fmtLimit(e.limits.broadcastPerMonth)} penerima / bulan` : "Broadcast" },
-    { ok: e.features.automation, text: e.features.automation ? `Automation · ${nodes}/${TOTAL_NODES} langkah flow` : "Automation" },
-    ...PLAN_FEATURES.filter((f) => !f.hidden && f.value !== "automation" && f.value !== "broadcast").map((f) => ({ ok: e.features[f.value], text: f.label })),
+    { ok: true, text: t("{n} anggota tim", { n: fmtLimit(e.limits.maxAgents) }) },
+    { ok: true, text: t("{n} dokumen pengetahuan", { n: fmtLimit(e.limits.maxKbDocs) }) },
+    { ok: e.features.broadcast, text: e.features.broadcast ? t("Broadcast {n} penerima / bulan", { n: fmtLimit(e.limits.broadcastPerMonth) }) : "Broadcast" },
+    { ok: e.features.automation, text: e.features.automation ? t("Automation · {a}/{b} langkah flow", { a: nodes, b: TOTAL_NODES }) : "Automation" },
+    ...PLAN_FEATURES.filter((f) => !f.hidden && f.value !== "automation" && f.value !== "broadcast").map((f) => ({ ok: e.features[f.value], text: t(f.label) })),
   ];
   return (
     <ul className="space-y-2 text-sm">
@@ -57,6 +59,9 @@ export default async function BillingPage() {
   // admin platform tidak berlangganan — kelola paket di konsol platform.
   if (session.isPlatformAdmin) redirect("/admin/plans");
   const tenantId = session.tenantId!;
+  const lang = await getLang();
+  const t = makeT(lang);
+  const loc = localeOf(lang);
   const current = await sessionEntitlements(session);
   const [plans, orders, balance, packs, channelCounts] = await Promise.all([
     listActivePlans(),
@@ -71,13 +76,13 @@ export default async function BillingPage() {
 
   return (
     <div className="space-y-6 p-6">
-      <PageHeader title="Tagihan & Paket" description="Paket aktif, saldo token AI, top-up, dan riwayat pembayaran." />
+      <PageHeader title={t("Tagihan & Paket")} description={t("Paket aktif, saldo token AI, top-up, dan riwayat pembayaran.")} />
 
       {/* Current plan + AI tokens */}
       <div className="grid gap-5 lg:grid-cols-[1.1fr_1fr]">
         <Card>
           <CardHeader>
-            <CardDescription>Paket aktif</CardDescription>
+            <CardDescription>{t("Paket aktif")}</CardDescription>
             <CardTitle className="flex items-center gap-2 text-2xl">
               {current.planName}
               <Badge variant="secondary">{session.planTrial && !session.planExpired ? "Trial" : PLAN_LABEL[(session.plan as TenantPlan) ?? "basic"]}</Badge>
@@ -85,18 +90,18 @@ export default async function BillingPage() {
             <p className="text-sm text-muted-foreground">
               {session.planExpired
                 ? session.planTrial
-                  ? "Masa trial berakhir — fitur kembali ke Basic. Pilih paket di bawah untuk lanjut."
-                  : "Langganan berakhir — fitur kembali ke Basic."
+                  ? t("Masa trial berakhir — fitur kembali ke Basic. Pilih paket di bawah untuk lanjut.")
+                  : t("Langganan berakhir — fitur kembali ke Basic.")
                 : session.planTrial && session.planExpiresAt
-                  ? `Trial gratis sampai ${fmtDate(session.planExpiresAt)}`
+                  ? t("Trial gratis sampai {d}", { d: fmtDate(session.planExpiresAt, t, loc) })
                   : session.planExpiresAt
-                  ? `Berlaku sampai ${fmtDate(session.planExpiresAt)}`
-                  : "Berlaku tanpa batas waktu"}
+                  ? t("Berlaku sampai {d}", { d: fmtDate(session.planExpiresAt, t, loc) })
+                  : t("Berlaku tanpa batas waktu")}
             </p>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <div className="rounded-xl bg-muted/50 p-4">
-              <p className="text-xs font-medium text-muted-foreground">Channel terhubung</p>
+              <p className="text-xs font-medium text-muted-foreground">{t("Channel terhubung")}</p>
               <p className="mt-1 text-xl font-bold tabular-nums">
                 {totalChannels} <span className="text-sm font-medium text-muted-foreground">/ {fmtLimit(current.limits.maxChannels)}</span>
               </p>
@@ -119,12 +124,12 @@ export default async function BillingPage() {
             </div>
             <div className="rounded-xl bg-muted/50 p-4">
               <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Workflow className="size-3.5" /> Langkah flow
+                <Workflow className="size-3.5" /> {t("Langkah flow")}
               </p>
               <p className="mt-1 text-xl font-bold tabular-nums">
                 {current.flowNodes === null ? TOTAL_NODES : current.flowNodes.length} <span className="text-sm font-medium text-muted-foreground">/ {TOTAL_NODES}</span>
               </p>
-              <p className="mt-2 text-xs text-muted-foreground">Langkah di luar paket tampil terkunci di Automation.</p>
+              <p className="mt-2 text-xs text-muted-foreground">{t("Langkah di luar paket tampil terkunci di Automation.")}</p>
             </div>
           </CardContent>
         </Card>
@@ -132,17 +137,17 @@ export default async function BillingPage() {
         <Card>
           <CardHeader>
             <CardDescription className="flex items-center gap-1.5">
-              <Sparkles className="size-3.5 text-primary" /> Saldo token AI
+              <Sparkles className="size-3.5 text-primary" /> {t("Saldo token AI")}
             </CardDescription>
             <CardTitle className="text-3xl tabular-nums">{balance.remaining.toLocaleString("id-ID")}</CardTitle>
-            <p className="text-sm text-muted-foreground">Dipakai saat AI membalas, uji AI, dan mengindeks dokumen. Habis → percakapan dialihkan ke CS.</p>
+            <p className="text-sm text-muted-foreground">{t("Dipakai saat AI membalas, uji AI, dan mengindeks dokumen. Habis → percakapan dialihkan ke CS.")}</p>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
               <div className="mb-1.5 flex justify-between text-xs text-muted-foreground">
-                <span>Terpakai bulan ini</span>
+                <span>{t("Terpakai bulan ini")}</span>
                 <span className="tabular-nums">
-                  {balance.usedThisMonth.toLocaleString("id-ID")} / {current.aiTokensMonthly.toLocaleString("id-ID")} kuota paket
+                  {balance.usedThisMonth.toLocaleString("id-ID")} / {current.aiTokensMonthly.toLocaleString("id-ID")} {t("kuota paket")}
                 </span>
               </div>
               <Progress value={pct} />
@@ -152,8 +157,8 @@ export default async function BillingPage() {
                 {balance.buckets.map((b) => (
                   <li key={b.id} className="flex items-center justify-between gap-3 px-3 py-2">
                     <span>
-                      {SOURCE_LABEL[b.source] ?? b.source}
-                      <span className="block text-xs text-muted-foreground">Hangus {fmtDate(b.expiresAt)}</span>
+                      {t(SOURCE_LABEL[b.source] ?? b.source)}
+                      <span className="block text-xs text-muted-foreground">{t("Hangus {d}", { d: fmtDate(b.expiresAt, t, loc) })}</span>
                     </span>
                     <span className="tabular-nums">{Math.max(0, b.total - b.used).toLocaleString("id-ID")}</span>
                   </li>
@@ -162,7 +167,7 @@ export default async function BillingPage() {
             )}
             {balance.usage30d.length > 0 && (
               <p className="text-xs text-muted-foreground">
-                30 hari: {balance.usage30d.map((u) => `${featureLabel(u.feature)} ${u.charged.toLocaleString("id-ID")}`).join(" · ")}
+                {t("30 hari:")} {balance.usage30d.map((u) => `${t(featureLabel(u.feature))} ${u.charged.toLocaleString("id-ID")}`).join(" · ")}
               </p>
             )}
           </CardContent>
@@ -174,7 +179,7 @@ export default async function BillingPage() {
         <section>
           <div className="mb-3 flex items-center gap-2">
             <Zap className="size-4 text-primary" />
-            <h2 className="text-sm font-semibold">Top-up token AI</h2>
+            <h2 className="text-sm font-semibold">{t("Top-up token AI")}</h2>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {packs.map((p) => (
@@ -182,14 +187,14 @@ export default async function BillingPage() {
                 <CardHeader>
                   <CardTitle className="text-base">{p.name}</CardTitle>
                   <CardDescription>
-                    {fmtTokens(p.tokens)} token · berlaku {p.validDays} hari
+                    {t("{n} token · berlaku {d} hari", { n: fmtTokens(p.tokens), d: p.validDays })}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <p className="text-2xl font-bold tabular-nums">{rupiah(p.priceIdr)}</p>
                   <form action={startTopup.bind(null, p.id)}>
-                    <SubmitButton className="w-full" pendingText="Membuka pembayaran…">
-                      <Zap className="size-4" /> Beli top-up
+                    <SubmitButton className="w-full" pendingText={t("Membuka pembayaran…")}>
+                      <Zap className="size-4" /> {t("Beli top-up")}
                     </SubmitButton>
                   </form>
                 </CardContent>
@@ -203,10 +208,10 @@ export default async function BillingPage() {
       <section>
         <div className="mb-3 flex items-center gap-2">
           <Crown className="size-4 text-primary" />
-          <h2 className="text-sm font-semibold">Pilih paket</h2>
+          <h2 className="text-sm font-semibold">{t("Pilih paket")}</h2>
         </div>
         {plans.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-border bg-card py-16 text-center text-sm text-muted-foreground">Belum ada paket tersedia. Hubungi admin.</div>
+          <div className="rounded-2xl border border-dashed border-border bg-card py-16 text-center text-sm text-muted-foreground">{t("Belum ada paket tersedia. Hubungi admin.")}</div>
         ) : (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             {plans.map((p) => {
@@ -221,7 +226,7 @@ export default async function BillingPage() {
                 >
                   {p.highlight && (
                     <span className="absolute -top-3 left-6 inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground">
-                      <Sparkles className="size-3" /> Populer
+                      <Sparkles className="size-3" /> {t("Populer")}
                     </span>
                   )}
                   <div className="flex items-center gap-2">
@@ -230,11 +235,11 @@ export default async function BillingPage() {
                   </div>
                   {p.description && <p className="mt-1 text-sm text-muted-foreground">{p.description}</p>}
                   <div className="mt-4 flex items-end gap-1">
-                    <span className="text-3xl font-bold tracking-tight">{p.priceIdr === 0 ? "Hubungi kami" : rupiah(p.priceIdr)}</span>
-                    {p.priceIdr > 0 && <span className="mb-1 text-sm text-muted-foreground">/{p.period === "year" ? "tahun" : "bulan"}</span>}
+                    <span className="text-3xl font-bold tracking-tight">{p.priceIdr === 0 ? t("Hubungi kami") : rupiah(p.priceIdr)}</span>
+                    {p.priceIdr > 0 && <span className="mb-1 text-sm text-muted-foreground">/{p.period === "year" ? t("tahun") : t("bulan")}</span>}
                   </div>
                   <div className="mt-5 flex-1 space-y-4">
-                    <EntitlementList e={e} />
+                    <EntitlementList e={e} t={t} />
                     {(p.features ?? []).length > 0 && (
                       <ul className="space-y-2 border-t border-border pt-4 text-sm">
                         {(p.features ?? []).map((f, i) => (
@@ -247,11 +252,11 @@ export default async function BillingPage() {
                     )}
                   </div>
                   <form action={startCheckout.bind(null, p.id)} className="mt-6">
-                    <SubmitButton className="w-full" pendingText="Membuka pembayaran…">
-                      <Crown className="size-4" /> {current.planName === p.name ? "Perpanjang" : "Pilih paket"}
+                    <SubmitButton className="w-full" pendingText={t("Membuka pembayaran…")}>
+                      <Crown className="size-4" /> {current.planName === p.name ? t("Perpanjang") : t("Pilih paket")}
                     </SubmitButton>
                   </form>
-                  {!canBuy && <p className="mt-2 text-center text-xs text-muted-foreground">Hanya admin yang bisa membeli paket.</p>}
+                  {!canBuy && <p className="mt-2 text-center text-xs text-muted-foreground">{t("Hanya admin yang bisa membeli paket.")}</p>}
                 </div>
               );
             })}
@@ -262,7 +267,7 @@ export default async function BillingPage() {
       <section>
         <div className="mb-3 flex items-center gap-2">
           <Receipt className="size-4 text-muted-foreground" />
-          <h2 className="text-sm font-semibold">Riwayat Transaksi</h2>
+          <h2 className="text-sm font-semibold">{t("Riwayat Transaksi")}</h2>
         </div>
         <Card>
           <CardContent>

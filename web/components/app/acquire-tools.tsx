@@ -5,9 +5,11 @@ import { useEffect, useMemo, useState } from "react";
 import { Copy, ExternalLink, Link2, MessageCircle, Check } from "lucide-react";
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { SectionCard } from "@/components/app/section-card";
+import { useT } from "@/components/i18n-provider";
 
 function CopyBtn({ value }: { value: string }) {
   const [copied, setCopied] = useState(false);
+  const t = useT();
   return (
     <button
       type="button"
@@ -15,21 +17,22 @@ function CopyBtn({ value }: { value: string }) {
         try {
           await navigator.clipboard.writeText(value);
           setCopied(true);
-          gooeyToast.success("Disalin");
+          gooeyToast.success(t("Disalin"));
           setTimeout(() => setCopied(false), 1500);
         } catch {
-          gooeyToast.error("Gagal menyalin");
+          gooeyToast.error(t("Gagal menyalin"));
         }
       }}
       className="flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-medium hover:bg-muted/50"
     >
-      {copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />} Salin
+      {copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />} {t("Salin")}
     </button>
   );
 }
 
 export function AcquireTools({ slug }: { slug: string }) {
   const [origin, setOrigin] = useState("");
+  const t = useT();
   // eslint-disable-next-line react-hooks/set-state-in-effect -- baca window.location setelah mount (hindari mismatch SSR)
   useEffect(() => setOrigin(window.location.origin), []);
   const optInUrl = origin ? `${origin}/opt-in/${slug}` : `…/opt-in/${slug}`;
@@ -50,13 +53,11 @@ export function AcquireTools({ slug }: { slug: string }) {
       <SectionCard
         title={
           <span className="flex items-center gap-2">
-            <Link2 className="size-5 text-brand-blue" /> Form Opt-in
+            <Link2 className="size-5 text-brand-blue" /> {t("Form Opt-in")}
           </span>
         }
         description={
-          <>
-            Bagikan tautan ini. Kontak yang mengisi otomatis tercatat <b>opted-in</b> (boleh dikirimi broadcast).
-          </>
+          <>{t("Bagikan tautan ini. Kontak yang mengisi otomatis tercatat opted-in (boleh dikirimi broadcast).")}</>
         }
       >
         <div className="flex gap-2">
@@ -68,7 +69,7 @@ export function AcquireTools({ slug }: { slug: string }) {
             rel="noreferrer"
             className="flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-medium hover:bg-muted/50"
           >
-            <ExternalLink className="size-4" /> Buka
+            <ExternalLink className="size-4" /> {t("Buka")}
           </a>
         </div>
       </SectionCard>
@@ -79,17 +80,17 @@ export function AcquireTools({ slug }: { slug: string }) {
             <MessageCircle className="size-5 text-[#25d366]" /> Click-to-WhatsApp
           </span>
         }
-        description="Buat tautan wa.me dengan pesan pembuka. Pasang di bio/iklan/website."
+        description={t("Buat tautan wa.me dengan pesan pembuka. Pasang di bio/iklan/website.")}
         contentClassName="space-y-4"
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="wa" className="mb-1.5 block text-sm font-medium text-foreground">Nomor WhatsApp bisnis</label>
+            <label htmlFor="wa" className="mb-1.5 block text-sm font-medium text-foreground">{t("Nomor WhatsApp bisnis")}</label>
             <Input id="wa" value={wa} onChange={(e) => setWa(e.target.value)} inputMode="tel" placeholder="6281234567890" className={inputCls} />
           </div>
           <div>
-            <label htmlFor="msg" className="mb-1.5 block text-sm font-medium text-foreground">Pesan pembuka</label>
-            <Input id="msg" value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Halo, saya mau tanya…" className={inputCls} />
+            <label htmlFor="msg" className="mb-1.5 block text-sm font-medium text-foreground">{t("Pesan pembuka")}</label>
+            <Input id="msg" value={msg} onChange={(e) => setMsg(e.target.value)} placeholder={t("Halo, saya mau tanya…")} className={inputCls} />
           </div>
         </div>
         {waLink ? (
@@ -98,7 +99,7 @@ export function AcquireTools({ slug }: { slug: string }) {
             <CopyBtn value={waLink} />
           </div>
         ) : (
-          <p className="text-xs text-muted-foreground">Masukkan nomor untuk membuat tautan.</p>
+          <p className="text-xs text-muted-foreground">{t("Masukkan nomor untuk membuat tautan.")}</p>
         )}
       </SectionCard>
     </div>

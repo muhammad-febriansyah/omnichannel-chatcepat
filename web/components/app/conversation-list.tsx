@@ -9,6 +9,7 @@ import { ChannelBadge, ChannelIcon } from "@/components/app/channel-icon";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { CHANNEL_META, ChannelType, initials, timeAgo } from "@/lib/format";
+import { useLang, useT } from "@/components/i18n-provider";
 
 export type ConvItem = {
   id: string;
@@ -65,6 +66,8 @@ const GROUP_ICON: Record<string, ChannelType> = {
 
 export function ConversationList({ items, accounts = [] }: { items: ConvItem[]; accounts?: AccountOption[] }) {
   const params = useParams<{ conversationId?: string }>();
+  const t = useT();
+  const lang = useLang();
   const active = params?.conversationId;
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -93,14 +96,14 @@ export function ConversationList({ items, accounts = [] }: { items: ConvItem[]; 
         <div className="flex items-center gap-2">
           <h2 className="text-base font-semibold">Inbox</h2>
           <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-            {unreadTotal > 0 ? `${unreadTotal} belum dibaca` : `${items.length} percakapan`}
+            {unreadTotal > 0 ? t("{n} belum dibaca", { n: unreadTotal }) : t("{n} percakapan", { n: items.length })}
           </span>
         </div>
         <Link
           href="/inbox/new"
           className="inline-flex items-center gap-1.5 rounded-lg bg-brand-blue px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-brand-blue/90"
         >
-          <PenLine className="size-3.5" /> Pesan Baru
+          <PenLine className="size-3.5" /> {t("Pesan Baru")}
         </Link>
       </div>
 
@@ -111,11 +114,11 @@ export function ConversationList({ items, accounts = [] }: { items: ConvItem[]; 
           onChange={(v) => setChannel(v || "all")}
           className="h-9"
           options={[
-            { value: "all", label: `Semua akun (${accounts.length})` },
-            ...TYPE_FILTERS.filter((t) => accounts.some((a) => CHANNEL_GROUP[a.type] === t.key.slice(5))).map((t) => ({
-              value: t.key,
-              label: t.label,
-              icon: <ChannelBadge type={GROUP_ICON[t.key.slice(5)]} size="sm" />,
+            { value: "all", label: t("Semua akun ({n})", { n: accounts.length }) },
+            ...TYPE_FILTERS.filter((f) => accounts.some((a) => CHANNEL_GROUP[a.type] === f.key.slice(5))).map((f) => ({
+              value: f.key,
+              label: t(f.label),
+              icon: <ChannelBadge type={GROUP_ICON[f.key.slice(5)]} size="sm" />,
             })),
             ...accounts.map((a) => ({
               value: `acc:${a.id}`,
@@ -133,9 +136,9 @@ export function ConversationList({ items, accounts = [] }: { items: ConvItem[]; 
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari nama atau pesan…"
+            placeholder={t("Cari nama atau pesan…")}
             className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/70"
-            aria-label="Cari percakapan"
+            aria-label={t("Cari percakapan")}
           />
         </div>
       </div>
@@ -152,7 +155,7 @@ export function ConversationList({ items, accounts = [] }: { items: ConvItem[]; 
               filter === f.key ? "bg-brand-blue text-white" : "bg-muted text-muted-foreground hover:bg-muted/70",
             )}
           >
-            {f.label}
+            {t(f.label)}
           </button>
         ))}
       </div>
@@ -162,7 +165,7 @@ export function ConversationList({ items, accounts = [] }: { items: ConvItem[]; 
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-4 py-12 text-center text-sm text-muted-foreground">
             <InboxIcon className="size-7 text-muted-foreground/40" />
-            {items.length === 0 ? "Belum ada percakapan masuk." : "Tidak ada percakapan yang cocok."}
+            {items.length === 0 ? t("Belum ada percakapan masuk.") : t("Tidak ada percakapan yang cocok.")}
           </div>
         ) : (
           filtered.map((c) => {
@@ -197,7 +200,7 @@ export function ConversationList({ items, accounts = [] }: { items: ConvItem[]; 
                     <span className={cn("truncate text-sm", c.unread > 0 ? "font-bold text-foreground" : "font-semibold")}>
                       {c.name}
                     </span>
-                    <span className="shrink-0 text-[11px] text-muted-foreground">{timeAgo(c.lastAt)}</span>
+                    <span className="shrink-0 text-[11px] text-muted-foreground">{timeAgo(c.lastAt, lang)}</span>
                   </div>
                   <div className="flex items-center gap-1 truncate text-[10.5px] font-medium" style={{ color: meta?.color ?? undefined }}>
                     <ChannelIcon type={(c.channelType as ChannelType) ?? "wa_official"} className="size-3 shrink-0" />
@@ -215,7 +218,7 @@ export function ConversationList({ items, accounts = [] }: { items: ConvItem[]; 
                   </div>
                   {st && (
                     <span className={cn("mt-1.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-medium", st.cls)}>
-                      {st.label}
+                      {t(st.label)}
                     </span>
                   )}
                 </div>

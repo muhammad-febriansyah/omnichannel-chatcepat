@@ -5,9 +5,11 @@ import { errorMessage } from "@/lib/action-error";
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { Switch } from "@/components/ui/switch";
 import { setFlowActive } from "@/lib/actions";
+import { useT } from "@/components/i18n-provider";
 
 // Flow card switch: on = flow answers messages, off = kept as draft.
 export function FlowActiveToggle({ id, name, active }: { id: string; name: string; active: boolean }) {
+  const t = useT();
   const [on, setOn] = useState(active);
   const [pending, start] = useTransition();
 
@@ -16,10 +18,10 @@ export function FlowActiveToggle({ id, name, active }: { id: string; name: strin
     start(async () => {
       try {
         await setFlowActive(id, next);
-        gooeyToast.success(next ? `Flow "${name}" aktif` : `Flow "${name}" dinonaktifkan`);
+        gooeyToast.success(next ? t("Flow \"{name}\" aktif", { name }) : t("Flow \"{name}\" dinonaktifkan", { name }));
       } catch (e) {
         setOn(!next);
-        gooeyToast.error(errorMessage(e) ?? "Gagal mengubah status flow");
+        gooeyToast.error(errorMessage(e) ?? t("Gagal mengubah status flow"));
       }
     });
   }
@@ -29,8 +31,8 @@ export function FlowActiveToggle({ id, name, active }: { id: string; name: strin
       checked={on}
       onCheckedChange={change}
       disabled={pending}
-      aria-label={on ? `Nonaktifkan flow ${name}` : `Aktifkan flow ${name}`}
-      title={on ? "Nonaktifkan flow" : "Aktifkan flow"}
+      aria-label={on ? `${t("Nonaktifkan flow")} ${name}` : `${t("Aktifkan flow")} ${name}`}
+      title={on ? t("Nonaktifkan flow") : t("Aktifkan flow")}
     />
   );
 }

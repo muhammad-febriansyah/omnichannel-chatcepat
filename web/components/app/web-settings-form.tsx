@@ -25,16 +25,18 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription }
 import { Button } from "@/components/ui/button";
 import { saveWebSettings } from "@/lib/actions";
 import type { WebSettings } from "@/lib/web-settings";
+import { useT } from "@/components/i18n-provider";
 
 const inputCls =
   "h-11 w-full text-sm";
 
 function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
+  const t = useT();
   return (
     <div>
-      <label className="mb-1.5 block text-sm font-medium text-foreground">{label}</label>
+      <label className="mb-1.5 block text-sm font-medium text-foreground">{t(label)}</label>
       {children}
-      {hint && <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p>}
+      {hint && <p className="mt-1.5 text-xs text-muted-foreground">{t(hint)}</p>}
     </div>
   );
 }
@@ -56,6 +58,7 @@ function ImageUpload({
   onChange: (url: string) => void;
 }) {
   const ref = useRef<HTMLInputElement>(null);
+  const t = useT();
   const [busy, setBusy] = useState(false);
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -68,11 +71,11 @@ function ImageUpload({
       fd.append("file", file);
       const res = await fetch("/api/upload", { method: "POST", body: fd });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Gagal mengunggah");
+      if (!res.ok) throw new Error(data.error ?? t("Gagal mengunggah"));
       onChange(data.url as string);
-      gooeyToast.success("Gambar terunggah");
+      gooeyToast.success(t("Gambar terunggah"));
     } catch (err) {
-      gooeyToast.error(errorMessage(err) ?? "Gagal mengunggah");
+      gooeyToast.error(errorMessage(err) ?? t("Gagal mengunggah"));
     } finally {
       setBusy(false);
     }
@@ -101,14 +104,14 @@ function ImageUpload({
           className="flex h-11 items-center gap-2 rounded-lg border border-border bg-background px-4 text-sm font-medium transition hover:bg-card disabled:opacity-60"
         >
           {busy ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
-          {busy ? "Mengunggah…" : value ? "Ganti" : "Unggah"}
+          {busy ? t("Mengunggah…") : value ? t("Ganti") : t("Unggah")}
         </button>
         {value && !busy && (
           <button
             type="button"
             onClick={() => onChange("")}
             className="flex size-11 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-card hover:text-foreground"
-            aria-label="Hapus gambar"
+            aria-label={t("Hapus gambar")}
           >
             <X className="size-4" />
           </button>
@@ -138,6 +141,7 @@ export function WebSettingsForm({
 }) {
   const [v, setV] = useState<WebSettings>(initial);
   const [pending, start] = useTransition();
+  const t = useT();
 
   const set = (patch: Partial<WebSettings>) => setV((s) => ({ ...s, ...patch }));
   const setSeo = (patch: Partial<WebSettings["seo"]>) => setV((s) => ({ ...s, seo: { ...s.seo, ...patch } }));
@@ -148,9 +152,9 @@ export function WebSettingsForm({
     start(async () => {
       try {
         await (action ?? saveWebSettings)(v);
-        gooeyToast.success("Pengaturan website tersimpan");
+        gooeyToast.success(t("Pengaturan website tersimpan"));
       } catch (err) {
-        gooeyToast.error(errorMessage(err) ?? "Gagal menyimpan");
+        gooeyToast.error(errorMessage(err) ?? t("Gagal menyimpan"));
       }
     });
   }
@@ -160,8 +164,8 @@ export function WebSettingsForm({
       {/* Identitas */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg"><Globe className="size-5 text-brand-blue" /> Identitas Situs</CardTitle>
-          <CardDescription>Nama, tagline, dan deskripsi singkat workspace kamu.</CardDescription>
+          <CardTitle className="flex items-center gap-2 text-lg"><Globe className="size-5 text-brand-blue" /> {t("Identitas Situs")}</CardTitle>
+          <CardDescription>{t("Nama, tagline, dan deskripsi singkat workspace kamu.")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -178,7 +182,7 @@ export function WebSettingsForm({
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg"><ImageIcon className="size-5 text-brand-blue" /> Logo &amp; Favicon</CardTitle>
-          <CardDescription>Unggah aset brand. Tampil di login, form opt-in, dan tab browser.</CardDescription>
+          <CardDescription>{t("Unggah aset brand. Tampil di login, form opt-in, dan tab browser.")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -206,7 +210,7 @@ export function WebSettingsForm({
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg"><Search className="size-5 text-brand-blue" /> SEO &amp; Meta</CardTitle>
-          <CardDescription>Judul, deskripsi, dan gambar share (Open Graph).</CardDescription>
+          <CardDescription>{t("Judul, deskripsi, dan gambar share (Open Graph).")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <Field label="Meta Title"><Input value={v.seo.title} onChange={(e) => setSeo({ title: e.target.value })} className={inputCls} /></Field>
@@ -230,8 +234,8 @@ export function WebSettingsForm({
       {/* Sosmed */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg"><Share2 className="size-5 text-brand-blue" /> Sosial Media</CardTitle>
-          <CardDescription>Tautan akun resmi (kosongkan jika tidak ada).</CardDescription>
+          <CardTitle className="flex items-center gap-2 text-lg"><Share2 className="size-5 text-brand-blue" /> {t("Sosial Media")}</CardTitle>
+          <CardDescription>{t("Tautan akun resmi (kosongkan jika tidak ada).")}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2">
           {SOCIALS.map(({ key, label, icon: Icon, ph }) => (
@@ -251,8 +255,8 @@ export function WebSettingsForm({
       {/* Kontak */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg"><Phone className="size-5 text-brand-blue" /> Kontak</CardTitle>
-          <CardDescription>Info kontak publik (footer, halaman opt-in).</CardDescription>
+          <CardTitle className="flex items-center gap-2 text-lg"><Phone className="size-5 text-brand-blue" /> {t("Kontak")}</CardTitle>
+          <CardDescription>{t("Info kontak publik (footer, halaman opt-in).")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -278,7 +282,7 @@ export function WebSettingsForm({
         </CardContent>
         <CardFooter className="justify-end border-t border-border">
           <Button onClick={submit} size="lg" disabled={pending} className="px-5">
-            <Save className="size-4" /> {pending ? "Menyimpan…" : "Simpan Pengaturan"}
+            <Save className="size-4" /> {pending ? t("Menyimpan…") : t("Simpan Pengaturan")}
           </Button>
         </CardFooter>
       </Card>

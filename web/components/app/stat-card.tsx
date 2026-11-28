@@ -1,6 +1,7 @@
 import type { ElementType } from "react";
 import { Sparkline } from "@/components/app/charts";
 import { cn } from "@/lib/utils";
+import { T } from "@/components/t";
 
 // KPI card (omnexa style): label top-left, round tinted icon top-right, big value,
 // then a small caption. No "% vs yesterday" claims, so small data sets don't mislead.
@@ -42,8 +43,8 @@ export function StatCard({
               good ? "text-emerald-600" : bad ? "text-red-500" : "text-muted-foreground",
             )}
           >
-            {delta === null ? "Baru" : delta > 0 ? `↗ +${delta}%` : delta < 0 ? `↘ ${delta}%` : "Stabil"}
-            <span className="font-normal text-muted-foreground">vs periode sebelumnya</span>
+            {delta === null ? <T>Baru</T> : delta > 0 ? `↗ +${delta}%` : delta < 0 ? `↘ ${delta}%` : <T>Stabil</T>}
+            <span className="font-normal text-muted-foreground"><T>vs periode sebelumnya</T></span>
           </div>
         )}
         {hint && <div className="mt-1.5 text-xs text-muted-foreground">{hint}</div>}

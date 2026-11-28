@@ -22,6 +22,8 @@ import {
 } from "@/lib/broadcast-flow";
 import { newId, type NodeDataMap, type TemplateParamSource } from "@/lib/flow-graph";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/i18n-provider";
+import { T } from "@/components/t";
 
 const labelCls = "mb-1.5 block text-xs font-semibold text-foreground";
 const hintCls = "mt-1.5 text-[11px] leading-snug text-muted-foreground";
@@ -29,11 +31,12 @@ const hintCls = "mt-1.5 text-[11px] leading-snug text-muted-foreground";
 type ChannelOption = { id: string; name: string; type: string; autoReply?: boolean };
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  const t = useT();
   return (
     <div>
-      <label className={labelCls}>{label}</label>
+      <label className={labelCls}>{t(label)}</label>
       {children}
-      {hint && <p className={hintCls}>{hint}</p>}
+      {hint && <p className={hintCls}>{t(hint)}</p>}
     </div>
   );
 }
@@ -50,8 +53,8 @@ function Choice({ active, onClick, icon: Icon, title, desc }: { active: boolean;
     >
       <Icon className={cn("mt-0.5 size-4 shrink-0", active ? "text-brand-blue" : "text-muted-foreground")} />
       <span className="min-w-0">
-        <span className={cn("block text-[13px] font-medium", active && "text-brand-blue")}>{title}</span>
-        <span className="block text-[11px] leading-snug text-muted-foreground">{desc}</span>
+        <span className={cn("block text-[13px] font-medium", active && "text-brand-blue")}><T>{title}</T></span>
+        <span className="block text-[11px] leading-snug text-muted-foreground"><T>{desc}</T></span>
       </span>
     </button>
   );
@@ -97,15 +100,15 @@ export function BroadcastTriggerFields({
       <Field label="Akun WhatsApp pengirim" hint="Broadcast hanya untuk WhatsApp. Facebook/Instagram tidak mengizinkan pesan massal.">
         {wa.length === 0 ? (
           <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
-            Belum ada akun WhatsApp.{" "}
+            <T>Belum ada akun WhatsApp.</T>{" "}
             <Link href="/channels/connect" className="font-medium text-brand-blue hover:underline">
-              Hubungkan dulu
+              <T>Hubungkan dulu</T>
             </Link>
             .
           </p>
         ) : (
           <NativeSelect value={selected} onChange={(e) => set({ channels: e.target.value ? [e.target.value] : [] })} className="h-10 w-full text-sm">
-            <NativeSelectOption value="">— Pilih akun —</NativeSelectOption>
+            <NativeSelectOption value=""><T>— Pilih akun —</T></NativeSelectOption>
             {wa.map((c) => (
               <NativeSelectOption key={c.id} value={c.id}>
                 {c.name} · {c.type === "wa_official" ? "WA Official" : "WA"}
@@ -171,7 +174,7 @@ export function BroadcastTriggerFields({
               />
               {d.scheduleAt && (
                 <p className={cn(hintCls, past && "font-medium text-red-600 dark:text-red-400")}>
-                  {past ? "Jadwal sudah lewat — pilih waktu yang akan datang." : `Terkirim mulai ${formatWib(d.scheduleAt)}.`}
+                  {past ? <T>Jadwal sudah lewat — pilih waktu yang akan datang.</T> : <T vars={{ when: formatWib(d.scheduleAt) }}>{"Terkirim mulai {when}."}</T>}
                 </p>
               )}
             </>
@@ -183,9 +186,9 @@ export function BroadcastTriggerFields({
         <div className="flex items-start gap-2 rounded-lg bg-red-50 p-3 text-xs leading-snug text-red-700 dark:bg-red-500/10 dark:text-red-300">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
           <span>
-            Balas otomatis akun ini sedang <b>nonaktif</b> — pesan broadcast tetap terkirim, tetapi langkah setelahnya tidak jalan saat kontak membalas.{" "}
+            <T>Balas otomatis akun ini sedang nonaktif — pesan broadcast tetap terkirim, tetapi langkah setelahnya tidak jalan saat kontak membalas.</T>{" "}
             <Link href="/channels" className="font-semibold underline underline-offset-2">
-              Aktifkan di Channel
+              <T>Aktifkan di Channel</T>
             </Link>
             .
           </span>
@@ -194,7 +197,7 @@ export function BroadcastTriggerFields({
       {isUnofficial && (
         <div className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-xs leading-snug text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-          Nomor WA biasa rawan diblokir bila blast massal. Engine mengirim pelan (jeda acak + batas harian warm-up).
+          <T>Nomor WA biasa rawan diblokir bila blast massal. Engine mengirim pelan (jeda acak + batas harian warm-up).</T>
         </div>
       )}
     </>
@@ -223,7 +226,7 @@ export function BroadcastMessageFields({
     return (
       <div className="flex items-start gap-2 rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
         <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-        Pilih akun WhatsApp pengirim di Pemicu Broadcast dulu — isi pesan menyesuaikan jenis akunnya.
+        <T>Pilih akun WhatsApp pengirim di Pemicu Broadcast dulu — isi pesan menyesuaikan jenis akunnya.</T>
       </div>
     );
   }
@@ -260,7 +263,7 @@ export function BroadcastMessageFields({
       />
       <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => fileRef.current?.click()}>
         {uploading ? <Loader2 className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
-        {d[field] ? "Ganti gambar" : "Unggah gambar"}
+        {d[field] ? <T>Ganti gambar</T> : <T>Unggah gambar</T>}
       </Button>
       <Input value={d[field]} onChange={(e) => set({ [field]: e.target.value.trim() })} placeholder={placeholder} className="h-9 w-full text-sm" />
     </div>
@@ -307,7 +310,7 @@ export function BroadcastMessageFields({
     <>
       <Field label="Template WhatsApp" hint="WA Official wajib memakai template yang sudah disetujui Meta.">
         <NativeSelect value={tpl ? `${tpl.name}|${tpl.language}` : ""} onChange={(e) => pickTemplate(e.target.value)} className="h-10 w-full text-sm">
-          <NativeSelectOption value="">— Pilih template —</NativeSelectOption>
+          <NativeSelectOption value=""><T>— Pilih template —</T></NativeSelectOption>
           {own.map((t) => (
             <NativeSelectOption key={`${t.name}|${t.language}`} value={`${t.name}|${t.language}`}>
               {t.name} ({t.language}){t.buttons.length ? ` · ${t.buttons.length} tombol` : ""}
@@ -316,13 +319,13 @@ export function BroadcastMessageFields({
         </NativeSelect>
         {own.length === 0 && (
           <p className={hintCls}>
-            Belum ada template disetujui di akun ini.{" "}
+            <T>Belum ada template disetujui di akun ini.</T>{" "}
             <Link href="/templates/new" className="font-medium text-brand-blue hover:underline">
-              Buat template
+              <T>Buat template</T>
             </Link>
           </p>
         )}
-        {d.template && !tpl && <p className={cn(hintCls, "font-medium text-red-600 dark:text-red-400")}>Template {d.template} tidak ditemukan / belum disetujui.</p>}
+        {d.template && !tpl && <p className={cn(hintCls, "font-medium text-red-600 dark:text-red-400")}><T vars={{ name: d.template }}>{"Template {name} tidak ditemukan / belum disetujui."}</T></p>}
       </Field>
 
       {needsMedia && <Field label="Media header">{imageInput("headerUrl", "https://…/poster.jpg")}</Field>}
@@ -341,7 +344,7 @@ export function BroadcastMessageFields({
                   >
                     {(Object.keys(PARAM_SOURCE_LABEL) as TemplateParamSource[]).map((k) => (
                       <NativeSelectOption key={k} value={k}>
-                        {PARAM_SOURCE_LABEL[k]}
+                        <T>{PARAM_SOURCE_LABEL[k]}</T>
                       </NativeSelectOption>
                     ))}
                   </NativeSelect>
@@ -366,7 +369,7 @@ export function BroadcastMessageFields({
 
       {tpl && (
         <div>
-          <p className={labelCls}>Pratinjau</p>
+          <p className={labelCls}><T>Pratinjau</T></p>
           <WaTemplatePreview
             headerFormat={tpl.headerFormat}
             headerText={tpl.headerText}
@@ -381,9 +384,9 @@ export function BroadcastMessageFields({
       {d.buttons.length > 0 && (
         <div className="rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 text-xs leading-relaxed text-indigo-900 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-200">
           <div className="mb-1 flex items-center gap-1.5 font-semibold">
-            <MousePointerClick className="size-3.5" /> Tiap tombol punya cabang sendiri
+            <MousePointerClick className="size-3.5" /> <T>Tiap tombol punya cabang sendiri</T>
           </div>
-          Sambungkan titik tombol di kanvas ke langkah berikutnya. Klik juga tercatat di laporan broadcast. Teks tombol tersimpan di {"{{tombol}}"}.
+          <T>{"Sambungkan titik tombol di kanvas ke langkah berikutnya. Klik juga tercatat di laporan broadcast. Teks tombol tersimpan di {{tombol}}."}</T>
         </div>
       )}
       <SaveAsHint saveAs={d.saveAs} />
@@ -396,8 +399,8 @@ function SaveAsHint({ saveAs }: { saveAs: string }) {
     <div className="flex items-start gap-2 rounded-lg bg-emerald-50 p-3 text-xs leading-snug text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">
       <ShieldCheck className="mt-0.5 size-3.5 shrink-0" />
       <span>
-        Balasan kontak tersimpan di <code className="font-mono">{`{{${saveAs || "balasan"}}}`}</code> — pakai di node Kondisi untuk bercabang. Flow menunggu
-        balasan hingga 3 hari.
+        <T>Balasan kontak tersimpan di</T> <code className="font-mono">{`{{${saveAs || "balasan"}}}`}</code> —{" "}
+        <T>pakai di node Kondisi untuk bercabang. Flow menunggu balasan hingga 3 hari.</T>
       </span>
     </div>
   );

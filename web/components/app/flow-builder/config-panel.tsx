@@ -26,6 +26,8 @@ import type { BroadcastTemplateOpt } from "@/lib/broadcast-flow";
 import { AiConfigEditor, AiSimulator, type DocOption } from "@/components/app/ai-config/ai-config-editor";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { normalizeAiConfig, type PromoItem } from "@/lib/ai-agent-options";
+import { useT } from "@/components/i18n-provider";
+import { T } from "@/components/t";
 
 const inputCls =
   "h-10 w-full text-sm";
@@ -33,23 +35,25 @@ const labelCls = "mb-1.5 block text-xs font-semibold text-foreground";
 const hintCls = "mt-1.5 text-[11px] leading-snug text-muted-foreground";
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  const t = useT();
   return (
     <div>
-      <label className={labelCls}>{label}</label>
+      <label className={labelCls}>{t(label)}</label>
       {children}
-      {hint && <p className={hintCls}>{hint}</p>}
+      {hint && <p className={hintCls}>{t(hint)}</p>}
     </div>
   );
 }
 
 function VarInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+  const t = useT();
   return (
     <div className="relative">
       <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-xs text-muted-foreground">{"{{"}</span>
       <Input
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/[^a-zA-Z0-9_]/g, "_"))}
-        placeholder={placeholder}
+        placeholder={placeholder && t(placeholder)}
         className={cn(inputCls, "pl-8 pr-8 font-mono")}
       />
       <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-xs text-muted-foreground">{"}}"}</span>
@@ -68,6 +72,7 @@ function KeywordInput({
   placeholder?: string;
   lowercase?: boolean;
 }) {
+  const t = useT();
   const [draft, setDraft] = useState("");
   const add = () => {
     const parts = draft
@@ -100,7 +105,7 @@ function KeywordInput({
             }
           }}
           onBlur={add}
-          placeholder={value.length ? "" : placeholder}
+          placeholder={value.length ? "" : t(placeholder)}
           className="h-7 min-w-[100px] flex-1 bg-transparent px-1 text-sm outline-none"
         />
       </div>
@@ -122,22 +127,23 @@ const IDLE_OPTIONS: { value: number; label: string }[] = [
 // Other wordings of the same message. The engine picks one at random per send, so
 // repeated bot replies read natural instead of copy-pasted (also a spam signal).
 function VariantsField({ value, onChange, placeholder }: { value: string[]; onChange: (v: string[]) => void; placeholder: string }) {
+  const t = useT();
   return (
-    <Field label={`Variasi kalimat (${value.length}/4, opsional)`} hint="Satu kalimat dipilih acak tiap kirim supaya balasan terasa natural, tidak copy-paste.">
+    <Field label={t("Variasi kalimat ({n}/4, opsional)", { n: value.length })} hint="Satu kalimat dipilih acak tiap kirim supaya balasan terasa natural, tidak copy-paste.">
       <div className="space-y-2">
-        {value.map((t, i) => (
+        {value.map((txt, i) => (
           <div key={i} className="flex items-start gap-1.5">
             <Textarea
-              value={t}
+              value={txt}
               rows={3}
               maxLength={1000}
               onChange={(e) => onChange(value.map((x, j) => (j === i ? e.target.value : x)))}
-              placeholder={placeholder}
+              placeholder={t(placeholder)}
               className="w-full p-2.5 text-sm"
             />
             <button
               type="button"
-              aria-label="Hapus variasi"
+              aria-label={t("Hapus variasi")}
               onClick={() => onChange(value.filter((_, j) => j !== i))}
               className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-red-500"
             >
@@ -147,7 +153,7 @@ function VariantsField({ value, onChange, placeholder }: { value: string[]; onCh
         ))}
         {value.length < 4 && (
           <Button type="button" variant="outline" size="sm" onClick={() => onChange([...value, ""])}>
-            <Plus className="size-3.5" /> Tambah variasi
+            <Plus className="size-3.5" /> {t("Tambah variasi")}
           </Button>
         )}
       </div>
@@ -158,7 +164,7 @@ function VariantsField({ value, onChange, placeholder }: { value: string[]; onCh
 // Bot replies on these channels are sent the way a person answers (see gateway).
 const HumanizedNote = () => (
   <p className="rounded-lg bg-muted/60 p-3 text-xs leading-relaxed text-muted-foreground">
-    Di WhatsApp, Facebook, dan Instagram, bot membalas seperti manusia: pesan ditandai dibaca, muncul <i>mengetik…</i>, lalu jeda sesuai panjang pesan sebelum terkirim.
+    <T>Di WhatsApp, Facebook, dan Instagram, bot membalas seperti manusia: pesan ditandai dibaca, muncul mengetik…, lalu jeda sesuai panjang pesan sebelum terkirim.</T>
   </p>
 );
 
@@ -184,8 +190,9 @@ function ChannelPicker({
   // account id (or "*" = all) → name of the other active flow already using it
   taken?: Map<string, string>;
 }) {
+  const t = useT();
   if (options.length === 0) {
-    return <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">Belum ada akun yang cocok. Hubungkan dulu di menu Channel.</p>;
+    return <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">{t("Belum ada akun yang cocok. Hubungkan dulu di menu Channel.")}</p>;
   }
   // Older flows may list several accounts; show the first and save a single one on change.
   const selected = value.find((id) => options.some((o) => o.id === id)) ?? null;
@@ -200,7 +207,7 @@ function ChannelPicker({
       aria-checked={active}
       onClick={onPick}
       disabled={!!usedBy && !active}
-      title={usedBy ? `Sudah dipakai flow "${usedBy}"` : undefined}
+      title={usedBy ? t("Sudah dipakai flow \"{name}\"", { name: usedBy }) : undefined}
       className={cn(
         "flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-[13px] transition-colors",
         active ? "border-brand-blue bg-blue-50 dark:bg-blue-500/10" : "border-border hover:bg-muted/50",
@@ -213,17 +220,17 @@ function ChannelPicker({
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate">{label}</span>
-        {usedBy && <span className="block truncate text-[11px] text-red-600 dark:text-red-400">Dipakai flow &quot;{usedBy}&quot;</span>}
+        {usedBy && <span className="block truncate text-[11px] text-red-600 dark:text-red-400">{t("Dipakai flow \"{name}\"", { name: usedBy })}</span>}
       </span>
       {badge && <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">{badge}</span>}
     </button>
   );
   return (
     <div role="radiogroup" className="space-y-1">
-      {row("__all", selected === null, () => onChange([]), <span className="font-medium">Semua akun</span>, undefined, allHolder)}
+      {row("__all", selected === null, () => onChange([]), <span className="font-medium">{t("Semua akun")}</span>, undefined, allHolder)}
       {options.map((c) => row(c.id, selected === c.id, () => onChange([c.id]), c.name, CHANNEL_LABEL[c.type] ?? c.type, holder(c.id)))}
       {value.length > 1 && (
-        <p className="px-1 pt-1 text-[11px] text-amber-700 dark:text-amber-300">Flow ini sebelumnya memakai beberapa akun. Pilih satu akun lalu simpan.</p>
+        <p className="px-1 pt-1 text-[11px] text-amber-700 dark:text-amber-300">{t("Flow ini sebelumnya memakai beberapa akun. Pilih satu akun lalu simpan.")}</p>
       )}
     </div>
   );
@@ -266,6 +273,7 @@ export function ConfigPanel({
   disabled?: boolean;
   onClose: () => void;
 }) {
+  const t = useT();
   const meta = NODE_META[node.type];
   const Icon = meta.icon;
   const waVars = variables.map((v) => ({ label: v, token: `{{${v}}}` }));
@@ -296,22 +304,22 @@ export function ConfigPanel({
                     d.kind === k ? "border-brand-blue bg-blue-50 text-brand-blue dark:bg-blue-500/10" : "border-transparent bg-muted text-muted-foreground hover:bg-secondary hover:text-foreground",
                   )}
                 >
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>
             <p className={hintCls}>
-              {d.kind === "keyword" && "Flow mulai saat pesan pelanggan mengandung salah satu keyword."}
-              {d.kind === "button" && "Flow mulai saat pelanggan mengklik tombol dengan label ini — dari template broadcast atau pesan interaktif."}
+              {d.kind === "keyword" && t("Flow mulai saat pesan pelanggan mengandung salah satu keyword.")}
+              {d.kind === "button" && t("Flow mulai saat pelanggan mengklik tombol dengan label ini — dari template broadcast atau pesan interaktif.")}
               {d.kind === "welcome" &&
                 (d.idleHours
-                  ? `Flow mulai di pesan pertama pelanggan, dan lagi bila pelanggan kembali setelah ${d.idleHours} jam tidak mengirim pesan.`
-                  : "Flow mulai saat pelanggan mengirim pesan pertama kali.")}
-              {d.kind === "fallback" && "Flow mulai saat pesan tidak cocok dengan flow lain."}
+                  ? t("Flow mulai di pesan pertama pelanggan, dan lagi bila pelanggan kembali setelah {h} jam tidak mengirim pesan.", { h: d.idleHours })
+                  : t("Flow mulai saat pelanggan mengirim pesan pertama kali."))}
+              {d.kind === "fallback" && t("Flow mulai saat pesan tidak cocok dengan flow lain.")}
               {d.kind === "comment" &&
-                "Flow mulai saat ada komentar baru di postingan Facebook Page / Instagram. Balas publik dengan Balas Komentar, kirim pesan pribadi dengan Kirim DM."}
+                t("Flow mulai saat ada komentar baru di postingan Facebook Page / Instagram. Balas publik dengan Balas Komentar, kirim pesan pribadi dengan Kirim DM.")}
               {d.kind === "broadcast" &&
-                "Kirim pesan massal WhatsApp ke kontak opt-in pada waktu yang Anda pilih. Sambungkan ke Pesan Broadcast, lalu atur langkah saat kontak membalas atau klik tombol."}
+                t("Kirim pesan massal WhatsApp ke kontak opt-in pada waktu yang Anda pilih. Sambungkan ke Pesan Broadcast, lalu atur langkah saat kontak membalas atau klik tombol.")}
             </p>
           </Field>
           {d.kind === "welcome" && (
@@ -323,7 +331,7 @@ export function ConfigPanel({
               >
                 {IDLE_OPTIONS.map((o) => (
                   <NativeSelectOption key={o.value} value={String(o.value)}>
-                    {o.label}
+                    {t(o.label)}
                   </NativeSelectOption>
                 ))}
               </NativeSelect>
@@ -387,18 +395,18 @@ export function ConfigPanel({
       body = (
         <>
           <p className="rounded-lg bg-pink-50 p-3 text-xs leading-relaxed text-pink-900 dark:bg-pink-500/10 dark:text-pink-200">
-            Balasan ini tampil <b>publik</b> di bawah komentar. Jangan tulis harga khusus atau data pribadi — arahkan ke DM.
+            {t("Balasan ini tampil publik di bawah komentar. Jangan tulis harga khusus atau data pribadi — arahkan ke DM.")}
           </p>
-          <Field label={`Variasi balasan (${d.texts.length}/5)`} hint="Satu dipilih acak tiap komentar supaya tidak terlihat seperti spam.">
+          <Field label={t("Variasi balasan ({n}/5)", { n: d.texts.length })} hint="Satu dipilih acak tiap komentar supaya tidak terlihat seperti spam.">
             <div className="space-y-2">
-              {d.texts.map((t, i) => (
+              {d.texts.map((txt, i) => (
                 <div key={i} className="flex items-start gap-1.5">
                   <Textarea
-                    value={t}
+                    value={txt}
                     rows={2}
                     maxLength={500}
                     onChange={(e) => update(d.texts.map((x, j) => (j === i ? e.target.value : x)))}
-                    placeholder="Terima kasih kak {{nama}}! Cek DM ya 🙏"
+                    placeholder={t("Terima kasih kak {{nama}}! Cek DM ya 🙏")}
                     className="w-full p-2.5 text-sm"
                   />
                   <button
@@ -414,12 +422,12 @@ export function ConfigPanel({
               ))}
               {d.texts.length < 5 && (
                 <Button type="button" variant="outline" size="sm" onClick={() => update([...d.texts, ""])}>
-                  <Plus className="size-3.5" /> Tambah variasi
+                  <Plus className="size-3.5" /> {t("Tambah variasi")}
                 </Button>
               )}
             </div>
           </Field>
-          <p className={hintCls}>Variabel: {"{{nama}}"}, {"{{komentar}}"}.</p>
+          <p className={hintCls}>{t("Variabel")}: {"{{nama}}"}, {"{{komentar}}"}.</p>
         </>
       );
       break;
@@ -429,7 +437,7 @@ export function ConfigPanel({
       body = (
         <>
           <p className="rounded-lg bg-blue-50 p-3 text-xs leading-relaxed text-blue-900 dark:bg-blue-500/10 dark:text-blue-200">
-            Meta hanya mengizinkan <b>1 DM per komentar</b> (maks. 7 hari). Pesan teks lain di flow ini digabung ke DM yang sama. Setelah pelanggan membalas DM, flow lanjut seperti chat biasa (mis. Tunggu Balasan / Menu).
+            {t("Meta hanya mengizinkan 1 DM per komentar (maks. 7 hari). Pesan teks lain di flow ini digabung ke DM yang sama. Setelah pelanggan membalas DM, flow lanjut seperti chat biasa (mis. Tunggu Balasan / Menu).")}
           </p>
           <Field label="Isi DM" hint="Klik variabel untuk menyisipkan.">
             <WaMessageEditor value={d.text} onChange={(text) => set<"private_reply">({ text })} variables={waVars} rows={6} placeholder="Halo {{nama}}, ini info yang kakak tanyakan…" />
@@ -560,7 +568,7 @@ export function ConfigPanel({
                       className={cn(inputCls, "h-9 w-[44%] px-2 text-xs")}
                     >
                       {CONDITION_OPS.map((o) => (
-                        <NativeSelectOption key={o.value} value={o.value}>{o.label}</NativeSelectOption>
+                        <NativeSelectOption key={o.value} value={o.value}>{t(o.label)}</NativeSelectOption>
                       ))}
                     </NativeSelect>
                     {needsValue ? (
@@ -573,14 +581,14 @@ export function ConfigPanel({
                     ) : (
                       <span className="flex-1" />
                     )}
-                    <button type="button" aria-label="Hapus aturan" onClick={() => update(d.rules.filter((_, j) => j !== i))} className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-background hover:text-red-500">
+                    <button type="button" aria-label={t("Hapus aturan")} onClick={() => update(d.rules.filter((_, j) => j !== i))} className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-background hover:text-red-500">
                       <Trash2 className="size-3.5" />
                     </button>
                   </div>
                 );
               })}
               <Button type="button" variant="outline" size="sm" onClick={() => update([...d.rules, { id: newId("r"), op: "contains", value: "" }])}>
-                <Plus className="size-3.5" /> Tambah aturan
+                <Plus className="size-3.5" /> {t("Tambah aturan")}
               </Button>
             </div>
           </Field>
@@ -611,10 +619,10 @@ export function ConfigPanel({
                     value={o.label}
                     maxLength={24}
                     onChange={(e) => update(d.options.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
-                    placeholder="Label pilihan"
+                    placeholder={t("Label pilihan")}
                     className={inputCls}
                   />
-                  <button type="button" aria-label="Hapus pilihan" disabled={d.options.length <= 2} onClick={() => update(d.options.filter((_, j) => j !== i))} className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-red-500 disabled:opacity-40">
+                  <button type="button" aria-label={t("Hapus pilihan")} disabled={d.options.length <= 2} onClick={() => update(d.options.filter((_, j) => j !== i))} className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-red-500 disabled:opacity-40">
                     <Trash2 className="size-4" />
                   </button>
                 </div>
@@ -626,7 +634,7 @@ export function ConfigPanel({
                   size="sm"
                   onClick={() => update([...d.options, { id: newId("o"), code: String.fromCharCode(65 + d.options.length), label: "" }])}
                 >
-                  <Plus className="size-3.5" /> Tambah pilihan
+                  <Plus className="size-3.5" /> {t("Tambah pilihan")}
                 </Button>
               )}
             </div>
@@ -659,43 +667,44 @@ export function ConfigPanel({
       body = mode !== "custom" ? (
         <div className="space-y-3">
           <p className="rounded-lg bg-violet-50 p-3 text-[12px] leading-relaxed text-violet-900 dark:bg-violet-500/10 dark:text-violet-200">
-            Langkah ini masih memakai {mode === "agent" ? <b>asisten {data?.agentName ?? "tersimpan"}</b> : <b>asisten default</b>} dari
-            pengaturan lama. Atur prompt, gaya, dan info bisnis langsung di langkah ini.
+            {t("Langkah ini masih memakai")}{" "}
+            {mode === "agent" ? <b>{t("asisten")} {data?.agentName ?? t("tersimpan")}</b> : <b>{t("asisten default")}</b>}{" "}
+            {t("dari pengaturan lama. Atur prompt, gaya, dan info bisnis langsung di langkah ini.")}
           </p>
           <Button type="button" className="w-full" onClick={() => set<"ai_agent">({ mode: "custom", agentId: undefined, agentName: undefined })}>
-            <SlidersHorizontal className="size-4" /> Atur di langkah ini
+            <SlidersHorizontal className="size-4" /> {t("Atur di langkah ini")}
           </Button>
         </div>
       ) : (
         <Tabs defaultValue="atur" className="gap-4">
           <TabsList className="w-full">
             <TabsTrigger value="atur" className="flex-1">
-              <SlidersHorizontal className="size-3.5" /> Atur
+              <SlidersHorizontal className="size-3.5" /> {t("Atur")}
             </TabsTrigger>
             <TabsTrigger value="uji" className="flex-1">
-              <FlaskConical className="size-3.5" /> Uji AI
+              <FlaskConical className="size-3.5" /> {t("Uji AI")}
             </TabsTrigger>
           </TabsList>
           <TabsContent value="atur" className="space-y-3">
             <AiConfigEditor value={ai} onChange={(next) => set<"ai_agent">({ ai: next })} docs={docs} promos={promos} />
             <div className="rounded-xl border border-dashed border-border p-3 text-[11.5px] leading-relaxed text-muted-foreground">
-              <div className="mb-1.5 font-semibold text-foreground">Dua jalur keluar</div>
+              <div className="mb-1.5 font-semibold text-foreground">{t("Dua jalur keluar")}</div>
               <div className="flex items-start gap-2">
                 <span className="mt-1 size-2 shrink-0 rounded-full" style={{ background: meta.color }} />
                 <span>
-                  <b className="text-foreground">Terjawab</b> — lanjut ke langkah berikutnya (opsional).
+                  <b className="text-foreground">{t("Terjawab")}</b> — {t("lanjut ke langkah berikutnya (opsional).")}
                 </span>
               </div>
               <div className="mt-1 flex items-start gap-2">
                 <span className="mt-1 size-2 shrink-0 rounded-full bg-muted-foreground" />
                 <span>
-                  <b className="text-foreground">Perlu CS</b> — sambungkan untuk minta data dulu / beri tag. Kosong = langsung dialihkan ke CS.
+                  <b className="text-foreground">{t("Perlu CS")}</b> — {t("sambungkan untuk minta data dulu / beri tag. Kosong = langsung dialihkan ke CS.")}
                 </span>
               </div>
             </div>
           </TabsContent>
           <TabsContent value="uji">
-            <p className="mb-2 text-[11.5px] text-muted-foreground">Coba pengaturan saat ini (belum perlu disimpan) dengan AI sungguhan.</p>
+            <p className="mb-2 text-[11.5px] text-muted-foreground">{t("Coba pengaturan saat ini (belum perlu disimpan) dengan AI sungguhan.")}</p>
             <AiSimulator value={ai} />
           </TabsContent>
         </Tabs>
@@ -705,7 +714,7 @@ export function ConfigPanel({
     case "handoff":
       body = (
         <p className="rounded-lg bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200">
-          Percakapan diserahkan ke agen manusia dan muncul di Inbox. Flow selesai di sini.
+          {t("Percakapan diserahkan ke agen manusia dan muncul di Inbox. Flow selesai di sini.")}
         </p>
       );
       break;
@@ -718,10 +727,10 @@ export function ConfigPanel({
           <Icon className="size-4.5" />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-semibold">{meta.label}</div>
-          <div className="truncate text-[11px] text-muted-foreground">{meta.desc}</div>
+          <div className="truncate text-sm font-semibold">{t(meta.label)}</div>
+          <div className="truncate text-[11px] text-muted-foreground">{t(meta.desc)}</div>
         </div>
-        <button type="button" onClick={onClose} aria-label="Tutup panel" className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted">
+        <button type="button" onClick={onClose} aria-label={t("Tutup panel")} className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted">
           <X className="size-4" />
         </button>
       </div>
@@ -731,14 +740,14 @@ export function ConfigPanel({
           <div className="space-y-1 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
             {issues.map((m) => (
               <div key={m} className="flex items-start gap-1.5">
-                <AlertCircle className="mt-0.5 size-3.5 shrink-0" /> {m}
+                <AlertCircle className="mt-0.5 size-3.5 shrink-0" /> {t(m)}
               </div>
             ))}
           </div>
         )}
         {disabled && node.type !== "trigger" && (
           <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-            Langkah ini <b>nonaktif</b>: dilewati saat flow berjalan, lalu flow lanjut ke langkah sesudahnya. Pengaturannya tetap tersimpan.
+            {t("Langkah ini nonaktif: dilewati saat flow berjalan, lalu flow lanjut ke langkah sesudahnya. Pengaturannya tetap tersimpan.")}
           </p>
         )}
         {body}
@@ -748,14 +757,14 @@ export function ConfigPanel({
         <div className="flex gap-2 border-t border-border p-3">
           {onToggleDisabled && (
             <Button type="button" variant="outline" size="sm" className="flex-1" onClick={onToggleDisabled} aria-pressed={disabled}>
-              <Power className="size-3.5" /> {disabled ? "Aktifkan" : "Nonaktifkan"}
+              <Power className="size-3.5" /> {disabled ? t("Aktifkan") : t("Nonaktifkan")}
             </Button>
           )}
           <Button type="button" variant="outline" size="sm" className="flex-1" onClick={onDuplicate}>
-            <Copy className="size-3.5" /> Duplikat
+            <Copy className="size-3.5" /> {t("Duplikat")}
           </Button>
           <Button type="button" variant="outline" size="sm" className="flex-1 text-red-600 hover:text-red-600" onClick={onDelete}>
-            <Trash2 className="size-3.5" /> Hapus
+            <Trash2 className="size-3.5" /> {t("Hapus")}
           </Button>
         </div>
       )}

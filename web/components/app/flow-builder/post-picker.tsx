@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { listChannelPosts, type SocialPost } from "@/lib/social-posts";
 import type { ChannelOption } from "./config-panel";
+import { useT } from "@/components/i18n-provider";
 
 // Pick the Facebook/Instagram posts a comment flow answers. Each post can get its own
 // flow (its own replies); no post picked = every post of the chosen accounts.
@@ -25,6 +26,7 @@ export function PostPicker({
   onChange: (ids: string[]) => void;
   accounts: ChannelOption[];
 }) {
+  const t = useT();
   const [chosen, setAccountId] = useState(accounts[0]?.id ?? "");
   const [posts, setPosts] = useState<Record<string, SocialPost[]>>({});
   const [pending, start] = useTransition();
@@ -40,7 +42,7 @@ export function PostPicker({
         setPosts((p) => ({ ...p, [id]: list }));
       } catch (e) {
         gooeyToast.error(
-          e instanceof Error ? e.message : "Gagal mengambil postingan",
+          e instanceof Error ? e.message : t("Gagal mengambil postingan"),
         );
       }
     });
@@ -48,7 +50,7 @@ export function PostPicker({
   if (accounts.length === 0) {
     return (
       <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
-        Hubungkan Facebook Page atau Instagram dulu di menu Channel.
+        {t("Hubungkan Facebook Page atau Instagram dulu di menu Channel.")}
       </p>
     );
   }
@@ -93,12 +95,12 @@ export function PostPicker({
         ) : (
           <RefreshCw className="size-3.5" />
         )}
-        {list ? "Muat ulang postingan" : "Pilih dari postingan"}
+        {list ? t("Muat ulang postingan") : t("Pilih dari postingan")}
       </Button>
 
       {list && list.length === 0 && (
         <p className="text-xs text-muted-foreground">
-          Belum ada postingan di akun ini.
+          {t("Belum ada postingan di akun ini.")}
         </p>
       )}
       {list && list.length > 0 && (
@@ -132,7 +134,7 @@ export function PostPicker({
                     <span className="flex size-full flex-col justify-between p-1.5">
                       <ImageOff className="size-3.5 text-muted-foreground" />
                       <span className="line-clamp-3 text-[10px] leading-tight text-muted-foreground">
-                        {p.caption || "Postingan teks"}
+                        {p.caption || t("Postingan teks")}
                       </span>
                     </span>
                   )}
@@ -147,7 +149,7 @@ export function PostPicker({
                     href={p.link}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label="Buka postingan"
+                    aria-label={t("Buka postingan")}
                     className="absolute bottom-1.5 right-1.5 hidden size-5 place-items-center rounded-full bg-black/60 text-white focus-visible:grid group-hover:grid"
                   >
                     <ExternalLink className="size-3" />
@@ -161,8 +163,8 @@ export function PostPicker({
 
       <p className="text-[11px] leading-snug text-muted-foreground">
         {value.length
-          ? `${value.length} postingan dipilih — flow ini hanya membalas komentar di postingan itu.`
-          : "Belum ada yang dipilih = semua postingan."}
+          ? t("{n} postingan dipilih — flow ini hanya membalas komentar di postingan itu.", { n: value.length })
+          : t("Belum ada yang dipilih = semua postingan.")}
       </p>
     </div>
   );

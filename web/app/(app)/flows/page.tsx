@@ -26,6 +26,8 @@ import { EmptyState } from "@/components/app/empty-state";
 import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/app/status-pill";
 import { Card, CardContent } from "@/components/ui/card";
+import { getLang } from "@/lib/i18n/server";
+import { makeT } from "@/lib/i18n/core";
 
 async function load(tenantId: string | null) {
   if (!tenantId) return [];
@@ -70,17 +72,19 @@ const TABS: { value: Tab; label: string; icon: React.ElementType }[] = [
 export default async function FlowsPage({ searchParams }: { searchParams: Promise<{ tab?: string; kat?: string }> }) {
   const session = await requirePageAbility("flow.manage");
   const { tab: rawTab, kat } = await searchParams;
+  const lang = await getLang();
+  const t = makeT(lang);
   const canBroadcast = can(session, "broadcast.manage");
-  const tabs = TABS.filter((t) => t.value !== "broadcast" || canBroadcast);
-  const tab: Tab = tabs.some((t) => t.value === rawTab) ? (rawTab as Tab) : "flow";
+  const tabs = TABS.filter((x) => x.value !== "broadcast" || canBroadcast);
+  const tab: Tab = tabs.some((x) => x.value === rawTab) ? (rawTab as Tab) : "flow";
   const category = TEMPLATE_CATEGORIES.find((c) => c.value === kat)?.value as TemplateCategory | undefined;
   if (!(await hasFeature(session, "automation")) && !(await hasFeature(session, "broadcast"))) {
     return (
       <PlanLock
-        title="Otomasi"
-        feature="Otomasi (Flow Builder)"
+        title={t("Otomasi")}
+        feature={t("Otomasi (Flow Builder)")}
         requiredPlan="Pro"
-        description="Bangun chatbot alur otomatis untuk membalas pelanggan."
+        description={t("Bangun chatbot alur otomatis untuk membalas pelanggan.")}
       />
     );
   }
@@ -97,22 +101,22 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
         title="Automation"
         description={
           rows.length
-            ? `${rows.length} flow · ${active} aktif — pemicu, pesan, menu, dan AI Agent dalam satu kanvas`
-            : "Bangun alur balas otomatis: pemicu → pesan → menu → AI Agent (pengetahuan & promo diatur di node AI)"
+            ? t("{n} flow · {a} aktif — pemicu, pesan, menu, dan AI Agent dalam satu kanvas", { n: rows.length, a: active })
+            : t("Bangun alur balas otomatis: pemicu → pesan → menu → AI Agent (pengetahuan & promo diatur di node AI)")
         }
         actions={
           tab === "broadcast" ? (
             <ActionLink href="/flows?tab=template&kat=broadcast">
-              <Megaphone className="size-4" /> Broadcast Baru
+              <Megaphone className="size-4" /> {t("Broadcast Baru")}
             </ActionLink>
           ) : tab === "flow" ? (
             <div className="flex flex-wrap gap-2">
               <ActionLink href="/flows?tab=template" variant="outline">
-                <LayoutTemplate className="size-4" /> Dari Template
+                <LayoutTemplate className="size-4" /> {t("Dari Template")}
               </ActionLink>
               <form action={createFlow}>
                 <Button type="submit" size="lg">
-                  <Plus className="size-4" /> Flow Baru
+                  <Plus className="size-4" /> {t("Flow Baru")}
                 </Button>
               </form>
             </div>
@@ -120,19 +124,19 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
         }
         tabs={
           <div className="inline-flex flex-wrap gap-1 rounded-[20px] border border-border bg-card p-1 shadow-sm">
-            {tabs.map((t) => {
-              const Icon = t.icon;
-              const isActive = t.value === tab;
+            {tabs.map((x) => {
+              const Icon = x.icon;
+              const isActive = x.value === tab;
               return (
                 <Link
-                  key={t.value}
-                  href={t.value === "flow" ? "/flows" : `/flows?tab=${t.value}`}
+                  key={x.value}
+                  href={x.value === "flow" ? "/flows" : `/flows?tab=${x.value}`}
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
                     isActive ? "bg-brand-blue text-white shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground",
                   )}
                 >
-                  <Icon className="size-4" /> {t.label}
+                  <Icon className="size-4" /> {t(x.label)}
                 </Link>
               );
             })}
@@ -151,8 +155,7 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
               <ShieldCheck className="size-[18px]" />
             </span>
             <p className="text-muted-foreground">
-              Broadcast dibuat sebagai flow dengan pemicu <b className="text-foreground">Broadcast terjadwal</b>: pilih akun WhatsApp, penerima, dan
-              jadwal, lalu atur langkah saat kontak membalas atau klik tombol. Hanya kontak <b className="text-foreground">opt-in</b> yang dikirimi.
+              {t("Broadcast dibuat sebagai flow dengan pemicu Broadcast terjadwal: pilih akun WhatsApp, penerima, dan jadwal, lalu atur langkah saat kontak membalas atau klik tombol. Hanya kontak opt-in yang dikirimi.")}
             </p>
           </div>
           <Card>
@@ -169,16 +172,16 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
           {rows.length === 0 ? (
             <EmptyState
               icon={Workflow}
-              title="Belum ada flow"
-              description="Buat alur balas otomatis: pemicu (keyword, pesan masuk) → aksi. Hemat waktu tim CS."
+              title={t("Belum ada flow")}
+              description={t("Buat alur balas otomatis: pemicu (keyword, pesan masuk) → aksi. Hemat waktu tim CS.")}
               action={
                 <div className="flex flex-wrap justify-center gap-2">
                   <ActionLink href="/flows?tab=template" variant="outline">
-                    <LayoutTemplate className="size-4" /> Pilih template
+                    <LayoutTemplate className="size-4" /> {t("Pilih template")}
                   </ActionLink>
                   <form action={createFlow}>
                     <Button type="submit" size="lg">
-                      <Plus className="size-4" /> Flow kosong
+                      <Plus className="size-4" /> {t("Flow kosong")}
                     </Button>
                   </form>
                 </div>
@@ -195,7 +198,7 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
                 // Canvas nodes = what the user built; runtime nodes include menu internals.
                 const stepCount = (def?.ui?.nodes ?? def?.nodes ?? []).filter((n) => n?.type !== "trigger").length;
                 const keywords = def?.nodes?.find((n) => n?.type === "trigger")?.trigger?.match ?? [];
-                const triggerLabel =
+                const triggerLabel = t(
                   f.trigger === "welcome"
                     ? "Awal percakapan"
                     : f.trigger === "fallback"
@@ -206,7 +209,7 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
                           ? "Komentar FB/IG"
                           : f.trigger === "broadcast"
                             ? "Broadcast terjadwal"
-                            : "Keyword";
+                            : "Keyword");
                 return (
                   <div
                     key={f.id}
@@ -219,7 +222,7 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
                       </div>
                       <StatusPill tone={isActive ? "emerald" : "slate"} className="gap-1.5">
                         <span className={`size-1.5 rounded-full ${isActive ? "bg-emerald-500" : "bg-slate-400"}`} />
-                        {isActive ? "Aktif" : "Nonaktif"}
+                        {isActive ? t("Aktif") : t("Nonaktif")}
                       </StatusPill>
                     </div>
                     <div className="min-w-0">
@@ -229,12 +232,12 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
                           <Zap className="size-3 text-amber-500" /> {triggerLabel}
                         </span>
                         <span className="inline-flex items-center gap-1 rounded-md bg-muted/50 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                          <ListChecks className="size-3 text-brand-blue" /> {stepCount} langkah
+                          <ListChecks className="size-3 text-brand-blue" /> {t("{n} langkah", { n: stepCount })}
                         </span>
                       </div>
                       {(f.trigger === "keyword" || f.trigger === "button" || f.trigger === "comment") && keywords.length > 0 && (
                         <p className="mt-2 truncate text-xs text-muted-foreground">
-                          {f.trigger === "button" ? "Tombol" : f.trigger === "comment" ? "Kata kunci" : "Keyword"}: {keywords.slice(0, 4).join(", ")}
+                          {t(f.trigger === "button" ? "Tombol" : f.trigger === "comment" ? "Kata kunci" : "Keyword")}: {keywords.slice(0, 4).join(", ")}
                           {keywords.length > 4 ? ` +${keywords.length - 4}` : ""}
                         </p>
                       )}
@@ -242,24 +245,26 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
                     </Link>
                     <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3 text-xs">
                       <span className="inline-flex items-center gap-1 text-muted-foreground">
-                        <Clock className="size-3" /> Diperbarui {timeAgo(f.updatedAt)}{timeAgo(f.updatedAt) === "baru saja" ? "" : " lalu"}
+                        <Clock className="size-3" />{" "}
+                        {timeAgo(f.updatedAt) === "baru saja" ? t("Diperbarui baru saja") : t("Diperbarui {ago} lalu", { ago: timeAgo(f.updatedAt, lang) })}
                       </span>
                       <span className="flex items-center gap-1.5">
                         {/* Broadcasts are scheduled from the editor; here they can only be stopped. */}
                         {(f.trigger !== "broadcast" || isActive) && <FlowActiveToggle id={f.id} name={f.name} active={isActive} />}
                         <DeleteButton
                           onConfirm={deleteFlow.bind(null, f.id)}
-                          title="Hapus flow?"
+                          title={t("Hapus flow?")}
                           description={
                             <>
-                              Flow <span className="font-semibold text-foreground">{f.name}</span> dihapus permanen dan berhenti membalas pesan.
-                              {f.trigger === "broadcast" ? " Broadcast yang belum terkirim ikut dibatalkan." : ""}
+                              Flow <span className="font-semibold text-foreground">{f.name}</span>{" "}
+                              {t("dihapus permanen dan berhenti membalas pesan.")}
+                              {f.trigger === "broadcast" ? ` ${t("Broadcast yang belum terkirim ikut dibatalkan.")}` : ""}
                             </>
                           }
-                          successMessage="Flow dihapus"
+                          successMessage={t("Flow dihapus")}
                         />
                         <Link href={`/flows/${f.id}`} className="inline-flex items-center gap-1 font-medium text-brand-blue">
-                          Buka editor <ArrowRight className="size-3.5 transition group-hover:translate-x-0.5" />
+                          {t("Buka editor")} <ArrowRight className="size-3.5 transition group-hover:translate-x-0.5" />
                         </Link>
                       </span>
                     </div>

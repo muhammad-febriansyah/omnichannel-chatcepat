@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
@@ -10,7 +11,7 @@ export function SimpleSelect({
   value,
   onChange,
   options,
-  placeholder = "Pilih…",
+  placeholder,
   className,
   disabled,
   id,
@@ -23,6 +24,7 @@ export function SimpleSelect({
   disabled?: boolean;
   id?: string;
 }) {
+  const t = useT();
   return (
     <Select
       value={value || null}
@@ -31,7 +33,7 @@ export function SimpleSelect({
       disabled={disabled}
     >
       <SelectTrigger id={id} className={cn("h-10 w-full bg-background", className)}>
-        <SelectValue placeholder={placeholder} />
+        <SelectValue placeholder={placeholder ?? t("Pilih…")} />
       </SelectTrigger>
       <SelectContent>
         {options.map((o) => (

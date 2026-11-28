@@ -3,6 +3,7 @@
 import { Fragment } from "react";
 import { CornerUpLeft, ExternalLink, Phone, ImageIcon, Video, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/i18n-provider";
 
 export type PreviewButton = { type: "QUICK_REPLY" | "URL" | "PHONE_NUMBER"; text: string };
 
@@ -37,6 +38,7 @@ export function WaTemplatePreview({
   buttons?: PreviewButton[];
   className?: string;
 }) {
+  const t = useT();
   const fmt = headerFormat.toUpperCase();
   // WhatsApp shows 3 buttons, the rest collapse behind "Lihat semua opsi".
   const shown = buttons.length > 3 ? buttons.slice(0, 2) : buttons;
@@ -65,7 +67,7 @@ export function WaTemplatePreview({
         <div className="px-2.5 pb-1.5 pt-2">
           {fmt === "TEXT" && headerText && <div className="mb-1 font-bold">{headerText}</div>}
           <div className="whitespace-pre-wrap break-words leading-snug">
-            {body ? waMarkup(body) : <span className="text-[#8696a0]">Isi pesan…</span>}
+            {body ? waMarkup(body) : <span className="text-[#8696a0]">{t("Isi pesan…")}</span>}
           </div>
           {footer && <div className="mt-1 text-[12px] text-[#667781] dark:text-[#8696a0]">{footer}</div>}
           <div className="mt-0.5 text-right text-[10.5px] text-[#667781] dark:text-[#8696a0]">12:00</div>
@@ -77,13 +79,13 @@ export function WaTemplatePreview({
               key={i}
               className="flex items-center justify-center gap-1.5 border-t border-[#e9edef] px-2 py-2 text-[13.5px] font-medium text-[#00a884] dark:border-[#2a3942] dark:text-[#53bdeb]"
             >
-              <Icon className="size-3.5" /> {b.text || "Tombol"}
+              <Icon className="size-3.5" /> {b.text || t("Tombol")}
             </div>
           );
         })}
         {buttons.length > 3 && (
           <div className="flex items-center justify-center gap-1.5 border-t border-[#e9edef] px-2 py-2 text-[13.5px] font-medium text-[#00a884] dark:border-[#2a3942] dark:text-[#53bdeb]">
-            Lihat semua opsi
+            {t("Lihat semua opsi")}
           </div>
         )}
       </div>

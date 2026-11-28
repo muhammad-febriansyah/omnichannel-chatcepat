@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/i18n-provider";
 
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
@@ -55,13 +56,16 @@ function pageWindow(current: number, count: number): (number | "…")[] {
 export function DataTable<TData, TValue>({
   columns,
   data,
-  searchPlaceholder = "Cari…",
+  searchPlaceholder,
   pageSize = 10,
-  emptyMessage = "Tidak ada data.",
+  emptyMessage,
   numbered = true,
   searchable = true,
   toolbar,
 }: DataTableProps<TData, TValue>) {
+  const t = useT();
+  searchPlaceholder ??= t("Cari…");
+  emptyMessage ??= t("Tidak ada data.");
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
 
@@ -157,11 +161,11 @@ export function DataTable<TData, TValue>({
                             sorted && "text-foreground",
                           )}
                         >
-                          {flexRender(header.column.columnDef.header, header.getContext())}
+                          {(typeof header.column.columnDef.header === "string" ? t(header.column.columnDef.header) : flexRender(header.column.columnDef.header, header.getContext()))}
                           <SortIcon className={cn("size-3", sorted ? "text-brand-blue" : "opacity-50")} />
                         </button>
                       ) : (
-                        flexRender(header.column.columnDef.header, header.getContext())
+                        (typeof header.column.columnDef.header === "string" ? t(header.column.columnDef.header) : flexRender(header.column.columnDef.header, header.getContext()))
                       )}
                     </TableHead>
                   );
@@ -187,7 +191,7 @@ export function DataTable<TData, TValue>({
                     <span className="grid size-10 place-items-center rounded-xl bg-muted">
                       <Inbox className="size-5" />
                     </span>
-                    {globalFilter ? `Tidak ada hasil untuk “${globalFilter}”.` : emptyMessage}
+                    {globalFilter ? t("Tidak ada hasil untuk “{q}”.", { q: globalFilter }) : emptyMessage}
                   </div>
                 </TableCell>
               </TableRow>
@@ -200,17 +204,17 @@ export function DataTable<TData, TValue>({
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
           <div className="flex items-center gap-2">
             <span>
-              Menampilkan <b className="font-semibold text-foreground">{from}–{to}</b> dari {total}
+              {t("Menampilkan")} <b className="font-semibold text-foreground">{from}–{to}</b> {t("dari")} {total}
             </span>
             <select
               value={size}
               onChange={(e) => table.setPageSize(Number(e.target.value))}
-              aria-label="Baris per halaman"
+              aria-label={t("Baris per halaman")}
               className="h-8 rounded-lg border border-border bg-card px-2 text-xs outline-none focus:border-brand-blue"
             >
               {PAGE_SIZES.map((n) => (
                 <option key={n} value={n}>
-                  {n} / halaman
+                  {n} / {t("halaman")}
                 </option>
               ))}
             </select>
@@ -221,7 +225,7 @@ export function DataTable<TData, TValue>({
               size="icon-sm"
               onClick={() => table.previousPage()}
               disabled={!table.getCanPreviousPage()}
-              aria-label="Halaman sebelumnya"
+              aria-label={t("Halaman sebelumnya")}
             >
               <ChevronLeft className="size-4" />
             </Button>
@@ -248,7 +252,7 @@ export function DataTable<TData, TValue>({
               size="icon-sm"
               onClick={() => table.nextPage()}
               disabled={!table.getCanNextPage()}
-              aria-label="Halaman berikutnya"
+              aria-label={t("Halaman berikutnya")}
             >
               <ChevronRight className="size-4" />
             </Button>

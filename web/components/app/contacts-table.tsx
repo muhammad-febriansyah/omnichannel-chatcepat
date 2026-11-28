@@ -7,6 +7,9 @@ import { EditButton } from "@/components/app/action-button";
 import { StatusPill, type PillTone } from "@/components/app/status-pill";
 import { deleteContact } from "@/lib/actions";
 import { initials } from "@/lib/format";
+import { useMemo } from "react";
+import { useT } from "@/components/i18n-provider";
+import type { TFn } from "@/lib/i18n/core";
 
 export interface ContactRow {
   id: string;
@@ -23,11 +26,11 @@ const OPTIN: Record<string, { label: string; tone: PillTone }> = {
   unknown: { label: "Unknown", tone: "slate" },
 };
 
-const columns: ColumnDef<ContactRow>[] = [
+const buildColumns = (t: TFn): ColumnDef<ContactRow>[] => [
   {
     accessorFn: (r) => r.name ?? "",
     id: "name",
-    header: "Nama",
+    header: t("Nama"),
     cell: ({ row }) => (
       <div className="flex items-center gap-2.5">
         <div className="flex size-8 items-center justify-center rounded-full bg-gradient-to-br from-brand-navy to-brand-blue text-[11px] font-semibold text-white">
@@ -40,7 +43,7 @@ const columns: ColumnDef<ContactRow>[] = [
   {
     accessorFn: (r) => r.phone ?? "",
     id: "phone",
-    header: "Telepon",
+    header: t("Telepon"),
     cell: ({ row }) => <span className="text-muted-foreground">{row.original.phone ?? "—"}</span>,
   },
   {
@@ -54,12 +57,12 @@ const columns: ColumnDef<ContactRow>[] = [
   {
     accessorFn: (r) => r.optInSource ?? "",
     id: "optInSource",
-    header: "Sumber",
+    header: t("Sumber"),
     cell: ({ row }) => <span className="text-muted-foreground">{row.original.optInSource ?? "—"}</span>,
   },
   {
     id: "tags",
-    header: "Tag",
+    header: t("Tag"),
     enableSorting: false,
     cell: ({ row }) => (
       <div className="flex flex-wrap gap-1">
@@ -73,21 +76,21 @@ const columns: ColumnDef<ContactRow>[] = [
   },
   {
     id: "actions",
-    header: () => <span className="sr-only">Aksi</span>,
+    header: () => <span className="sr-only">{t("Aksi")}</span>,
     enableSorting: false,
     cell: ({ row }) => (
       <div className="flex items-center justify-end gap-1.5">
         <EditButton href={`/contacts/${row.original.id}/edit`} />
         <DeleteButton
           onConfirm={() => deleteContact(row.original.id)}
-          title="Hapus kontak?"
+          title={t("Hapus kontak?")}
           description={
             <>
-              Kontak <span className="font-semibold text-foreground">{row.original.name ?? row.original.phone ?? "ini"}</span> akan
-              dihapus permanen beserta riwayatnya.
+              {t("Kontak")} <span className="font-semibold text-foreground">{row.original.name ?? row.original.phone ?? t("ini")}</span>{" "}
+              {t("akan dihapus permanen beserta riwayatnya.")}
             </>
           }
-          successMessage="Kontak dihapus"
+          successMessage={t("Kontak dihapus")}
         />
       </div>
     ),
@@ -95,5 +98,7 @@ const columns: ColumnDef<ContactRow>[] = [
 ];
 
 export function ContactsTable({ rows }: { rows: ContactRow[] }) {
-  return <DataTable columns={columns} data={rows} searchPlaceholder="Cari nama atau telepon…" emptyMessage="Belum ada kontak. Tambah atau import dulu." />;
+  const t = useT();
+  const columns = useMemo(() => buildColumns(t), [t]);
+  return <DataTable columns={columns} data={rows} searchPlaceholder={t("Cari nama atau telepon…")} emptyMessage={t("Belum ada kontak. Tambah atau import dulu.")} />;
 }

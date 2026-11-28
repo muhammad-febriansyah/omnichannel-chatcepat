@@ -11,10 +11,12 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription }
 import { Button } from "@/components/ui/button";
 import { DAYS, type BusinessHours, type DayKey } from "@/lib/business-hours";
 import { saveBusinessHours } from "@/lib/actions";
+import { useT } from "@/components/i18n-provider";
 
 export function BusinessHoursForm({ initial }: { initial: BusinessHours }) {
   const [bh, setBh] = useState<BusinessHours>(initial);
   const [pending, start] = useTransition();
+  const t = useT();
 
   function setDay(key: DayKey, patch: Partial<BusinessHours["days"][DayKey]>) {
     setBh((s) => ({ ...s, days: { ...s.days, [key]: { ...s.days[key], ...patch } } }));
@@ -24,9 +26,9 @@ export function BusinessHoursForm({ initial }: { initial: BusinessHours }) {
     start(async () => {
       try {
         await saveBusinessHours(bh);
-        gooeyToast.success("Jam kerja tersimpan");
+        gooeyToast.success(t("Jam kerja tersimpan"));
       } catch (err) {
-        gooeyToast.error(errorMessage(err) ?? "Gagal menyimpan jam kerja");
+        gooeyToast.error(errorMessage(err) ?? t("Gagal menyimpan jam kerja"));
       }
     });
   }
@@ -39,10 +41,10 @@ export function BusinessHoursForm({ initial }: { initial: BusinessHours }) {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-xl">
-            <Clock className="size-5 text-brand-blue" /> Jam Kerja
+            <Clock className="size-5 text-brand-blue" /> {t("Jam Kerja")}
           </CardTitle>
           <CardDescription>
-            Atur jam operasional (WIB). Di luar jam, chat masuk ditandai luar-jam dan dibalas pesan out-of-office.
+            {t("Atur jam operasional (WIB). Di luar jam, chat masuk ditandai luar-jam dan dibalas pesan out-of-office.")}
           </CardDescription>
         </CardHeader>
 
@@ -54,17 +56,17 @@ export function BusinessHoursForm({ initial }: { initial: BusinessHours }) {
                 <div key={key} className="flex flex-wrap items-center gap-3 px-4 py-3">
                   <label className="flex w-32 cursor-pointer select-none items-center gap-2.5">
                     <Checkbox checked={d.enabled} onCheckedChange={(x) => setDay(key, { enabled: !!x })} />
-                    <span className="text-sm font-medium">{label}</span>
+                    <span className="text-sm font-medium">{t(label)}</span>
                   </label>
 
                   {d.enabled ? (
                     <div className="flex items-center gap-2">
                       <Input type="time" value={d.open} onChange={(e) => setDay(key, { open: e.target.value })} className={timeCls} />
-                      <span className="text-sm text-muted-foreground">s/d</span>
+                      <span className="text-sm text-muted-foreground">{t("s/d")}</span>
                       <Input type="time" value={d.close} onChange={(e) => setDay(key, { close: e.target.value })} className={timeCls} />
                     </div>
                   ) : (
-                    <span className="text-sm text-muted-foreground">Tutup</span>
+                    <span className="text-sm text-muted-foreground">{t("Tutup")}</span>
                   )}
                 </div>
               );
@@ -73,23 +75,23 @@ export function BusinessHoursForm({ initial }: { initial: BusinessHours }) {
 
           <div>
             <label htmlFor="ooo" className="mb-1.5 block text-sm font-medium text-foreground">
-              Pesan di luar jam operasional
+              {t("Pesan di luar jam operasional")}
             </label>
             <Textarea
               id="ooo"
               rows={3}
               value={bh.outOfOffice}
               onChange={(e) => setBh((s) => ({ ...s, outOfOffice: e.target.value }))}
-              placeholder="Pesan otomatis saat di luar jam kerja…"
+              placeholder={t("Pesan otomatis saat di luar jam kerja…")}
               className="w-full p-3 text-sm"
             />
-            <p className="mt-1.5 text-xs text-muted-foreground">Dikirim sekali saat kontak menghubungi di luar jam.</p>
+            <p className="mt-1.5 text-xs text-muted-foreground">{t("Dikirim sekali saat kontak menghubungi di luar jam.")}</p>
           </div>
         </CardContent>
 
         <CardFooter className="justify-end border-t border-border">
           <Button onClick={submit} size="lg" disabled={pending} className="px-5">
-            <Save className="size-4" /> {pending ? "Menyimpan…" : "Simpan Jam Kerja"}
+            <Save className="size-4" /> {pending ? t("Menyimpan…") : t("Simpan Jam Kerja")}
           </Button>
         </CardFooter>
       </Card>

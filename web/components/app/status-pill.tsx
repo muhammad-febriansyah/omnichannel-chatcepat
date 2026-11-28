@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { tnode } from "@/components/t";
 
 // Pill status seragam + dark-safe. Dipakai untuk badge opt-in, status percakapan, dll.
 export type PillTone = "blue" | "amber" | "emerald" | "red" | "slate" | "violet";
@@ -29,7 +30,7 @@ export function StatusPill({
         className,
       )}
     >
-      {children}
+      {tnode(children)}
     </span>
   );
 }

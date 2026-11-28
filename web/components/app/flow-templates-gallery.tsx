@@ -32,6 +32,7 @@ import {
   type TemplateCategory,
 } from "@/lib/flow-templates";
 import { SubmitButton } from "@/components/app/submit-button";
+import { useT } from "@/components/i18n-provider";
 
 const CATEGORY_STYLE: Record<TemplateCategory, { icon: React.ElementType; tint: string }> = {
   chat: { icon: MessagesSquare, tint: "bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300" },
@@ -57,6 +58,7 @@ function matches(t: FlowTemplate, q: string): boolean {
 }
 
 export function FlowTemplatesGallery({ category: initialCategory, allowedNodes = null }: { category?: TemplateCategory; allowedNodes?: string[] | null }) {
+  const tr = useT();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<TemplateCategory | undefined>(initialCategory);
   const [platform, setPlatform] = useState<Platform | undefined>();
@@ -81,13 +83,13 @@ export function FlowTemplatesGallery({ category: initialCategory, allowedNodes =
           <Sparkles className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">Mulai cepat dari template</p>
+          <p className="font-semibold">{tr("Mulai cepat dari template")}</p>
           <p className="text-sm text-muted-foreground">
-            Pilih sesuai kebutuhan &amp; platform. Template dibuat sebagai <b>draft</b>. Ikuti bagian <b>&ldquo;Setelah dipakai&rdquo;</b> di tiap kartu, lalu aktifkan.
+            {tr("Pilih sesuai kebutuhan & platform. Template dibuat sebagai draft. Ikuti bagian “Setelah dipakai” di tiap kartu, lalu aktifkan.")}
           </p>
         </div>
         <Link href="/flows?tab=panduan" className="inline-flex items-center gap-1 text-sm font-medium text-brand-blue hover:underline">
-          Baca panduan <ChevronRight className="size-4" />
+          {tr("Baca panduan")} <ChevronRight className="size-4" />
         </Link>
       </div>
 
@@ -98,32 +100,32 @@ export function FlowTemplatesGallery({ category: initialCategory, allowedNodes =
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari template… mis. komentar, ongkir, booking"
-            aria-label="Cari template"
+            placeholder={tr("Cari template… mis. komentar, ongkir, booking")}
+            aria-label={tr("Cari template")}
             className="h-10 pl-9 pr-9"
           />
           {query && (
-            <button type="button" aria-label="Hapus pencarian" onClick={() => setQuery("")} className="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-muted">
+            <button type="button" aria-label={tr("Hapus pencarian")} onClick={() => setQuery("")} className="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-muted">
               <X className="size-3.5" />
             </button>
           )}
         </label>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-xs font-medium text-muted-foreground">Kebutuhan</span>
+          <span className="mr-1 text-xs font-medium text-muted-foreground">{tr("Kebutuhan")}</span>
           <button type="button" className={chip(!category)} onClick={() => setCategory(undefined)}>
-            Semua
+            {tr("Semua")}
           </button>
           {TEMPLATE_CATEGORIES.map((c) => (
             <button key={c.value} type="button" className={chip(category === c.value)} onClick={() => setCategory(category === c.value ? undefined : c.value)}>
-              {c.label}
+              {tr(c.label)}
             </button>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="mr-1 text-xs font-medium text-muted-foreground">Platform</span>
           <button type="button" className={chip(!platform)} onClick={() => setPlatform(undefined)}>
-            Semua
+            {tr("Semua")}
           </button>
           {PLATFORMS.map((p) => (
             <button key={p.value} type="button" className={chip(platform === p.value)} onClick={() => setPlatform(platform === p.value ? undefined : p.value)}>
@@ -133,7 +135,7 @@ export function FlowTemplatesGallery({ category: initialCategory, allowedNodes =
         </div>
         {filtered && (
           <p className="text-xs text-muted-foreground">
-            {list.length} template cocok.{" "}
+            {tr("{n} template cocok.", { n: list.length })}{" "}
             <button
               type="button"
               className="font-medium text-brand-blue hover:underline"
@@ -143,7 +145,7 @@ export function FlowTemplatesGallery({ category: initialCategory, allowedNodes =
                 setPlatform(undefined);
               }}
             >
-              Reset filter
+              {tr("Reset filter")}
             </button>
           </p>
         )}
@@ -151,13 +153,13 @@ export function FlowTemplatesGallery({ category: initialCategory, allowedNodes =
 
       {list.length === 0 && (
         <p className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-          Belum ada template yang cocok. Coba kata lain, atau buat flow kosong lewat <b>Flow Baru</b> di tab Flow.
+          {tr("Belum ada template yang cocok. Coba kata lain, atau buat flow kosong lewat Flow Baru di tab Flow.")}
         </p>
       )}
 
       {sections.map((sec) => (
         <section key={sec.value} className="space-y-3">
-          {!category && <h3 className="text-sm font-semibold text-muted-foreground">{sec.label}</h3>}
+          {!category && <h3 className="text-sm font-semibold text-muted-foreground">{tr(sec.label)}</h3>}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {sec.items.map((t) => (
               <TemplateCard key={t.id} t={t} allowedNodes={allowedNodes} />
@@ -173,6 +175,7 @@ function TemplateCard({ t, allowedNodes }: { t: FlowTemplate; allowedNodes: stri
   const style = CATEGORY_STYLE[t.category];
   const missing = [...new Set(t.build().nodes.map((n) => n.type).filter((k) => !nodeAllowed(allowedNodes, k)))];
   const Icon = style.icon;
+  const tr = useT();
   return (
     <div className="flex flex-col gap-3 rounded-[20px] border border-transparent bg-card p-4 transition hover:border-brand-blue/40 hover:shadow-md">
       <div className="flex items-start gap-3">
@@ -180,7 +183,7 @@ function TemplateCard({ t, allowedNodes }: { t: FlowTemplate; allowedNodes: stri
           <Icon className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-semibold leading-tight">{t.title}</p>
+          <p className="font-semibold leading-tight">{tr(t.title)}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">{platformLabel(t.platforms)}</p>
         </div>
         <span
@@ -189,27 +192,27 @@ function TemplateCard({ t, allowedNodes }: { t: FlowTemplate; allowedNodes: stri
             t.level === "Mudah" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" : "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
           )}
         >
-          {t.level}
+          {tr(t.level)}
         </span>
       </div>
-      <p className="text-sm leading-relaxed text-muted-foreground">{t.desc}</p>
+      <p className="text-sm leading-relaxed text-muted-foreground">{tr(t.desc)}</p>
       <ol className="flex flex-wrap items-center gap-1 text-[11px]">
         {t.steps.map((s, i) => (
           <li key={s} className="flex items-center gap-1">
             {i > 0 && <ArrowRight className="size-3 text-muted-foreground/60" />}
-            <span className="rounded-md bg-muted px-1.5 py-0.5 font-medium text-foreground/80">{s}</span>
+            <span className="rounded-md bg-muted px-1.5 py-0.5 font-medium text-foreground/80">{tr(s)}</span>
           </li>
         ))}
       </ol>
       <div className="rounded-xl bg-muted/50 p-3">
         <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold">
-          <ListChecks className="size-3.5 text-brand-blue" /> Setelah dipakai
+          <ListChecks className="size-3.5 text-brand-blue" /> {tr("Setelah dipakai")}
         </p>
         <ul className="space-y-1 text-xs leading-snug text-muted-foreground">
           {t.setup.map((s, i) => (
             <li key={s} className="flex gap-1.5">
               <span className="font-semibold text-foreground/70">{i + 1}.</span>
-              <span>{s}</span>
+              <span>{tr(s)}</span>
             </li>
           ))}
         </ul>
@@ -217,16 +220,16 @@ function TemplateCard({ t, allowedNodes }: { t: FlowTemplate; allowedNodes: stri
       {missing.length ? (
         <div className="mt-auto space-y-2 pt-1">
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Lock className="size-3.5" /> Butuh {missing.map((k) => NODE_META[k].label).join(", ")}
+            <Lock className="size-3.5" /> {tr("Butuh")} {missing.map((k) => tr(NODE_META[k].label)).join(", ")}
           </p>
           <Link href="/billing" className={cn(buttonVariants({ variant: "outline" }), "w-full")}>
-            Upgrade paket
+            {tr("Upgrade paket")}
           </Link>
         </div>
       ) : (
         <form action={createFlowFromTemplate.bind(null, t.id)} className="mt-auto pt-1">
-          <SubmitButton className="w-full" pendingText="Membuat flow…">
-            <Sparkles className="size-4" /> Pakai template
+          <SubmitButton className="w-full" pendingText={tr("Membuat flow…")}>
+            <Sparkles className="size-4" /> {tr("Pakai template")}
           </SubmitButton>
         </form>
       )}

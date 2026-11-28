@@ -10,11 +10,13 @@ import { StatusPill, type PillTone } from "@/components/app/status-pill";
 import { errorMessage } from "@/lib/action-error";
 import { rupiah } from "@/lib/format";
 import { requestPayout } from "@/lib/referral-actions";
+import { useT } from "@/components/i18n-provider";
 
 export const fmtDate = (v: string | null) =>
   v ? new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }).format(new Date(v)) : "—";
 
-export function CopyButton({ value, label = "Salin" }: { value: string; label?: string }) {
+export function CopyButton({ value, label }: { value: string; label?: string }) {
+  const t = useT();
   return (
     <Button
       type="button"
@@ -25,16 +27,17 @@ export function CopyButton({ value, label = "Salin" }: { value: string; label?: 
           await navigator.clipboard.writeText(value);
           gooeyToast.success("Disalin");
         } catch {
-          gooeyToast.error("Gagal menyalin");
+          gooeyToast.error(t("Gagal menyalin"));
         }
       }}
     >
-      <Copy className="size-3.5" /> {label}
+      <Copy className="size-3.5" /> {label ?? t("Salin")}
     </Button>
   );
 }
 
 export function RequestPayoutButton({ disabled }: { disabled: boolean }) {
+  const t = useT();
   const [pending, start] = useTransition();
   return (
     <Button
@@ -44,14 +47,14 @@ export function RequestPayoutButton({ disabled }: { disabled: boolean }) {
         start(async () => {
           try {
             await requestPayout();
-            gooeyToast.success("Penarikan diajukan. Admin akan memproses transfer.");
+            gooeyToast.success(t("Penarikan diajukan. Admin akan memproses transfer."));
           } catch (e) {
-            gooeyToast.error(errorMessage(e) ?? "Gagal mengajukan penarikan");
+            gooeyToast.error(errorMessage(e) ?? t("Gagal mengajukan penarikan"));
           }
         })
       }
     >
-      {pending ? <Loader2 className="size-4 animate-spin" /> : <Banknote className="size-4" />} Tarik saldo
+      {pending ? <Loader2 className="size-4 animate-spin" /> : <Banknote className="size-4" />} {t("Tarik saldo")}
     </Button>
   );
 }
@@ -86,7 +89,8 @@ const referredColumns: ColumnDef<ReferredRow>[] = [
 ];
 
 export function ReferredTable({ rows }: { rows: ReferredRow[] }) {
-  return <DataTable columns={referredColumns} data={rows} pageSize={10} searchPlaceholder="Cari bisnis…" emptyMessage="Belum ada yang daftar pakai kode Anda." />;
+  const t = useT();
+  return <DataTable columns={referredColumns} data={rows} pageSize={10} searchPlaceholder={t("Cari bisnis…")} emptyMessage={t("Belum ada yang daftar pakai kode Anda.")} />;
 }
 
 export interface CommissionRow {
@@ -107,7 +111,7 @@ export function commissionState(r: Pick<CommissionRow, "status" | "inPayout" | "
   if (r.status === "paid") return { label: "Dibayar", tone: "emerald" };
   if (r.status === "void") return { label: "Dibatalkan", tone: "red" };
   if (r.inPayout) return { label: "Diproses", tone: "violet" };
-  if (new Date(r.availableAt).getTime() > Date.now()) return { label: `Tertahan s/d ${fmtDate(r.availableAt)}`, tone: "amber" };
+  if (new Date(r.availableAt).getTime() > Date.now()) return { label: `${"Tertahan s/d"} ${fmtDate(r.availableAt)}`, tone: "amber" };
   return { label: "Bisa ditarik", tone: "blue" };
 }
 
@@ -151,7 +155,8 @@ const commissionColumns: ColumnDef<CommissionRow>[] = [
 ];
 
 export function CommissionsTable({ rows }: { rows: CommissionRow[] }) {
-  return <DataTable columns={commissionColumns} data={rows} pageSize={10} searchable={false} emptyMessage="Belum ada komisi." />;
+  const t = useT();
+  return <DataTable columns={commissionColumns} data={rows} pageSize={10} searchable={false} emptyMessage={t("Belum ada komisi.")} />;
 }
 
 export interface PayoutRow {
@@ -202,5 +207,6 @@ const payoutColumns: ColumnDef<PayoutRow>[] = [
 ];
 
 export function PayoutsTable({ rows }: { rows: PayoutRow[] }) {
-  return <DataTable columns={payoutColumns} data={rows} pageSize={10} searchable={false} emptyMessage="Belum ada penarikan." />;
+  const t = useT();
+  return <DataTable columns={payoutColumns} data={rows} pageSize={10} searchable={false} emptyMessage={t("Belum ada penarikan.")} />;
 }

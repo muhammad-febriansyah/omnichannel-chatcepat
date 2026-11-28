@@ -13,6 +13,8 @@ import { Input } from "@/components/ui/input";
 import { ActionLink } from "@/components/app/action-link";
 import { errorMessage } from "@/lib/action-error";
 import { saveReferralAccount, type ReferralAccountInput } from "@/lib/referral-actions";
+import { useT } from "@/components/i18n-provider";
+import { T } from "@/components/t";
 
 const schema = z
   .object({
@@ -35,11 +37,12 @@ const schema = z
 type Values = z.input<typeof schema>;
 
 function FieldError({ msg }: { msg?: string }) {
-  return msg ? <p className="mt-1.5 text-xs font-medium text-danger">{msg}</p> : null;
+  return msg ? <p className="mt-1.5 text-xs font-medium text-danger"><T>{msg}</T></p> : null;
 }
 
 export function ReferralAccountForm({ initial }: { initial: ReferralAccountInput }) {
   const [pending, start] = useTransition();
+  const t = useT();
   const {
     register,
     handleSubmit,
@@ -51,7 +54,7 @@ export function ReferralAccountForm({ initial }: { initial: ReferralAccountInput
       try {
         await saveReferralAccount(v);
       } catch (err) {
-        const msg = errorMessage(err) ?? "Gagal menyimpan";
+        const msg = errorMessage(err) ?? t("Gagal menyimpan");
         if (!msg.includes("NEXT_REDIRECT")) gooeyToast.error(msg);
       }
     });
@@ -62,33 +65,33 @@ export function ReferralAccountForm({ initial }: { initial: ReferralAccountInput
   return (
     <div className="w-full p-6">
       <Link href="/referral" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> Kembali ke Referral
+        <ArrowLeft className="size-4" /> {t("Kembali ke Referral")}
       </Link>
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate>
         <Card>
           <CardHeader>
-            <CardTitle className="text-xl">Kode & Rekening Referral</CardTitle>
-            <CardDescription>Kode dipakai calon pelanggan saat daftar. Rekening dipakai admin untuk transfer komisi.</CardDescription>
+            <CardTitle className="text-xl">{t("Kode & Rekening Referral")}</CardTitle>
+            <CardDescription>{t("Kode dipakai calon pelanggan saat daftar. Rekening dipakai admin untuk transfer komisi.")}</CardDescription>
           </CardHeader>
 
           <CardContent className="space-y-5">
             <div>
               <label htmlFor="code" className="mb-1.5 block text-sm font-medium text-foreground">
-                Kode referral
+                {t("Kode referral")}
               </label>
               <div className="relative">
                 <Gift className={iconCls} />
                 <Input id="code" {...register("code")} className="h-11 pl-10 font-mono uppercase tracking-wider" aria-invalid={!!errors.code} />
               </div>
-              <p className="mt-1.5 text-xs text-muted-foreground">4–20 huruf atau angka. Kalau diganti, link lama tidak berlaku lagi.</p>
+              <p className="mt-1.5 text-xs text-muted-foreground">{t("4–20 huruf atau angka. Kalau diganti, link lama tidak berlaku lagi.")}</p>
               <FieldError msg={errors.code?.message} />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="bankName" className="mb-1.5 block text-sm font-medium text-foreground">
-                  Nama bank / e-wallet
+                  {t("Nama bank / e-wallet")}
                 </label>
                 <div className="relative">
                   <Building2 className={iconCls} />
@@ -98,7 +101,7 @@ export function ReferralAccountForm({ initial }: { initial: ReferralAccountInput
               </div>
               <div>
                 <label htmlFor="accountNumber" className="mb-1.5 block text-sm font-medium text-foreground">
-                  Nomor rekening
+                  {t("Nomor rekening")}
                 </label>
                 <div className="relative">
                   <CreditCard className={iconCls} />
@@ -110,11 +113,11 @@ export function ReferralAccountForm({ initial }: { initial: ReferralAccountInput
 
             <div>
               <label htmlFor="accountName" className="mb-1.5 block text-sm font-medium text-foreground">
-                Nama pemilik rekening
+                {t("Nama pemilik rekening")}
               </label>
               <div className="relative">
                 <User className={iconCls} />
-                <Input id="accountName" {...register("accountName")} placeholder="Sesuai buku tabungan" className="h-11 pl-10" aria-invalid={!!errors.accountName} />
+                <Input id="accountName" {...register("accountName")} placeholder={t("Sesuai buku tabungan")} className="h-11 pl-10" aria-invalid={!!errors.accountName} />
               </div>
               <FieldError msg={errors.accountName?.message} />
             </div>
@@ -122,10 +125,10 @@ export function ReferralAccountForm({ initial }: { initial: ReferralAccountInput
 
           <CardFooter className="justify-end gap-2 border-t border-border">
             <ActionLink href="/referral" variant="outline" className="px-5">
-              Batal
+              {t("Batal")}
             </ActionLink>
             <Button type="submit" size="lg" disabled={pending} className="px-5">
-              <Save className="size-4" /> {pending ? "Menyimpan…" : "Simpan"}
+              <Save className="size-4" /> {pending ? t("Menyimpan…") : t("Simpan")}
             </Button>
           </CardFooter>
         </Card>

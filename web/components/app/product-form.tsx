@@ -14,6 +14,7 @@ import { RupiahInput } from "@/components/app/rupiah-input";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { createProduct, updateProduct, type ProductInput } from "@/lib/actions";
+import { useT } from "@/components/i18n-provider";
 
 const MAX_PHOTOS = 10;
 const inputCls =
@@ -42,13 +43,14 @@ export function ProductForm({
   const [pending, start] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
   const isEdit = mode === "edit";
+  const t = useT();
 
   async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
     e.target.value = "";
     if (!files.length) return;
     const room = MAX_PHOTOS - photos.length;
-    if (room <= 0) return gooeyToast.error(`Maksimal ${MAX_PHOTOS} foto`);
+    if (room <= 0) return gooeyToast.error(t("Maksimal {n} foto", { n: MAX_PHOTOS }));
     setUploading(true);
     try {
       for (const file of files.slice(0, room)) {
@@ -56,11 +58,11 @@ export function ProductForm({
         fd.append("file", file);
         const res = await fetch("/api/products/upload", { method: "POST", body: fd });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error ?? "Gagal mengunggah foto");
+        if (!res.ok) throw new Error(data.error ?? t("Gagal mengunggah foto"));
         setPhotos((p) => [...p, data.url]);
       }
     } catch (err) {
-      gooeyToast.error(errorMessage(err) ?? "Gagal mengunggah foto");
+      gooeyToast.error(errorMessage(err) ?? t("Gagal mengunggah foto"));
     } finally {
       setUploading(false);
     }
@@ -76,7 +78,7 @@ export function ProductForm({
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return gooeyToast.error("Nama produk wajib diisi");
+    if (!name.trim()) return gooeyToast.error(t("Nama produk wajib diisi"));
     const input: ProductInput = {
       name,
       description,
@@ -92,7 +94,7 @@ export function ProductForm({
         if (isEdit && productId) await updateProduct(productId, input);
         else await createProduct(input);
       } catch (err) {
-        const msg = errorMessage(err) ?? "Gagal menyimpan produk";
+        const msg = errorMessage(err) ?? t("Gagal menyimpan produk");
         if (!msg.includes("NEXT_REDIRECT")) gooeyToast.error(msg);
       }
     });
@@ -101,30 +103,30 @@ export function ProductForm({
   return (
     <div className="w-full p-6">
       <Link href="/products" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> Kembali ke Produk
+        <ArrowLeft className="size-4" /> {t("Kembali ke Produk")}
       </Link>
 
       <form onSubmit={submit}>
         <Card>
           <CardHeader>
-            <CardTitle className="text-xl">{isEdit ? "Edit Produk" : "Produk Baru"}</CardTitle>
+            <CardTitle className="text-xl">{isEdit ? t("Edit Produk") : t("Produk Baru")}</CardTitle>
             <CardDescription>
-              Produk aktif dikirim otomatis saat pelanggan minta katalog & jadi acuan jawaban AI.
+              {t("Produk aktif dikirim otomatis saat pelanggan minta katalog & jadi acuan jawaban AI.")}
             </CardDescription>
           </CardHeader>
 
           <CardContent className="space-y-5">
             {/* Foto */}
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Foto Produk</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">{t("Foto Produk")}</label>
               <div className="flex flex-wrap gap-3">
                 {photos.map((url, i) => (
                   <div key={url} className="group relative size-24 overflow-hidden rounded-xl border border-border bg-muted">
                     {/* eslint-disable-next-line @next/next/no-img-element -- foto produk upload tenant */}
-                    <img src={url} alt={`Foto ${i + 1}`} className="size-full object-cover" />
+                    <img src={url} alt={`${t("Foto")} ${i + 1}`} className="size-full object-cover" />
                     {i === 0 && (
                       <span className="absolute left-1 top-1 inline-flex items-center gap-0.5 rounded bg-brand-blue/90 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                        <Star className="size-2.5 fill-white" /> Utama
+                        <Star className="size-2.5 fill-white" /> {t("Utama")}
                       </span>
                     )}
                     <div className="absolute inset-0 flex items-center justify-center gap-1.5 bg-black/45 opacity-0 transition group-hover:opacity-100">
@@ -132,7 +134,7 @@ export function ProductForm({
                         <button
                           type="button"
                           onClick={() => makePrimary(url)}
-                          title="Jadikan foto utama"
+                          title={t("Jadikan foto utama")}
                           className="grid size-7 place-items-center rounded-full bg-white/90 text-brand-navy hover:bg-white"
                         >
                           <Star className="size-3.5" />
@@ -141,7 +143,7 @@ export function ProductForm({
                       <button
                         type="button"
                         onClick={() => removePhoto(url)}
-                        title="Hapus foto"
+                        title={t("Hapus foto")}
                         className="grid size-7 place-items-center rounded-full bg-white/90 text-danger hover:bg-white"
                       >
                         <X className="size-3.5" />
@@ -161,26 +163,26 @@ export function ProductForm({
                 )}
               </div>
               <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden onChange={onPick} />
-              <p className="mt-1.5 text-xs text-muted-foreground">Maks {MAX_PHOTOS} foto, 2 MB/foto. Foto pertama = utama (dikirim duluan).</p>
+              <p className="mt-1.5 text-xs text-muted-foreground">{t("Maks {n} foto, 2 MB/foto. Foto pertama = utama (dikirim duluan).", { n: MAX_PHOTOS })}</p>
             </div>
 
             {/* Nama */}
             <div>
-              <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">Nama Produk</label>
+              <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">{t("Nama Produk")}</label>
               <div className="relative">
                 <Package className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="mis. Kaos Polos Hitam" className={cn(inputCls, "pl-10")} />
+                <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("mis. Kaos Polos Hitam")} className={cn(inputCls, "pl-10")} />
               </div>
             </div>
 
             {/* Harga + Stok */}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="price" className="mb-1.5 block text-sm font-medium text-foreground">Harga</label>
+                <label htmlFor="price" className="mb-1.5 block text-sm font-medium text-foreground">{t("Harga")}</label>
                 <RupiahInput id="price" value={price} onChange={setPrice} placeholder="50.000" className={inputCls} />
               </div>
               <div>
-                <label htmlFor="stock" className="mb-1.5 block text-sm font-medium text-foreground">Stok</label>
+                <label htmlFor="stock" className="mb-1.5 block text-sm font-medium text-foreground">{t("Stok")}</label>
                 <div className="relative">
                   <Boxes className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input id="stock" inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value.replace(/[^0-9]/g, ""))} placeholder="0" className={cn(inputCls, "pl-10")} />
@@ -191,41 +193,41 @@ export function ProductForm({
             {/* SKU + Kategori */}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="sku" className="mb-1.5 block text-sm font-medium text-foreground">SKU / Kode <span className="text-muted-foreground">(opsional)</span></label>
+                <label htmlFor="sku" className="mb-1.5 block text-sm font-medium text-foreground">{t("SKU / Kode")} <span className="text-muted-foreground">{t("(opsional)")}</span></label>
                 <div className="relative">
                   <Hash className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input id="sku" value={sku} onChange={(e) => setSku(e.target.value)} placeholder="KAOS-HTM-01" className={cn(inputCls, "pl-10")} />
                 </div>
               </div>
               <div>
-                <label htmlFor="category" className="mb-1.5 block text-sm font-medium text-foreground">Kategori <span className="text-muted-foreground">(opsional)</span></label>
+                <label htmlFor="category" className="mb-1.5 block text-sm font-medium text-foreground">{t("Kategori")} <span className="text-muted-foreground">{t("(opsional)")}</span></label>
                 <div className="relative">
                   <Tag className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input id="category" value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Pakaian" className={cn(inputCls, "pl-10")} />
+                  <Input id="category" value={category} onChange={(e) => setCategory(e.target.value)} placeholder={t("Pakaian")} className={cn(inputCls, "pl-10")} />
                 </div>
               </div>
             </div>
 
             {/* Deskripsi */}
             <div>
-              <label htmlFor="description" className="mb-1.5 block text-sm font-medium text-foreground">Deskripsi</label>
-              <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} rows={4} placeholder="Bahan katun combed 30s, nyaman dipakai harian." className="w-full p-3 text-sm" />
+              <label htmlFor="description" className="mb-1.5 block text-sm font-medium text-foreground">{t("Deskripsi")}</label>
+              <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} rows={4} placeholder={t("Bahan katun combed 30s, nyaman dipakai harian.")} className="w-full p-3 text-sm" />
             </div>
 
             {/* Aktif */}
             <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-muted/30 px-4 py-3">
               <label htmlFor="active" className="cursor-pointer">
-                <span className="block text-sm font-medium text-foreground">Produk aktif</span>
-                <span className="block text-xs text-muted-foreground">Hanya produk aktif yang masuk katalog & jawaban AI.</span>
+                <span className="block text-sm font-medium text-foreground">{t("Produk aktif")}</span>
+                <span className="block text-xs text-muted-foreground">{t("Hanya produk aktif yang masuk katalog & jawaban AI.")}</span>
               </label>
               <Switch id="active" checked={active} onCheckedChange={setActive} />
             </div>
           </CardContent>
 
           <CardFooter className="justify-end gap-2 border-t border-border">
-            <ActionLink href="/products" variant="outline" className="px-5">Batal</ActionLink>
+            <ActionLink href="/products" variant="outline" className="px-5">{t("Batal")}</ActionLink>
             <Button type="submit" size="lg" disabled={pending || uploading} className="px-5">
-              <Save className="size-4" /> {pending ? "Menyimpan…" : "Simpan Produk"}
+              <Save className="size-4" /> {pending ? t("Menyimpan…") : t("Simpan Produk")}
             </Button>
           </CardFooter>
         </Card>

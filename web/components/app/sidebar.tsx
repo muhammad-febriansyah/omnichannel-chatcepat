@@ -10,6 +10,7 @@ import { type Role } from "@/lib/rbac";
 import { PLAN_LABEL, type SidebarStats } from "@/lib/plan";
 import { navFor, activeHref as findActive } from "@/lib/nav";
 import { BrandLogo } from "@/components/app/brand-logo";
+import { useT } from "@/components/i18n-provider";
 
 export type SupportContact = { whatsapp?: string; phone?: string; email?: string };
 
@@ -44,6 +45,7 @@ export function Sidebar({
   impersonating?: boolean;
 }) {
   const pathname = usePathname();
+  const t = useT();
   const isPlatformAdmin = role === "admin";
   const sections = navFor({ role, plan: stats.plan, impersonating });
   const active = findActive(sections, pathname);
@@ -97,7 +99,7 @@ export function Sidebar({
       <div className={cn("shrink-0", collapsed ? "px-2.5 pb-2" : "px-3 pb-3")}>
         {collapsed ? (
           <div
-            title={showPlatformCard ? "Konsol Platform" : workspaceName}
+            title={showPlatformCard ? t("Konsol Platform") : workspaceName}
             className="mx-auto grid size-10 place-items-center rounded-xl bg-blue-50 text-brand-blue dark:bg-blue-500/10"
           >
             {showPlatformCard ? <ShieldCheck className="size-[18px]" /> : <Building2 className="size-[18px]" />}
@@ -109,7 +111,7 @@ export function Sidebar({
             </span>
             <div className="min-w-0 flex-1">
               <div className="truncate text-[13px] font-semibold text-foreground">
-                {showPlatformCard ? "Konsol Platform" : workspaceName || "Workspace"}
+                {showPlatformCard ? t("Konsol Platform") : workspaceName || "Workspace"}
               </div>
               {showPlatformCard ? (
                 <div className="truncate text-[11px] text-muted-foreground">Super admin</div>
@@ -117,7 +119,7 @@ export function Sidebar({
                 <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                   <span className={cn("size-1.5 rounded-full", channelConnected ? "bg-success" : "bg-muted-foreground/40")} />
                   <span className="truncate">
-                    {stats.channelsConnected} channel aktif · {PLAN_LABEL[stats.plan]}
+                    {t("{n} channel aktif", { n: stats.channelsConnected })} · {PLAN_LABEL[stats.plan]}
                   </span>
                 </div>
               )}
@@ -141,7 +143,7 @@ export function Sidebar({
                   aria-expanded={!isClosed}
                   className="flex items-center justify-between px-2.5 pb-1.5 pt-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80 transition-colors hover:text-foreground"
                 >
-                  {sec.title}
+                  {t(sec.title)}
                   <ChevronDown className={cn("size-3.5 transition-transform", isClosed && "-rotate-90")} />
                 </button>
               )}
@@ -155,15 +157,15 @@ export function Sidebar({
                         <Link
                           key={it.href}
                           href="/billing"
-                          title={`Fitur paket ${plan} — klik untuk upgrade`}
-                          aria-label={`${it.label} (terkunci, butuh paket ${plan})`}
+                          title={t("Fitur paket {plan} — klik untuk upgrade", { plan })}
+                          aria-label={t("{label} (terkunci, butuh paket {plan})", { label: t(it.label), plan })}
                           className={cn(
                             "relative flex items-center rounded-xl text-[13.5px] font-medium text-muted-foreground/50 transition-colors hover:bg-muted hover:text-muted-foreground",
                             collapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2",
                           )}
                         >
                           <Icon className="size-[18px] shrink-0" strokeWidth={1.8} />
-                          {!collapsed && <span className="flex-1 truncate">{it.label}</span>}
+                          {!collapsed && <span className="flex-1 truncate">{t(it.label)}</span>}
                           <Lock className={cn("size-3.5 shrink-0", collapsed && "absolute right-1.5 top-1.5")} />
                         </Link>
                       );
@@ -173,7 +175,7 @@ export function Sidebar({
                       <Link
                         key={it.href}
                         href={it.href}
-                        title={collapsed ? it.label : undefined}
+                        title={collapsed ? t(it.label) : undefined}
                         aria-current={isActive ? "page" : undefined}
                         className={cn(
                           "relative flex items-center rounded-xl text-[13.5px] font-medium transition-colors",
@@ -184,10 +186,10 @@ export function Sidebar({
                         )}
                       >
                         <Icon className="size-[18px] shrink-0" strokeWidth={isActive ? 2 : 1.8} />
-                        {!collapsed && <span className="flex-1 truncate">{it.label}</span>}
+                        {!collapsed && <span className="flex-1 truncate">{t(it.label)}</span>}
                         {it.dot ? (
                           <span
-                            title={channelConnected ? `${stats.channelsConnected} channel aktif` : "Belum ada channel aktif"}
+                            title={channelConnected ? t("{n} channel aktif", { n: stats.channelsConnected }) : t("Belum ada channel aktif")}
                             className={cn(
                               "size-2 rounded-full",
                               channelConnected
@@ -216,8 +218,8 @@ export function Sidebar({
             href={supportHref}
             target={supportHref.startsWith("http") ? "_blank" : undefined}
             rel="noreferrer"
-            title="Hubungi Admin"
-            aria-label="Hubungi Admin"
+            title={t("Hubungi Admin")}
+            aria-label={t("Hubungi Admin")}
             className="mx-auto grid size-9 place-items-center rounded-lg bg-emerald-50 text-emerald-600 transition-colors hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300"
           >
             <LifeBuoy className="size-[18px]" />
@@ -233,8 +235,8 @@ export function Sidebar({
               <MessageCircle className="size-4" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[12.5px] font-semibold text-foreground">Butuh bantuan?</span>
-              <span className="block truncate text-[11px] text-muted-foreground">Chat dengan tim admin</span>
+              <span className="block text-[12.5px] font-semibold text-foreground">{t("Butuh bantuan?")}</span>
+              <span className="block truncate text-[11px] text-muted-foreground">{t("Chat dengan tim admin")}</span>
             </span>
           </a>
         )}
@@ -246,11 +248,11 @@ export function Sidebar({
             "flex items-center rounded-lg text-muted-foreground transition-colors hover:bg-red-50 hover:text-danger disabled:opacity-50 dark:hover:bg-red-500/10",
             collapsed ? "mx-auto size-9 justify-center" : "h-9 gap-2 px-3 text-[13px] font-medium",
           )}
-          title="Keluar"
-          aria-label="Keluar"
+          title={t("Keluar")}
+          aria-label={t("Keluar")}
         >
           <LogOut className="size-[18px] shrink-0" />
-          {!collapsed && <span>{pendingLogout ? "Keluar…" : "Keluar"}</span>}
+          {!collapsed && <span>{pendingLogout ? t("Keluar…") : t("Keluar")}</span>}
         </button>
       </div>
     </aside>

@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { ActionLink } from "@/components/app/action-link";
 import { cn } from "@/lib/utils";
 import { createTag, updateTag } from "@/lib/actions";
+import { useT } from "@/components/i18n-provider";
 
 export const TAG_COLORS = [
   "#2547f9",
@@ -38,16 +39,17 @@ export function TagForm({
   const [color, setColor] = useState(initial?.color || TAG_COLORS[0]);
   const [pending, start] = useTransition();
   const isEdit = mode === "edit";
+  const t = useT();
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return gooeyToast.error("Nama tag wajib diisi");
+    if (!name.trim()) return gooeyToast.error(t("Nama tag wajib diisi"));
     start(async () => {
       try {
         if (isEdit && tagId) await updateTag(tagId, { name, color });
         else await createTag({ name, color });
       } catch (err) {
-        const msg = errorMessage(err) ?? "Gagal menyimpan tag";
+        const msg = errorMessage(err) ?? t("Gagal menyimpan tag");
         if (!msg.includes("NEXT_REDIRECT")) gooeyToast.error(msg);
       }
     });
@@ -56,19 +58,19 @@ export function TagForm({
   return (
     <div className="w-full p-6">
       <Link href="/tags" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> Kembali ke Tag
+        <ArrowLeft className="size-4" /> {t("Kembali ke Tag")}
       </Link>
 
       <form onSubmit={submit}>
         <Card>
           <CardHeader>
-            <CardTitle className="text-xl">{isEdit ? "Edit Tag" : "Tag Baru"}</CardTitle>
-            <CardDescription>Label untuk segmentasi kontak (broadcast & filter inbox).</CardDescription>
+            <CardTitle className="text-xl">{isEdit ? t("Edit Tag") : t("Tag Baru")}</CardTitle>
+            <CardDescription>{t("Label untuk segmentasi kontak (broadcast & filter inbox).")}</CardDescription>
           </CardHeader>
 
           <CardContent className="space-y-5">
             <div>
-              <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">Nama Tag</label>
+              <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">{t("Nama Tag")}</label>
               <div className="relative">
                 <TagIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -82,14 +84,14 @@ export function TagForm({
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-foreground">Warna</label>
+              <label className="mb-2 block text-sm font-medium text-foreground">{t("Warna")}</label>
               <div className="flex flex-wrap gap-2">
                 {TAG_COLORS.map((c) => (
                   <button
                     key={c}
                     type="button"
                     onClick={() => setColor(c)}
-                    aria-label={`Warna ${c}`}
+                    aria-label={`${t("Warna")} ${c}`}
                     className={cn(
                       "grid size-8 place-items-center rounded-full transition",
                       color === c ? "ring-2 ring-offset-2" : "hover:scale-110",
@@ -104,23 +106,23 @@ export function TagForm({
 
             {/* Preview */}
             <div>
-              <span className="mb-1.5 block text-xs text-muted-foreground">Pratinjau</span>
+              <span className="mb-1.5 block text-xs text-muted-foreground">{t("Pratinjau")}</span>
               <span
                 className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium"
                 style={{ background: `${color}1a`, color }}
               >
                 <span className="size-2 rounded-full" style={{ background: color }} />
-                {name.trim() || "Nama tag"}
+                {name.trim() || t("Nama tag")}
               </span>
             </div>
           </CardContent>
 
           <CardFooter className="justify-end gap-2 border-t border-border">
             <ActionLink href="/tags" variant="outline" className="px-5">
-              Batal
+              {t("Batal")}
             </ActionLink>
             <Button type="submit" size="lg" disabled={pending} className="px-5">
-              <Save className="size-4" /> {pending ? "Menyimpan…" : "Simpan Tag"}
+              <Save className="size-4" /> {pending ? t("Menyimpan…") : t("Simpan Tag")}
             </Button>
           </CardFooter>
         </Card>

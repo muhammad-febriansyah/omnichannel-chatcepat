@@ -12,6 +12,7 @@ import { ChannelIcon } from "@/components/app/channel-icon";
 import { CHANNEL_META, type ChannelType } from "@/lib/format";
 import { setChannelAutoReply, setReplyFallback, type FallbackAction } from "@/lib/actions";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/i18n-provider";
 
 export type ReplyAccount = { id: string; name: string; type: string; status: string; autoReply: boolean };
 
@@ -29,6 +30,7 @@ function AccountRow({ account }: { account: ReplyAccount }) {
   const [on, setOn] = useState(account.autoReply);
   const [pending, start] = useTransition();
   const meta = CHANNEL_META[account.type as ChannelType];
+  const t = useT();
 
   function change(next: boolean) {
     setOn(next);
@@ -36,13 +38,13 @@ function AccountRow({ account }: { account: ReplyAccount }) {
       try {
         await setChannelAutoReply(account.id, next);
         if (next && account.type === "wa_unofficial") {
-          gooeyToast.warning("Balas otomatis aktif — nomor unofficial lebih rawan dibatasi WhatsApp.");
+          gooeyToast.warning(t("Balas otomatis aktif — nomor unofficial lebih rawan dibatasi WhatsApp."));
         } else {
-          gooeyToast.success(next ? `Balas otomatis aktif di ${account.name}` : `Balas otomatis nonaktif di ${account.name}`);
+          gooeyToast.success(next ? t("Balas otomatis aktif di {name}", { name: account.name }) : t("Balas otomatis nonaktif di {name}", { name: account.name }));
         }
       } catch (e) {
         setOn(!next);
-        gooeyToast.error(errorMessage(e) ?? "Gagal mengubah balas otomatis");
+        gooeyToast.error(errorMessage(e) ?? t("Gagal mengubah balas otomatis"));
       }
     });
   }
@@ -56,10 +58,10 @@ function AccountRow({ account }: { account: ReplyAccount }) {
         <span className="block truncate text-sm font-medium">{account.name}</span>
         <span className="block truncate text-xs text-muted-foreground">
           {meta?.label ?? account.type}
-          {account.status !== "connected" && " · belum terhubung"}
+          {account.status !== "connected" && ` · ${t("belum terhubung")}`}
         </span>
       </span>
-      <Switch checked={on} onCheckedChange={change} disabled={pending} aria-label={`Balas otomatis ${account.name}`} />
+      <Switch checked={on} onCheckedChange={change} disabled={pending} aria-label={`${t("Balas otomatis")} ${account.name}`} />
     </li>
   );
 }
@@ -79,6 +81,7 @@ export function ReplySettings({
   const [message, setMessage] = useState(fallbackMessage);
   const [saved, setSaved] = useState({ action: fallbackAction, message: fallbackMessage });
   const [pending, start] = useTransition();
+  const t = useT();
   const changed = action !== saved.action || message.trim() !== saved.message.trim();
 
   function save() {
@@ -86,9 +89,9 @@ export function ReplySettings({
       try {
         await setReplyFallback({ action, message });
         setSaved({ action, message });
-        gooeyToast.success("Pengaturan balasan disimpan");
+        gooeyToast.success(t("Pengaturan balasan disimpan"));
       } catch (e) {
-        gooeyToast.error(errorMessage(e) ?? "Gagal menyimpan pengaturan");
+        gooeyToast.error(errorMessage(e) ?? t("Gagal menyimpan pengaturan"));
       }
     });
   }
@@ -97,14 +100,14 @@ export function ReplySettings({
     <div className="grid gap-4 lg:grid-cols-2">
       <section className="rounded-[20px] border border-border bg-card p-5 shadow-sm">
         <h2 className="flex items-center gap-2 text-[15px] font-semibold">
-          <Bot className="size-4 text-violet-600" /> Balas otomatis per akun
+          <Bot className="size-4 text-violet-600" /> {t("Balas otomatis per akun")}
         </h2>
-        <p className="mt-1 text-sm text-muted-foreground">Akun yang dimatikan tidak menjalankan flow — semua pesan dibalas CS manual.</p>
+        <p className="mt-1 text-sm text-muted-foreground">{t("Akun yang dimatikan tidak menjalankan flow — semua pesan dibalas CS manual.")}</p>
         {accounts.length === 0 ? (
           <p className="mt-4 rounded-lg bg-muted/60 p-3 text-sm text-muted-foreground">
-            Belum ada channel.{" "}
+            {t("Belum ada channel.")}{" "}
             <Link href="/channels/connect" className="font-medium text-brand-blue hover:underline">
-              Hubungkan channel
+              {t("Hubungkan channel")}
             </Link>
             .
           </p>
@@ -118,12 +121,12 @@ export function ReplySettings({
       </section>
 
       <section className="rounded-[20px] border border-border bg-card p-5 shadow-sm">
-        <h2 className="text-[15px] font-semibold">Kalau tidak ada flow yang cocok</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Berlaku untuk semua akun di workspace ini.</p>
+        <h2 className="text-[15px] font-semibold">{t("Kalau tidak ada flow yang cocok")}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{t("Berlaku untuk semua akun di workspace ini.")}</p>
         <div
           className={cn("mt-3 grid gap-2", saved.action === "ai" ? "grid-cols-3" : "grid-cols-2")}
           role="radiogroup"
-          aria-label="Kalau tidak ada flow yang cocok"
+          aria-label={t("Kalau tidak ada flow yang cocok")}
         >
           {FALLBACKS.filter((f) => f.value !== "ai" || saved.action === "ai").map((f) => {
             const Icon = f.icon;
@@ -141,12 +144,12 @@ export function ReplySettings({
                 )}
               >
                 <Icon className="size-4" />
-                {f.label}
+                {t(f.label)}
               </button>
             );
           })}
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">{FALLBACKS.find((f) => f.value === action)?.hint}</p>
+        <p className="mt-2 text-xs text-muted-foreground">{t(FALLBACKS.find((f) => f.value === action)?.hint ?? "")}</p>
 
         <Link
           href="/flows?tab=template&kat=ai"
@@ -154,7 +157,7 @@ export function ReplySettings({
         >
           <Sparkles className="size-3.5 shrink-0" />
           <span className="min-w-0 flex-1">
-            Ingin semua pertanyaan dijawab AI? Buat flow dari template <b>CS AI 24 Jam</b> (pemicu Cadangan + AI Agent).
+            {t("Ingin semua pertanyaan dijawab AI? Buat flow dari template CS AI 24 Jam (pemicu Cadangan + AI Agent).")}
           </span>
           <ArrowRight className="size-3.5 shrink-0" />
         </Link>
@@ -162,15 +165,15 @@ export function ReplySettings({
         {action !== "silent" && (
           <label className="mt-3 block space-y-1.5">
             <span className="block text-xs font-medium text-muted-foreground">
-              {action === "ai" ? "Pesan cadangan (kalau AI tidak bisa menjawab)" : "Isi pesan"}
+              {action === "ai" ? t("Pesan cadangan (kalau AI tidak bisa menjawab)") : t("Isi pesan")}
             </span>
-            <Textarea value={message} maxLength={500} rows={3} onChange={(e) => setMessage(e.target.value)} placeholder={DEFAULT_TEXT} />
+            <Textarea value={message} maxLength={500} rows={3} onChange={(e) => setMessage(e.target.value)} placeholder={t(DEFAULT_TEXT)} />
           </label>
         )}
 
         <div className="mt-4 flex justify-end">
           <Button onClick={save} disabled={pending || !changed}>
-            {pending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} Simpan
+            {pending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} {t("Simpan")}
           </Button>
         </div>
       </section>

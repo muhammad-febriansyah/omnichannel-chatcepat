@@ -10,6 +10,7 @@ import { WaTemplatesTable, QuickRepliesTable } from "@/components/app/templates-
 import { EmptyState } from "@/components/app/empty-state";
 import { ActionLink } from "@/components/app/action-link";
 import { Card, CardContent } from "@/components/ui/card";
+import { getT } from "@/lib/i18n/server";
 
 async function loadQuickReplies(tenantId: string | null) {
   if (!tenantId) return [];
@@ -41,16 +42,17 @@ export default async function TemplatesPage() {
   ]);
 
   const total = waTemplates.length + quickReplies.length;
+  const t = await getT();
 
   return (
     <div className="p-6">
       <PageHeader
         icon={FileText}
-        title="Template Pesan"
-        description={`${waTemplates.length} template WhatsApp · ${quickReplies.length} balasan cepat`}
+        title={t("Template Pesan")}
+        description={t("{a} template WhatsApp · {b} balasan cepat", { a: waTemplates.length, b: quickReplies.length })}
         actions={
           <ActionLink href="/templates/new">
-            <Plus className="size-4" /> Template Baru
+            <Plus className="size-4" /> {t("Template Baru")}
           </ActionLink>
         }
       />
@@ -60,11 +62,11 @@ export default async function TemplatesPage() {
           {total === 0 && waErrors.length === 0 ? (
             <EmptyState
               icon={FileStack}
-              title="Belum ada template"
-              description="Buat balasan cepat untuk membantu agen menjawab pelanggan."
+              title={t("Belum ada template")}
+              description={t("Buat balasan cepat untuk membantu agen menjawab pelanggan.")}
               action={
                 <ActionLink href="/templates/new">
-                  <Plus className="size-4" /> Buat template pertama
+                  <Plus className="size-4" /> {t("Buat template pertama")}
                 </ActionLink>
               }
             />
@@ -72,22 +74,22 @@ export default async function TemplatesPage() {
             <div className="space-y-6">
               {/* WhatsApp HSM — dibaca langsung dari WABA tiap channel WA Official (status Meta) */}
               <section>
-                <h2 className="mb-3 text-sm font-semibold text-foreground">Template WhatsApp (Meta)</h2>
+                <h2 className="mb-3 text-sm font-semibold text-foreground">{t("Template WhatsApp (Meta)")}</h2>
                 {waErrors.length > 0 && (
                   <p className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-                    Sebagian template gagal dimuat dari Meta: {waErrors.join("; ")}
+                    {t("Sebagian template gagal dimuat dari Meta:")} {waErrors.join("; ")}
                   </p>
                 )}
                 <WaTemplatesTable
-                  rows={waTemplates.map((t) => ({
-                    key: `${t.channelId}:${t.id || t.name}:${t.language}`,
-                    name: t.name,
-                    language: t.language,
-                    category: t.category,
-                    status: t.status,
-                    body: t.body,
-                    channelName: t.channelName,
-                    buttons: t.buttons.length,
+                  rows={waTemplates.map((w) => ({
+                    key: `${w.channelId}:${w.id || w.name}:${w.language}`,
+                    name: w.name,
+                    language: w.language,
+                    category: w.category,
+                    status: w.status,
+                    body: w.body,
+                    channelName: w.channelName,
+                    buttons: w.buttons.length,
                   }))}
                 />
               </section>
@@ -95,8 +97,8 @@ export default async function TemplatesPage() {
               {/* Balasan cepat — lokal */}
               {quickReplies.length > 0 && (
                 <section>
-                  <h2 className="mb-3 text-sm font-semibold text-foreground">Balasan Cepat</h2>
-                  <QuickRepliesTable rows={quickReplies.map((t) => ({ id: t.id, name: t.name, body: t.body }))} />
+                  <h2 className="mb-3 text-sm font-semibold text-foreground">{t("Balasan Cepat")}</h2>
+                  <QuickRepliesTable rows={quickReplies.map((q) => ({ id: q.id, name: q.name, body: q.body }))} />
                 </section>
               )}
             </div>

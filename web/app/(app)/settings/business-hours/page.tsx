@@ -6,6 +6,7 @@ import { tenants } from "@/lib/db/schema";
 import { requirePageAbility } from "@/lib/session";
 import { normalizeBusinessHours } from "@/lib/business-hours";
 import { BusinessHoursForm } from "@/components/app/business-hours-form";
+import { T } from "@/components/t";
 
 export default async function BusinessHoursPage() {
   const session = await requirePageAbility("flow.manage");
@@ -27,7 +28,7 @@ export default async function BusinessHoursPage() {
           href="/settings"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="size-4" /> Kembali ke Pengaturan
+          <ArrowLeft className="size-4" /> <T>Kembali ke Pengaturan</T>
         </Link>
       </div>
       <BusinessHoursForm initial={initial} />

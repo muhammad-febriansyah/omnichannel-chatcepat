@@ -13,6 +13,7 @@ import { ActionLink } from "@/components/app/action-link";
 import { EditButton } from "@/components/app/action-button";
 import { StatusPill } from "@/components/app/status-pill";
 import { Card, CardContent } from "@/components/ui/card";
+import { getT } from "@/lib/i18n/server";
 
 function rupiah(n: number): string {
   return "Rp" + (n ?? 0).toLocaleString("id-ID");
@@ -33,13 +34,14 @@ async function load(tenantId: string | null) {
 
 export default async function ProductsPage() {
   const session = await requirePageAbility("product.manage");
+  const t = await getT();
   if (!(await hasFeature(session, "catalog"))) {
     return (
       <PlanLock
-        title="Produk"
-        feature="Katalog Produk"
+        title={t("Produk")}
+        feature={t("Katalog Produk")}
         requiredPlan="Pro"
-        description="Kelola katalog produk untuk dipakai AI & broadcast."
+        description={t("Kelola katalog produk untuk dipakai AI & broadcast.")}
       />
     );
   }
@@ -49,15 +51,15 @@ export default async function ProductsPage() {
     <div className="p-6">
       <PageHeader
         icon={Package}
-        title="Produk"
-        description={`${rows.length} produk · dikirim otomatis saat pelanggan minta katalog`}
+        title={t("Produk")}
+        description={t("{n} produk · dikirim otomatis saat pelanggan minta katalog", { n: rows.length })}
         actions={
           <div className="flex flex-wrap gap-2">
             <ActionLink href="/products/import" variant="outline">
-              <FileSpreadsheet className="size-4" /> Import Excel
+              <FileSpreadsheet className="size-4" /> {t("Import Excel")}
             </ActionLink>
             <ActionLink href="/products/new">
-              <Plus className="size-4" /> Produk Baru
+              <Plus className="size-4" /> {t("Produk Baru")}
             </ActionLink>
           </div>
         }
@@ -68,11 +70,11 @@ export default async function ProductsPage() {
           {rows.length === 0 ? (
             <EmptyState
               icon={PackageOpen}
-              title="Belum ada produk"
-              description="Tambah produk beserta foto & harga. Pelanggan ketik 'katalog' → produk terkirim otomatis."
+              title={t("Belum ada produk")}
+              description={t("Tambah produk beserta foto & harga. Pelanggan ketik 'katalog' → produk terkirim otomatis.")}
               action={
                 <ActionLink href="/products/new">
-                  <Plus className="size-4" /> Tambah produk pertama
+                  <Plus className="size-4" /> {t("Tambah produk pertama")}
                 </ActionLink>
               }
             />
@@ -92,8 +94,8 @@ export default async function ProductsPage() {
                         </div>
                       )}
                       <div className="absolute left-2 top-2 flex gap-1.5">
-                        {!p.active && <StatusPill tone="slate">Nonaktif</StatusPill>}
-                        {p.stock <= 0 && <StatusPill tone="red">Stok habis</StatusPill>}
+                        {!p.active && <StatusPill tone="slate">{t("Nonaktif")}</StatusPill>}
+                        {p.stock <= 0 && <StatusPill tone="red">{t("Stok habis")}</StatusPill>}
                       </div>
                     </div>
                     <div className="flex flex-1 flex-col gap-1 p-3">
@@ -103,20 +105,21 @@ export default async function ProductsPage() {
                       <span className="text-sm font-bold text-brand-blue">{rupiah(p.priceIdr)}</span>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                         {p.category && <StatusPill tone="slate">{p.category}</StatusPill>}
-                        <span>Stok {p.stock}</span>
+                        <span>{t("Stok")} {p.stock}</span>
                         {p.sku && <span>· {p.sku}</span>}
                       </div>
                       <div className="mt-auto flex items-center justify-end gap-1.5 pt-2">
                         <EditButton href={`/products/${p.id}/edit`} />
                         <DeleteButton
                           onConfirm={deleteProduct.bind(null, p.id)}
-                          title="Hapus produk?"
+                          title={t("Hapus produk?")}
                           description={
                             <>
-                              Produk <span className="font-semibold text-foreground">{p.name}</span> beserta fotonya akan dihapus permanen.
+                              {t("Produk")} <span className="font-semibold text-foreground">{p.name}</span>{" "}
+                              {t("beserta fotonya akan dihapus permanen.")}
                             </>
                           }
-                          successMessage="Produk dihapus"
+                          successMessage={t("Produk dihapus")}
                         />
                       </div>
                     </div>

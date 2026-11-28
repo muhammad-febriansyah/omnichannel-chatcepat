@@ -12,6 +12,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription }
 import { Button } from "@/components/ui/button";
 import { updateProfile } from "@/lib/actions";
 import { initials, roleLabel } from "@/lib/format";
+import { useT } from "@/components/i18n-provider";
 
 const schema = z
   .object({
@@ -38,6 +39,7 @@ const inputCls =
 
 export function ProfileForm({ initial }: { initial: ProfileInitial }) {
   const [pending, start] = useTransition();
+  const t = useT();
   const [avatar, setAvatar] = useState<string | null>(initial.avatarUrl);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -64,11 +66,11 @@ export function ProfileForm({ initial }: { initial: ProfileInitial }) {
       fd.append("file", file);
       const res = await fetch("/api/avatar", { method: "POST", body: fd });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Gagal mengunggah");
+      if (!res.ok) throw new Error(data.error ?? t("Gagal mengunggah"));
       setAvatar(data.url as string);
-      gooeyToast.success("Foto terunggah — klik Simpan untuk menerapkan");
+      gooeyToast.success(t("Foto terunggah — klik Simpan untuk menerapkan"));
     } catch (err) {
-      gooeyToast.error(errorMessage(err) ?? "Gagal mengunggah");
+      gooeyToast.error(errorMessage(err) ?? t("Gagal mengunggah"));
     } finally {
       setBusy(false);
     }
@@ -78,9 +80,9 @@ export function ProfileForm({ initial }: { initial: ProfileInitial }) {
     start(async () => {
       try {
         await updateProfile({ name: v.name, avatarUrl: avatar, password: v.password || undefined });
-        gooeyToast.success("Profil tersimpan");
+        gooeyToast.success(t("Profil tersimpan"));
       } catch (err) {
-        const msg = errorMessage(err) ?? "Gagal menyimpan profil";
+        const msg = errorMessage(err) ?? t("Gagal menyimpan profil");
         if (!msg.includes("NEXT_REDIRECT")) gooeyToast.error(msg);
       }
     });
@@ -93,8 +95,8 @@ export function ProfileForm({ initial }: { initial: ProfileInitial }) {
       {/* Kartu foto */}
       <Card className="lg:col-span-1">
         <CardHeader>
-          <CardTitle className="text-lg">Foto Profil</CardTitle>
-          <CardDescription>PNG, JPG, WebP, atau GIF. Maks 2 MB.</CardDescription>
+          <CardTitle className="text-lg">{t("Foto Profil")}</CardTitle>
+          <CardDescription>{t("PNG, JPG, WebP, atau GIF. Maks 2 MB.")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col items-center gap-4 pb-6">
           <div className="relative size-28">
@@ -113,7 +115,7 @@ export function ProfileForm({ initial }: { initial: ProfileInitial }) {
               onClick={() => fileRef.current?.click()}
               disabled={busy}
               className="absolute bottom-0 right-0 grid size-9 place-items-center rounded-full border-2 border-card bg-brand-blue text-white shadow transition hover:bg-brand-blue/90 disabled:opacity-60"
-              aria-label="Ganti foto profil"
+              aria-label={t("Ganti foto profil")}
             >
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Camera className="size-4" />}
             </button>
@@ -133,7 +135,7 @@ export function ProfileForm({ initial }: { initial: ProfileInitial }) {
               disabled={busy}
               className="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-sm font-medium transition hover:bg-card disabled:opacity-60"
             >
-              <Camera className="size-4" /> {avatar ? "Ganti" : "Unggah"}
+              <Camera className="size-4" /> {avatar ? t("Ganti") : t("Unggah")}
             </button>
             {avatar && (
               <button
@@ -142,7 +144,7 @@ export function ProfileForm({ initial }: { initial: ProfileInitial }) {
                 disabled={busy}
                 className="flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium text-danger transition hover:bg-danger/10 disabled:opacity-60"
               >
-                <Trash2 className="size-4" /> Hapus
+                <Trash2 className="size-4" /> {t("Hapus")}
               </button>
             )}
           </div>
@@ -152,18 +154,18 @@ export function ProfileForm({ initial }: { initial: ProfileInitial }) {
       {/* Kartu identitas */}
       <Card className="lg:col-span-2">
         <CardHeader>
-          <CardTitle className="text-lg">Informasi Akun</CardTitle>
-          <CardDescription>Ubah nama tampilan atau ganti password kamu.</CardDescription>
+          <CardTitle className="text-lg">{t("Informasi Akun")}</CardTitle>
+          <CardDescription>{t("Ubah nama tampilan atau ganti password kamu.")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">Nama</label>
+              <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">{t("Nama")}</label>
               <div className="relative">
                 <User className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input id="name" {...register("name")} placeholder="Nama kamu" className={inputCls} />
+                <Input id="name" {...register("name")} placeholder={t("Nama kamu")} className={inputCls} />
               </div>
-              {errors.name && <p className="mt-1.5 text-xs font-medium text-danger">{errors.name.message}</p>}
+              {errors.name && <p className="mt-1.5 text-xs font-medium text-danger">{t(errors.name.message ?? "")}</p>}
             </div>
             <div>
               <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-foreground">Email</label>
@@ -171,26 +173,26 @@ export function ProfileForm({ initial }: { initial: ProfileInitial }) {
                 <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input id="email" value={initial.email} disabled type="email" className={inputCls} />
               </div>
-              <p className="mt-1.5 text-xs text-muted-foreground">Email tidak bisa diubah.</p>
+              <p className="mt-1.5 text-xs text-muted-foreground">{t("Email tidak bisa diubah.")}</p>
             </div>
           </div>
 
           <div className="border-t border-border pt-6">
-            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Ganti Password</h3>
+            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("Ganti Password")}</h3>
             <div className="sm:max-w-sm">
-              <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-foreground">Password baru</label>
+              <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-foreground">{t("Password baru")}</label>
               <div className="relative">
                 <KeyRound className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input id="password" {...register("password")} type="password" placeholder="••••••••" className={inputCls} />
               </div>
-              {errors.password && <p className="mt-1.5 text-xs font-medium text-danger">{errors.password.message}</p>}
-              <p className="mt-1.5 text-xs text-muted-foreground">Kosongkan jika tidak ingin mengganti password.</p>
+              {errors.password && <p className="mt-1.5 text-xs font-medium text-danger">{t(errors.password.message ?? "")}</p>}
+              <p className="mt-1.5 text-xs text-muted-foreground">{t("Kosongkan jika tidak ingin mengganti password.")}</p>
             </div>
           </div>
         </CardContent>
         <CardFooter className="justify-end border-t border-border">
           <Button type="submit" size="lg" disabled={pending || busy} className="px-5">
-            <Save className="size-4" /> {pending ? "Menyimpan…" : "Simpan Perubahan"}
+            <Save className="size-4" /> {pending ? t("Menyimpan…") : t("Simpan Perubahan")}
           </Button>
         </CardFooter>
       </Card>

@@ -5,21 +5,23 @@ import { useRouter } from "next/navigation";
 import { Search, CornerDownLeft, Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ResolvedNavSection } from "@/lib/nav";
+import { useT } from "@/components/i18n-provider";
 
 // ⌘K menu search: type to filter the menus this user can see, Enter to open.
 export function MenuSearch({ sections }: { sections: ResolvedNavSection[] }) {
   const router = useRouter();
+  const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [cursor, setCursor] = useState(0);
 
   const items = useMemo(() => {
-    const all = sections.flatMap((s) => s.items.map((it) => ({ ...it, section: s.title })));
+    const all = sections.flatMap((s) => s.items.map((it) => ({ ...it, label: t(it.label), section: t(s.title) })));
     const q = query.trim().toLowerCase();
     if (!q) return all;
     return all.filter((it) => `${it.label} ${it.section} ${it.keywords ?? ""}`.toLowerCase().includes(q));
-  }, [sections, query]);
+  }, [sections, query, t]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -72,8 +74,8 @@ export function MenuSearch({ sections }: { sections: ResolvedNavSection[] }) {
             }
           }}
           className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/70"
-          placeholder="Cari menu…"
-          aria-label="Cari menu"
+          placeholder={t("Cari menu…")}
+          aria-label={t("Cari menu")}
           role="combobox"
           aria-expanded={open}
           aria-controls="menu-search-list"
@@ -90,7 +92,7 @@ export function MenuSearch({ sections }: { sections: ResolvedNavSection[] }) {
           className="absolute left-0 right-0 top-12 z-50 max-h-80 overflow-y-auto rounded-xl border border-border bg-popover p-1.5 shadow-xl"
         >
           {items.length === 0 ? (
-            <div className="px-3 py-6 text-center text-sm text-muted-foreground">Menu tidak ditemukan</div>
+            <div className="px-3 py-6 text-center text-sm text-muted-foreground">{t("Menu tidak ditemukan")}</div>
           ) : (
             items.map((it, i) => {
               const Icon = it.icon;

@@ -4,6 +4,9 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "@/components/ui/data-table";
 import { rupiah } from "@/lib/format";
 import { StatusPill, type PillTone } from "@/components/app/status-pill";
+import { useMemo } from "react";
+import { useLang, useT } from "@/components/i18n-provider";
+import { localeOf, type Lang, type TFn } from "@/lib/i18n/core";
 
 export interface ClientOrderRow {
   id: string;
@@ -21,8 +24,8 @@ const ORDER_STATUS: Record<string, { label: string; tone: PillTone }> = {
   expired: { label: "Kadaluarsa", tone: "red" },
 };
 
-function tglWaktu(v: string | Date): string {
-  return new Intl.DateTimeFormat("id-ID", {
+function tglWaktu(v: string | Date, lang: Lang): string {
+  return new Intl.DateTimeFormat(localeOf(lang), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -32,28 +35,28 @@ function tglWaktu(v: string | Date): string {
   }).format(new Date(v));
 }
 
-const columns: ColumnDef<ClientOrderRow>[] = [
+const buildColumns = (t: TFn, lang: Lang): ColumnDef<ClientOrderRow>[] => [
   {
     accessorKey: "createdAt",
-    header: "Tanggal",
-    cell: ({ row }) => <span className="whitespace-nowrap text-muted-foreground">{tglWaktu(row.original.createdAt)}</span>,
+    header: t("Tanggal"),
+    cell: ({ row }) => <span className="whitespace-nowrap text-muted-foreground">{tglWaktu(row.original.createdAt, lang)}</span>,
   },
   {
     accessorKey: "planName",
-    header: "Paket",
+    header: t("Paket"),
     cell: ({ row }) => <span className="font-medium text-foreground">{row.original.planName}</span>,
   },
   {
     accessorKey: "amountIdr",
-    header: "Jumlah",
+    header: t("Jumlah"),
     cell: ({ row }) => <span className="whitespace-nowrap tabular-nums">{rupiah(row.original.amountIdr)}</span>,
   },
   {
     accessorKey: "status",
-    header: "Status",
+    header: t("Status"),
     cell: ({ row }) => {
       const st = ORDER_STATUS[row.original.status] ?? { label: row.original.status, tone: "slate" as PillTone };
-      return <StatusPill tone={st.tone}>{st.label}</StatusPill>;
+      return <StatusPill tone={st.tone}>{t(st.label)}</StatusPill>;
     },
   },
   {
@@ -64,13 +67,16 @@ const columns: ColumnDef<ClientOrderRow>[] = [
 ];
 
 export function ClientOrdersTable({ rows }: { rows: ClientOrderRow[] }) {
+  const t = useT();
+  const lang = useLang();
+  const columns = useMemo(() => buildColumns(t, lang), [t, lang]);
   return (
     <DataTable
       columns={columns}
       data={rows}
-      searchPlaceholder="Cari paket / order id…"
+      searchPlaceholder={t("Cari paket / order id…")}
       pageSize={10}
-      emptyMessage="Belum ada transaksi."
+      emptyMessage={t("Belum ada transaksi.")}
     />
   );
 }

@@ -18,11 +18,13 @@ import {
   ReferredTable,
   RequestPayoutButton,
 } from "@/components/app/referral/referral-client";
+import { getT } from "@/lib/i18n/server";
 
 export default async function ReferralPage() {
   const session = await requirePageAbility("billing.tenant");
   if (session.isPlatformAdmin) redirect("/admin/referrals");
   const tenantId = session.tenantId!;
+  const t = await getT();
 
   const [settings, account] = await Promise.all([
     getReferralSettings(),
@@ -30,20 +32,20 @@ export default async function ReferralPage() {
   ]);
 
   const steps = [
-    { icon: Gift, title: "Bagikan kode", text: "Kirim link atau kode Anda ke rekan bisnis." },
-    { icon: Users, title: "Mereka daftar", text: "Saat daftar, kode Anda otomatis tercatat." },
-    { icon: Wallet, title: "Dapat komisi", text: `${settings.commissionPercent}% dari pembayaran paket pertama mereka.` },
+    { icon: Gift, title: t("Bagikan kode"), text: t("Kirim link atau kode Anda ke rekan bisnis.") },
+    { icon: Users, title: t("Mereka daftar"), text: t("Saat daftar, kode Anda otomatis tercatat.") },
+    { icon: Wallet, title: t("Dapat komisi"), text: t("{p}% dari pembayaran paket pertama mereka.", { p: settings.commissionPercent }) },
   ];
 
   if (!account) {
     return (
       <div className="space-y-6 p-6">
-        <PageHeader title="Referral" description="Ajak bisnis lain pakai ChatCepat dan dapatkan komisi." />
+        <PageHeader title="Referral" description={t("Ajak bisnis lain pakai ChatCepat dan dapatkan komisi.")} />
         <Card>
           <CardHeader>
-            <CardTitle className="text-xl">Dapat {settings.commissionPercent}% komisi untuk tiap bisnis yang Anda ajak</CardTitle>
+            <CardTitle className="text-xl">{t("Dapat {p}% komisi untuk tiap bisnis yang Anda ajak", { p: settings.commissionPercent })}</CardTitle>
             <CardDescription>
-              Komisi dihitung dari pembayaran paket pertama bisnis yang daftar memakai kode Anda, lalu bisa dicairkan ke rekening.
+              {t("Komisi dihitung dari pembayaran paket pertama bisnis yang daftar memakai kode Anda, lalu bisa dicairkan ke rekening.")}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
@@ -60,12 +62,12 @@ export default async function ReferralPage() {
             </ol>
             {settings.isEnabled ? (
               <form action={activateReferral}>
-                <SubmitButton pendingText="Membuat kode…">
-                  <Gift className="size-4" /> Aktifkan referral
+                <SubmitButton pendingText={t("Membuat kode…")}>
+                  <Gift className="size-4" /> {t("Aktifkan referral")}
                 </SubmitButton>
               </form>
             ) : (
-              <p className="text-sm text-muted-foreground">Program referral sedang tidak aktif.</p>
+              <p className="text-sm text-muted-foreground">{t("Program referral sedang tidak aktif.")}</p>
             )}
           </CardContent>
         </Card>
@@ -104,58 +106,58 @@ export default async function ReferralPage() {
   const converted = referred.filter((r) => r.status === "converted").length;
 
   const stats = [
-    { label: "Bisa ditarik", value: rupiah(balance.availableIdr), icon: Wallet, tone: "#2547f9" },
-    { label: `Tertahan (${settings.holdDays} hari)`, value: rupiah(balance.heldIdr), icon: Hourglass, tone: "#f59e0b" },
-    { label: "Sedang diproses", value: rupiah(balance.processingIdr), icon: Clock, tone: "#8b5cf6" },
-    { label: "Sudah ditransfer", value: rupiah(balance.paidIdr), icon: Landmark, tone: "#10b981" },
+    { label: t("Bisa ditarik"), value: rupiah(balance.availableIdr), icon: Wallet, tone: "#2547f9" },
+    { label: t("Tertahan ({n} hari)", { n: settings.holdDays }), value: rupiah(balance.heldIdr), icon: Hourglass, tone: "#f59e0b" },
+    { label: t("Sedang diproses"), value: rupiah(balance.processingIdr), icon: Clock, tone: "#8b5cf6" },
+    { label: t("Sudah ditransfer"), value: rupiah(balance.paidIdr), icon: Landmark, tone: "#10b981" },
   ];
 
-  let withdrawHint = `Minimal penarikan ${rupiah(settings.minPayoutIdr)}.`;
-  if (!hasBank) withdrawHint = "Isi rekening pencairan dulu lewat tombol Ubah.";
-  else if (openPayout) withdrawHint = "Penarikan sebelumnya masih diproses admin.";
+  let withdrawHint = t("Minimal penarikan {n}.", { n: rupiah(settings.minPayoutIdr) });
+  if (!hasBank) withdrawHint = t("Isi rekening pencairan dulu lewat tombol Ubah.");
+  else if (openPayout) withdrawHint = t("Penarikan sebelumnya masih diproses admin.");
 
   return (
     <div className="space-y-6 p-6">
       <PageHeader
         title="Referral"
-        description={`Komisi ${settings.commissionPercent}% dari pembayaran paket pertama bisnis yang daftar memakai kode Anda.`}
+        description={t("Komisi {p}% dari pembayaran paket pertama bisnis yang daftar memakai kode Anda.", { p: settings.commissionPercent })}
         actions={
           <ActionLink href="/referral/settings" variant="outline">
-            <Pencil className="size-4" /> Ubah kode & rekening
+            <Pencil className="size-4" /> {t("Ubah kode & rekening")}
           </ActionLink>
         }
       />
 
       {!account.isActive && (
         <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
-          Kode referral Anda dinonaktifkan admin. Pendaftaran baru tidak lagi tercatat.
+          {t("Kode referral Anda dinonaktifkan admin. Pendaftaran baru tidak lagi tercatat.")}
         </p>
       )}
 
       <div className="grid gap-5 lg:grid-cols-[1.1fr_1fr]">
         <Card>
           <CardHeader>
-            <CardDescription>Kode referral Anda</CardDescription>
+            <CardDescription>{t("Kode referral Anda")}</CardDescription>
             <CardTitle className="font-mono text-3xl tracking-wider">{account.code}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <code className="block truncate rounded-lg bg-muted px-3 py-2 text-xs">{link}</code>
             <div className="flex flex-wrap gap-2">
-              <CopyButton value={link} label="Salin link" />
-              <CopyButton value={account.code} label="Salin kode" />
+              <CopyButton value={link} label={t("Salin link")} />
+              <CopyButton value={account.code} label={t("Salin kode")} />
             </div>
             <p className="text-xs text-muted-foreground">
-              {referred.length} bisnis daftar · {converted} sudah bayar paket
+              {t("{a} bisnis daftar · {b} sudah bayar paket", { a: referred.length, b: converted })}
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardDescription>Saldo bisa ditarik</CardDescription>
+            <CardDescription>{t("Saldo bisa ditarik")}</CardDescription>
             <CardTitle className="text-3xl tabular-nums">{rupiah(balance.availableIdr)}</CardTitle>
             <p className="text-sm text-muted-foreground">
-              {hasBank ? `${account.bankName} · ${account.accountNumber} a.n. ${account.accountName}` : "Rekening pencairan belum diisi."}
+              {hasBank ? `${account.bankName} · ${account.accountNumber} ${t("a.n.")} ${account.accountName}` : t("Rekening pencairan belum diisi.")}
             </p>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -178,7 +180,7 @@ export default async function ReferralPage() {
       </div>
 
       <section>
-        <h2 className="mb-3 text-sm font-semibold">Komisi</h2>
+        <h2 className="mb-3 text-sm font-semibold">{t("Komisi")}</h2>
         <Card>
           <CardContent>
             <CommissionsTable
@@ -202,7 +204,7 @@ export default async function ReferralPage() {
 
       <div className="grid gap-5 xl:grid-cols-2">
         <section>
-          <h2 className="mb-3 text-sm font-semibold">Bisnis yang Anda ajak</h2>
+          <h2 className="mb-3 text-sm font-semibold">{t("Bisnis yang Anda ajak")}</h2>
           <Card>
             <CardContent>
               <ReferredTable rows={referred} />
@@ -210,7 +212,7 @@ export default async function ReferralPage() {
           </Card>
         </section>
         <section>
-          <h2 className="mb-3 text-sm font-semibold">Riwayat penarikan</h2>
+          <h2 className="mb-3 text-sm font-semibold">{t("Riwayat penarikan")}</h2>
           <Card>
             <CardContent>
               <PayoutsTable rows={payouts} />

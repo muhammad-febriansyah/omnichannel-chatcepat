@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronRight } from "lucide-react";
+import { useT } from "@/components/i18n-provider";
 
 // Label per segment route. Segmen tak dikenal: id (uuid/angka) → "Detail", lainnya Title Case.
 const LABELS: Record<string, string> = {
@@ -58,13 +59,14 @@ function labelFor(seg: string): string {
 // pattern): negative bottom margin cancels most of the page's own top padding.
 export function Breadcrumbs({ rootLabel = "ChatCepat" }: { rootLabel?: string }) {
   const pathname = usePathname();
+  const t = useT();
   const segments = pathname.split("/").filter(Boolean);
   if (segments.length === 0) return null;
   // Full-bleed workspaces (chat panes, flow canvas) have their own header.
   if (segments[0] === "inbox" || (segments[0] === "flows" && segments.length > 1)) return null;
 
   const crumbs = segments.map((seg, i) => ({
-    label: labelFor(seg),
+    label: t(labelFor(seg)),
     href: "/" + segments.slice(0, i + 1).join("/"),
     last: i === segments.length - 1,
   }));

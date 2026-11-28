@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/app/page-header";
 import { SectionCard } from "@/components/app/section-card";
 import { StatusPill } from "@/components/app/status-pill";
+import { useT } from "@/components/i18n-provider";
 
 type Row = { name: string; phone: string };
 
@@ -31,6 +32,7 @@ export default function ImportContactsPage() {
   const [pending, start] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
+  const t = useT();
 
   const rows = useMemo(() => parseCsv(text).filter((r) => r.name || r.phone), [text]);
 
@@ -44,18 +46,18 @@ export default function ImportContactsPage() {
 
   function submit() {
     if (!rows.length) {
-      gooeyToast.error("Belum ada baris untuk diimport");
+      gooeyToast.error(t("Belum ada baris untuk diimport"));
       return;
     }
     start(async () => {
       try {
         const res = await importContacts(rows);
         gooeyToast.success(
-          `${res.inserted} kontak diimport${res.skipped ? `, ${res.skipped} dilewati (duplikat)` : ""}`,
+          t("{n} kontak diimport", { n: res.inserted }) + (res.skipped ? t(", {n} dilewati (duplikat)", { n: res.skipped }) : ""),
         );
         router.push("/contacts");
       } catch (err) {
-        gooeyToast.error(errorMessage(err) ?? "Gagal import kontak");
+        gooeyToast.error(errorMessage(err) ?? t("Gagal import kontak"));
       }
     });
   }
@@ -63,32 +65,31 @@ export default function ImportContactsPage() {
   return (
     <div className="space-y-5 p-6">
       <ActionLink href="/contacts" variant="ghost" size="default" className="-ml-2 w-fit gap-1.5">
-        <ArrowLeft className="size-4" /> Kembali ke Kontak
+        <ArrowLeft className="size-4" /> {t("Kembali ke Kontak")}
       </ActionLink>
 
       <PageHeader
-        title="Import Kontak"
+        title={t("Import Kontak")}
         description={
           <>
-            Format CSV: <code className="rounded bg-muted px-1.5 py-0.5 text-xs">nama,telepon</code> per baris. Header
-            opsional.
+            {t("Format CSV:")} <code className="rounded bg-muted px-1.5 py-0.5 text-xs">{t("nama,telepon")}</code>{" "}
+            {t("per baris. Header opsional.")}
           </>
         }
       />
 
       <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-        <StatusPill tone="amber">Belum opt-in</StatusPill>
+        <StatusPill tone="amber">{t("Belum opt-in")}</StatusPill>
         <span>
-          Kontak hasil import <b>tidak bisa dikirimi broadcast</b> sampai consent diperoleh. Hanya import kontak milik
-          tenant sendiri.
+          {t("Kontak hasil import tidak bisa dikirimi broadcast sampai consent diperoleh. Hanya import kontak milik tenant sendiri.")}
         </span>
       </div>
 
       <SectionCard
-        title="Tempel CSV"
+        title={t("Tempel CSV")}
         action={
           <Button type="button" variant="outline" size="default" onClick={() => fileRef.current?.click()}>
-            <FileUp className="size-4" /> Unggah file .csv
+            <FileUp className="size-4" /> {t("Unggah file .csv")}
           </Button>
         }
       >
@@ -105,8 +106,8 @@ export default function ImportContactsPage() {
         {rows.length > 0 && (
           <div className="mt-4 rounded-xl border border-border bg-muted/50 p-4">
             <p className="text-sm font-medium">
-              {rows.length} baris terdeteksi{" "}
-              <span className="font-normal text-muted-foreground">(preview 5 pertama)</span>
+              {t("{n} baris terdeteksi", { n: rows.length })}{" "}
+              <span className="font-normal text-muted-foreground">{t("(preview 5 pertama)")}</span>
             </p>
             <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
               {rows.slice(0, 5).map((r, i) => (
@@ -123,10 +124,10 @@ export default function ImportContactsPage() {
 
       <div className="flex gap-2">
         <ActionLink href="/contacts" variant="outline" className="px-5">
-          Batal
+          {t("Batal")}
         </ActionLink>
         <Button onClick={submit} disabled={pending || rows.length === 0} size="lg" className="px-5">
-          <Upload className="size-4" /> {pending ? "Mengimport…" : `Import ${rows.length || ""} kontak`}
+          <Upload className="size-4" /> {pending ? t("Mengimport…") : t("Import {n} kontak", { n: rows.length || "" })}
         </Button>
       </div>
     </div>

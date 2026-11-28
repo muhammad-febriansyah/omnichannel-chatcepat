@@ -7,6 +7,9 @@ import { EditButton } from "@/components/app/action-button";
 import { StatusPill, type PillTone } from "@/components/app/status-pill";
 import { deleteUser } from "@/lib/actions";
 import { initials } from "@/lib/format";
+import { useMemo } from "react";
+import { useT } from "@/components/i18n-provider";
+import type { TFn } from "@/lib/i18n/core";
 
 export interface UserRow {
   id: string;
@@ -27,7 +30,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   disabled: { label: "Nonaktif", cls: "text-muted-foreground" },
 };
 
-const columns: ColumnDef<UserRow>[] = [
+const buildColumns = (t: TFn): ColumnDef<UserRow>[] => [
   {
     accessorKey: "name",
     header: "Nama",
@@ -38,7 +41,7 @@ const columns: ColumnDef<UserRow>[] = [
         </div>
         <span className="font-medium">
           {row.original.name}
-          {row.original.isSelf && <span className="ml-1.5 text-xs font-normal text-muted-foreground">(kamu)</span>}
+          {row.original.isSelf && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{t("(kamu)")}</span>}
         </span>
       </div>
     ),
@@ -64,14 +67,14 @@ const columns: ColumnDef<UserRow>[] = [
       return (
         <span className={`inline-flex items-center gap-1.5 text-[12.5px] font-medium ${s.cls}`}>
           <span className={`size-1.5 rounded-full ${row.original.status === "active" ? "bg-success" : row.original.status === "invited" ? "bg-brand-blue" : "bg-muted-foreground"}`} />
-          {s.label}
+          {t(s.label)}
         </span>
       );
     },
   },
   {
     id: "actions",
-    header: () => <span className="sr-only">Aksi</span>,
+    header: () => <span className="sr-only">{t("Aksi")}</span>,
     enableSorting: false,
     cell: ({ row }) => (
       <div className="flex items-center justify-end gap-1.5">
@@ -79,15 +82,15 @@ const columns: ColumnDef<UserRow>[] = [
         {!row.original.isSelf && (
           <DeleteButton
             onConfirm={() => deleteUser(row.original.id)}
-            title="Hapus user?"
+            title={t("Hapus user?")}
             description={
               <>
-                <span className="font-semibold text-foreground">{row.original.name}</span> ({row.original.email}) akan
-                kehilangan akses ke workspace ini.
+                <span className="font-semibold text-foreground">{row.original.name}</span> ({row.original.email}){" "}
+                {t("akan kehilangan akses ke workspace ini.")}
               </>
             }
-            successMessage="User dihapus"
-            triggerLabel="Hapus user"
+            successMessage={t("User dihapus")}
+            triggerLabel={t("Hapus user")}
           />
         )}
       </div>
@@ -96,5 +99,7 @@ const columns: ColumnDef<UserRow>[] = [
 ];
 
 export function UsersTable({ rows }: { rows: UserRow[] }) {
-  return <DataTable columns={columns} data={rows} searchPlaceholder="Cari nama atau email…" emptyMessage="Belum ada anggota tim." />;
+  const t = useT();
+  const columns = useMemo(() => buildColumns(t), [t]);
+  return <DataTable columns={columns} data={rows} searchPlaceholder={t("Cari nama atau email…")} emptyMessage={t("Belum ada anggota tim.")} />;
 }

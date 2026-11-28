@@ -7,9 +7,11 @@ import { channels } from "@/lib/db/schema";
 import { getConversations } from "@/lib/queries";
 import { requireSession } from "@/lib/session";
 import { realtimeToken } from "@/lib/realtime-token";
+import { getT } from "@/lib/i18n/server";
 
 export default async function InboxLayout({ children }: { children: React.ReactNode }) {
   const session = await requireSession();
+  const t = await getT();
   const [rows, accounts] = await Promise.all([
     getConversations(session),
     session.tenantId
@@ -22,7 +24,7 @@ export default async function InboxLayout({ children }: { children: React.ReactN
   ]);
   const items: ConvItem[] = rows.map((c) => ({
     id: c.id,
-    name: c.contact?.name ?? c.contact?.phone ?? "Tanpa Nama",
+    name: c.contact?.name ?? c.contact?.phone ?? t("Tanpa Nama"),
     channelType: c.channel?.type ?? "wa_official",
     channelId: c.channel?.id ?? null,
     channelName: c.channel?.name ?? null,

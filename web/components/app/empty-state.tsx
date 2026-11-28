@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import { tnode } from "@/components/t";
 
 // Empty state seragam: ikon + judul + deskripsi + aksi opsional.
 export function EmptyState({
@@ -22,8 +23,8 @@ export function EmptyState({
       <div className="relative flex size-16 items-center justify-center rounded-2xl bg-brand-blue/10 text-brand-blue ring-1 ring-brand-blue/15 ring-offset-2 ring-offset-card dark:text-brand-light">
         <Icon className="size-7" strokeWidth={1.75} />
       </div>
-      <p className="relative mt-4 text-base font-semibold text-foreground">{title}</p>
-      {description && <p className="relative mt-1.5 max-w-sm px-4 text-sm leading-relaxed text-muted-foreground">{description}</p>}
+      <p className="relative mt-4 text-base font-semibold text-foreground">{tnode(title)}</p>
+      {description && <p className="relative mt-1.5 max-w-sm px-4 text-sm leading-relaxed text-muted-foreground">{tnode(description)}</p>}
       {action && <div className="relative mt-5">{action}</div>}
     </div>
   );

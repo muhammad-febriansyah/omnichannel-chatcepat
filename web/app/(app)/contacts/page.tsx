@@ -7,6 +7,7 @@ import { ContactsTable, type ContactRow } from "@/components/app/contacts-table"
 import { PageHeader } from "@/components/app/page-header";
 import { ActionLink } from "@/components/app/action-link";
 import { Card, CardContent } from "@/components/ui/card";
+import { getT } from "@/lib/i18n/server";
 
 async function load(tenantId: string | null): Promise<ContactRow[]> {
   if (!tenantId) return [];
@@ -32,23 +33,24 @@ async function load(tenantId: string | null): Promise<ContactRow[]> {
 export default async function ContactsPage() {
   const session = await requirePageAbility("contact.view");
   const rows = await load(session.tenantId);
+  const t = await getT();
 
   return (
     <div className="p-6">
       <PageHeader
         icon={Users}
-        title="Kontak"
-        description={`${rows.length} kontak`}
+        title={t("Kontak")}
+        description={t("{n} kontak", { n: rows.length })}
         actions={
           <>
             <ActionLink href="/contacts/acquire" variant="outline">
-              <Link2 className="size-4" /> Akuisisi
+              <Link2 className="size-4" /> {t("Akuisisi")}
             </ActionLink>
             <ActionLink href="/contacts/import" variant="outline">
-              <Upload className="size-4" /> Import
+              <Upload className="size-4" /> {t("Import")}
             </ActionLink>
             <ActionLink href="/contacts/new">
-              <Plus className="size-4" /> Kontak Baru
+              <Plus className="size-4" /> {t("Kontak Baru")}
             </ActionLink>
           </>
         }
