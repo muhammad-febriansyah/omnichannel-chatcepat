@@ -370,3 +370,130 @@ async def assign_conversation(
             tenant_str, conversation_id, handler="agent", assigned_agent_id=str(agent_id)
         )
     return {"assigned_agent_id": str(agent_id), "handler": "agent"}
+
+
+COMMENT_PREFIX = "💬 Komentar: "
+
+
+class CommentReplyError(ValueError):
+    """Comment reply not allowed (not a comment, wrong channel, DM already sent)."""
+
+
+def comment_ref(msg) -> dict | None:
+    """Comment identity of an inbound message, or None if it is not a FB/IG comment.
+
+    New comments carry media={"comment": {...}}; older ones only the body label, with
+    the comment id in provider_message_id."""
+    if msg.direction != "inbound":
+        return None
+    media = msg.media if isinstance(msg.media, dict) else {}
+    ref = media.get("comment") if isinstance(media.get("comment"), dict) else None
+    if ref and ref.get("comment_id"):
+        return {"comment_id": str(ref["comment_id"]), "post_id": ref.get("post_id")}
+    if (msg.body or "").startswith(COMMENT_PREFIX) and msg.provider_message_id:
+        return {"comment_id": msg.provider_message_id, "post_id": None}
+    return None
+
+
+async def send_comment_reply(
+    message_id: uuid.UUID,
+    body: str,
+    mode: str,
+    agent_id: uuid.UUID | None = None,
+    tenant_id: uuid.UUID | None = None,
+    conversation_id: uuid.UUID | None = None,
+) -> dict:
+    """Agent answers a Facebook/Instagram comment from the inbox.
+
+    mode="public": reply under the comment on the post (pages_manage_engagement /
+    instagram_manage_comments). mode="private": one DM to the commenter (private reply,
+    Meta allows one per comment). Neither needs the 24-hour messaging window."""
+    from sqlalchemy import select
+
+    from ..models.message import Message
+
+    if mode not in ("public", "private"):
+        raise CommentReplyError("mode balasan tidak valid")
+    body = body.strip()
+    if not body:
+        raise CommentReplyError("balasan kosong")
+    async with AsyncSessionLocal() as session:
+        async with session.begin():
+            src = await session.get(Message, message_id)
+            if (
+                src is None
+                or (tenant_id is not None and src.tenant_id != tenant_id)
+                # The caller checked access to this conversation; the comment must be in it.
+                or (conversation_id is not None and src.conversation_id != conversation_id)
+            ):
+                raise CommentReplyError(f"pesan {message_id} tidak ada")
+            ref = comment_ref(src)
+            if ref is None:
+                raise CommentReplyError("pesan ini bukan komentar Facebook/Instagram")
+            conv = await conversations.get_with_state(session, src.conversation_id)
+            if conv is None:
+                raise CommentReplyError("percakapan tidak ada")
+            channel = conv.channel
+            contact = conv.contact
+            if channel.type not in ("facebook", "instagram"):
+                raise CommentReplyError("balasan komentar hanya untuk Facebook/Instagram")
+            if mode == "private":
+                sent = await session.scalar(
+                    select(Message.id).where(
+                        Message.tenant_id == conv.tenant_id,
+                        Message.conversation_id == conv.id,
+                        Message.direction == "outbound",
+                        Message.media["comment_reply"]["comment_id"].astext == ref["comment_id"],
+                        Message.media["comment_reply"]["mode"].astext == "private",
+                    )
+                )
+                if sent is not None:
+                    raise CommentReplyError(
+                        "DM untuk komentar ini sudah dikirim. Meta hanya mengizinkan 1 DM per komentar."
+                    )
+            idem = f"agent-comment:{message_id}:{uuid.uuid4().hex}"
+            msg = await messages.add_outbound(
+                session,
+                tenant_id=conv.tenant_id,
+                conversation_id=conv.id,
+                channel_id=channel.id,
+                sender="agent",
+                agent_id=agent_id,
+                body=body,
+                idempotency_key=idem,
+                media={"comment_reply": {**ref, "mode": mode, "source_message_id": str(message_id)}},
+            )
+            conv.handler = "agent"
+            if agent_id is not None:
+                conv.assigned_agent_id = agent_id
+            conv.last_message_at = datetime.now(timezone.utc)
+            conv.last_message_preview = body[:120]
+            tenant_str = str(conv.tenant_id)
+            cmd = OutboundCommand(
+                event_id=uuid.uuid4().hex,
+                idempotency_key=idem,
+                channel_id=channel.id,
+                to=Party(external_id=contact.external_id or contact.phone or "", phone=contact.phone),
+                type=OutboundType.text,
+                body=body,
+                conversation_id=conv.id,
+                comment_id=ref["comment_id"],
+                reply_mode="comment_reply" if mode == "public" else "private_reply",
+            )
+            msg_id = str(msg.id)
+            conv_id = str(conv.id)
+
+        await publish_outbound(cmd.model_dump_json(by_alias=True))
+        await publish_realtime(
+            tenant_str,
+            json.dumps(
+                {
+                    "type": "message.new",
+                    "payload": {
+                        "conversation_id": conv_id,
+                        "message": {"id": msg_id, "direction": "outbound", "sender": "agent", "body": body},
+                    },
+                }
+            ),
+        )
+    return {"message_id": msg_id, "mode": mode}

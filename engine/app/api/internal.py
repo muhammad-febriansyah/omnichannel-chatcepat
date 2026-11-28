@@ -19,6 +19,7 @@ from ..services.conversation import (
     ServiceWindowClosed,
     assign_conversation,
     send_agent_reply,
+    send_comment_reply,
     set_handler,
     set_status,
     start_conversation,
@@ -160,6 +161,38 @@ async def conversation_reply(
         raise HTTPException(status_code=409, detail=str(e)) from e
     except DailyCapReached as e:
         raise HTTPException(status_code=429, detail=str(e)) from e
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    return {"data": result}
+
+
+class CommentReplyIn(BaseModel):
+    body: str
+    mode: str = "public"  # "public" (under the comment) | "private" (one DM)
+    conversation_id: uuid.UUID
+    agent_id: uuid.UUID | None = None
+
+
+@router.post("/messages/{message_id}/comment-reply")
+async def message_comment_reply(
+    message_id: uuid.UUID,
+    payload: CommentReplyIn,
+    x_service_token: str | None = Header(default=None),
+    x_actor_role: str | None = Header(default=None),
+    x_tenant_id: str | None = Header(default=None),
+) -> dict:
+    """Agen balas komentar FB/IG dari inbox (publik / DM). Butuh conversation.takeover."""
+    _auth(x_service_token)
+    _require(x_actor_role, "conversation.takeover")
+    try:
+        result = await send_comment_reply(
+            message_id,
+            payload.body,
+            payload.mode,
+            payload.agent_id,
+            _tenant(x_tenant_id),
+            conversation_id=payload.conversation_id,
+        )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     return {"data": result}

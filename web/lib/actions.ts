@@ -847,6 +847,38 @@ export async function sendReply(
   revalidatePath(`/inbox/${conversationId}`);
 }
 
+// Answer a Facebook/Instagram comment from the inbox: publicly under the comment, or
+// with the one private DM Meta allows per comment. No 24-hour window needed.
+export async function replyToComment(conversationId: string, messageId: string, body: string, mode: "public" | "private") {
+  const session = await requireSession();
+  await assertConvOwned(session, conversationId);
+  if (!/^[0-9a-f-]{36}$/i.test(messageId)) throw userError("Komentar tidak valid");
+  if (mode !== "public" && mode !== "private") throw userError("Jenis balasan tidak valid");
+  if (!body.trim()) throw userError("Tulis balasan dulu");
+  const res = await fetch(`${ENGINE}/messages/${messageId}/comment-reply`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Service-Token": process.env.SERVICE_TOKEN ?? "",
+      "X-Actor-Role": session.role,
+      "X-Tenant-Id": session.tenantId ?? "",
+    },
+    body: JSON.stringify({ body: body.trim().slice(0, 2000), mode, conversation_id: conversationId }),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const raw = await res.text().catch(() => "");
+    let msg = raw;
+    try {
+      msg = (JSON.parse(raw) as { detail?: string }).detail ?? raw;
+    } catch {
+      /* plain text */
+    }
+    throw userError(msg || "Gagal membalas komentar");
+  }
+  revalidatePath(`/inbox/${conversationId}`);
+}
+
 // Mulai percakapan baru ke 1 nomor (compose). Kirim pesan pertama via engine.
 // Return conversationId — navigasi dilakukan client (hindari NEXT_REDIRECT di toast).
 export async function startConversation(input: {

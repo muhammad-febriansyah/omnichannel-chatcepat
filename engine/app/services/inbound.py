@@ -212,7 +212,12 @@ async def handle(inbound: InboundMessage) -> None:
                 msg_type=inbound.type.value,
                 # Comments share the thread with DMs; label them so agents can tell.
                 body=f"💬 Komentar: {inbound.body}" if inbound.comment else inbound.body,
-                media=inbound.media.model_dump() if inbound.media else None,
+                # Comments keep their ids so an agent can answer them from the inbox.
+                media=(
+                    inbound.media.model_dump()
+                    if inbound.media
+                    else {"comment": inbound.comment.model_dump(mode="json")} if inbound.comment else None
+                ),
                 provider_message_id=inbound.provider_message_id,
             )
             now = _now()

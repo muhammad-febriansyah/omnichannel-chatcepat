@@ -13,6 +13,9 @@ import {
   CheckCheck,
   CircleAlert,
   PanelRight,
+  MessageCircle,
+  ExternalLink,
+  Send,
 } from "lucide-react";
 import { Message, MessageContent, MessageGroup } from "@/components/ui/message";
 import { ChatScroll } from "@/components/app/chat-scroll";
@@ -27,23 +30,51 @@ import { requireSession } from "@/lib/session";
 import { can } from "@/lib/rbac";
 import { CHANNEL_META, ChannelType, clock, dayKey, dayLabel, initials, statusLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { getLang } from "@/lib/i18n/server";
+import { makeT, type TFn } from "@/lib/i18n/core";
+import { CommentReplyActions } from "@/components/app/comment-reply";
 
 // Sisa service window (24 jam WA official sejak pesan masuk terakhir).
-function serviceWindow(expiresAt: string | null): { expired: boolean; text: string } {
-  if (!expiresAt) return { expired: true, text: "Lewat 24 jam · perlu template" };
+function serviceWindow(expiresAt: string | null, t: TFn): { expired: boolean; text: string } {
+  if (!expiresAt) return { expired: true, text: t("Lewat 24 jam · perlu template") };
   const ms = new Date(expiresAt).getTime() - Date.now();
-  if (ms <= 0) return { expired: true, text: "Lewat 24 jam · perlu template" };
+  if (ms <= 0) return { expired: true, text: t("Lewat 24 jam · perlu template") };
   const h = Math.floor(ms / 3_600_000);
   const m = Math.floor((ms % 3_600_000) / 60_000);
-  return { expired: false, text: `Window ${h}j ${m}m` };
+  return { expired: false, text: t("Window {h}j {m}m", { h, m }) };
+}
+
+const COMMENT_PREFIX = "💬 Komentar: ";
+
+type CommentRef = { commentId: string; postId: string | null };
+
+// A Facebook/Instagram comment in the thread. New comments carry their ids in media;
+// older ones only the body label (comment id = provider message id).
+function commentOf(m: { direction: string; body: string | null; media: unknown; providerMessageId?: string | null }): CommentRef | null {
+  if (m.direction !== "inbound") return null;
+  const c = (m.media as { comment?: { comment_id?: string; post_id?: string } } | null)?.comment;
+  if (c?.comment_id) return { commentId: c.comment_id, postId: c.post_id ?? null };
+  if (m.body?.startsWith(COMMENT_PREFIX) && m.providerMessageId) return { commentId: m.providerMessageId, postId: null };
+  return null;
+}
+
+// Messenger/Instagram DM window (24 h since the contact's last DM) is closed.
+function windowClosed(expiresAt: string | null): boolean {
+  return !expiresAt || new Date(expiresAt).getTime() <= Date.now();
+}
+
+function commentReplyOf(m: { direction: string; media: unknown }): { commentId: string; mode: "public" | "private" } | null {
+  if (m.direction !== "outbound") return null;
+  const r = (m.media as { comment_reply?: { comment_id?: string; mode?: string } } | null)?.comment_reply;
+  return r?.comment_id ? { commentId: r.comment_id, mode: r.mode === "private" ? "private" : "public" } : null;
 }
 
 // Indikator status kirim pesan keluar (queued→sent→delivered→read, atau failed).
-function MessageStatus({ status }: { status: string }) {
+function MessageStatus({ status, t }: { status: string; t: TFn }) {
   if (status === "failed")
     return (
       <span className="inline-flex items-center gap-0.5 text-danger">
-        <CircleAlert className="size-3" /> Gagal
+        <CircleAlert className="size-3" /> {t("Gagal")}
       </span>
     );
   if (status === "read") return <CheckCheck className="size-3.5 text-[#53bdeb]" />;
@@ -62,12 +93,14 @@ export default async function ThreadPage({
   const { conversationId } = await params;
   const showProfile = (await searchParams).profil === "1";
   const session = await requireSession();
+  const lang = await getLang();
+  const t = makeT(lang);
   const conv = await getConversation(session, conversationId);
   if (!conv) notFound();
   const thread = await getThread(session, conversationId);
   const channelType = (conv.channel?.type ?? "wa_official") as ChannelType;
   const meta = CHANNEL_META[channelType];
-  const name = conv.contact?.name ?? conv.contact?.phone ?? "Tanpa Nama";
+  const name = conv.contact?.name ?? conv.contact?.phone ?? t("Tanpa Nama");
 
   const canAssign = can(session, "conversation.assign");
   let agents: { id: string; name: string }[] = [];
@@ -84,7 +117,12 @@ export default async function ThreadPage({
     }
   }
 
-  const sw = channelType === "wa_official" ? serviceWindow(conv.serviceWindowExpiresAt) : null;
+  const sw = channelType === "wa_official" ? serviceWindow(conv.serviceWindowExpiresAt, t) : null;
+  const isMetaSocial = channelType === "facebook" || channelType === "instagram";
+  // Comments answered with the one allowed private DM.
+  const dmSent = new Set(thread.map((m) => commentReplyOf(m)).filter((r) => r?.mode === "private").map((r) => r!.commentId));
+  const hasComments = isMetaSocial && thread.some((m) => commentOf(m));
+  const metaWindowClosed = isMetaSocial && windowClosed(conv.serviceWindowExpiresAt);
 
   // Kelompokkan pesan per hari (WIB) untuk pemisah tanggal.
   type Msg = (typeof thread)[number];
@@ -93,7 +131,7 @@ export default async function ThreadPage({
     const k = dayKey(m.createdAt);
     const last = groups[groups.length - 1];
     if (last && last.day === k) last.items.push(m);
-    else groups.push({ day: k, label: dayLabel(m.createdAt), items: [m] });
+    else groups.push({ day: k, label: dayLabel(m.createdAt, lang), items: [m] });
   }
 
   return (
@@ -103,7 +141,7 @@ export default async function ThreadPage({
         <div className="flex h-16 items-center gap-3 border-b border-border bg-card px-4 sm:px-5">
           <Link
             href="/inbox"
-            aria-label="Kembali ke daftar"
+            aria-label={t("Kembali ke daftar")}
             className="-ml-1 grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
           >
             <ArrowLeft className="size-5" />
@@ -126,7 +164,7 @@ export default async function ThreadPage({
                     "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold",
                     sw.expired ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700",
                   )}
-                  title="Service window WhatsApp 24 jam"
+                  title={t("Service window WhatsApp 24 jam")}
                 >
                   {sw.expired ? <AlertTriangle className="size-3" /> : <Clock className="size-3" />}
                   {sw.text}
@@ -135,8 +173,8 @@ export default async function ThreadPage({
             </div>
             <div className="truncate text-xs text-muted-foreground">
               {conv.channel?.name ? `${conv.channel.name} · ` : ""}
-              {meta?.label} · {statusLabel(conv.status)}
-              {conv.handler === "agent" && " · ditangani agen"}
+              {meta?.label} · {t(statusLabel(conv.status))}
+              {conv.handler === "agent" && ` · ${t("ditangani agen")}`}
             </div>
           </div>
           <div className="hidden items-center gap-2 md:flex">
@@ -152,7 +190,7 @@ export default async function ThreadPage({
             href={showProfile ? `/inbox/${conversationId}` : `/inbox/${conversationId}?profil=1`}
             scroll={false}
             aria-pressed={showProfile}
-            title={showProfile ? "Sembunyikan profil kontak" : "Lihat profil kontak"}
+            title={showProfile ? t("Sembunyikan profil kontak") : t("Lihat profil kontak")}
             className={cn(
               "hidden size-9 place-items-center rounded-lg transition-colors lg:grid",
               showProfile ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -167,7 +205,7 @@ export default async function ThreadPage({
           {thread.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-sm text-[#667781]">
               <MessageSquare className="size-8 opacity-40" />
-              Belum ada pesan
+              {t("Belum ada pesan")}
             </div>
           ) : (
             groups.map((g) => (
@@ -181,6 +219,9 @@ export default async function ThreadPage({
                   const out = m.direction === "outbound";
                   const prev = g.items[i - 1];
                   const firstOfRun = !prev || prev.direction !== m.direction;
+                  const comment = isMetaSocial ? commentOf(m) : null;
+                  const commentReply = commentReplyOf(m);
+                  const body = comment && m.body?.startsWith(COMMENT_PREFIX) ? m.body.slice(COMMENT_PREFIX.length) : m.body;
                   return (
                     <Message key={m.id} align={out ? "end" : "start"} className={cn(firstOfRun && i > 0 && "mt-2")}>
                       <MessageContent className="max-w-[85%] sm:max-w-[70%] lg:max-w-[62%]">
@@ -193,21 +234,45 @@ export default async function ThreadPage({
                         >
                           {m.sender === "bot" && (
                             <div className="mb-0.5 flex items-center gap-1 text-[11.5px] font-semibold text-[#027eb5] dark:text-[#53bdeb]">
-                              <Bot className="size-3.5" /> Bot otomatis
+                              <Bot className="size-3.5" /> {t("Bot otomatis")}
                             </div>
                           )}
-                          {m.sender === "agent" && out && (
-                            <div className="mb-0.5 text-[11.5px] font-semibold text-[#06cf9c]">Agen</div>
+                          {comment && (
+                            <div className="mb-0.5 flex items-center gap-1 text-[11.5px] font-semibold text-[#e1306c]">
+                              <MessageCircle className="size-3.5" /> {t("Komentar di postingan")}
+                              {comment.postId && channelType === "facebook" && (
+                                <a
+                                  href={`https://www.facebook.com/${comment.postId}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="ml-1 inline-flex items-center gap-0.5 font-medium text-[#027eb5] hover:underline dark:text-[#53bdeb]"
+                                >
+                                  {t("lihat postingan")} <ExternalLink className="size-3" />
+                                </a>
+                              )}
+                            </div>
+                          )}
+                          {commentReply && (
+                            <div className="mb-0.5 flex items-center gap-1 text-[11.5px] font-semibold text-[#06cf9c]">
+                              {commentReply.mode === "public" ? <MessageCircle className="size-3.5" /> : <Send className="size-3.5" />}
+                              {commentReply.mode === "public" ? t("Balasan publik di komentar") : t("DM untuk komentar")}
+                            </div>
+                          )}
+                          {m.sender === "agent" && out && !commentReply && (
+                            <div className="mb-0.5 text-[11.5px] font-semibold text-[#06cf9c]">{t("Agen")}</div>
                           )}
                           <MessageMedia media={m.media as Record<string, unknown> | null} outbound={out} />
-                          {m.body && <span className="whitespace-pre-wrap break-words">{m.body}</span>}
+                          {body && <span className="whitespace-pre-wrap break-words">{body}</span>}
                           {/* spacer keeps the last line clear of the time stamp */}
                           <span className="inline-block w-[64px]" aria-hidden />
                           <span className="absolute bottom-1 right-2 flex items-center gap-1 text-[11px] tabular-nums text-[#667781] dark:text-[#8696a0]">
                             {clock(m.createdAt)}
-                            {out && <MessageStatus status={m.status} />}
+                            {out && <MessageStatus status={m.status} t={t} />}
                           </span>
                         </div>
+                        {comment && (
+                          <CommentReplyActions conversationId={conversationId} messageId={m.id} dmSent={dmSent.has(comment.commentId)} />
+                        )}
                       </MessageContent>
                     </Message>
                   );
@@ -221,8 +286,10 @@ export default async function ThreadPage({
           conversationId={conversationId}
           blockedReason={
             channelType === "wa_official" && sw?.expired
-              ? "WhatsApp resmi: window 24 jam habis, balasan teks bebas akan ditolak."
-              : undefined
+              ? t("WhatsApp resmi: window 24 jam habis, balasan teks bebas akan ditolak.")
+              : hasComments && metaWindowClosed
+                ? t("Kontak ini baru berkomentar, belum mengirim DM. Balas lewat tombol Balas komentar / Balas via DM di bawah komentarnya.")
+                : undefined
           }
         />
       </div>
