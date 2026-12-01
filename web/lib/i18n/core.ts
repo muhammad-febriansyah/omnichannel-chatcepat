@@ -6,7 +6,8 @@ import { EN } from "./en";
 
 export type Lang = "id" | "en";
 export const LANGS: Lang[] = ["id", "en"];
-export const LANG_COOKIE = "cc_lang";
+// Not "cc_lang": that older cookie was host-only, so a browser could hold both.
+export const LANG_COOKIE = "cc_language";
 
 export type TVars = Record<string, string | number>;
 export type TFn = (text: string, vars?: TVars) => string;
