@@ -119,8 +119,15 @@ export default async function ThreadPage({
 
   const sw = channelType === "wa_official" ? serviceWindow(conv.serviceWindowExpiresAt, t) : null;
   const isMetaSocial = channelType === "facebook" || channelType === "instagram";
-  // Comments answered with the one allowed private DM.
-  const dmSent = new Set(thread.map((m) => commentReplyOf(m)).filter((r) => r?.mode === "private").map((r) => r!.commentId));
+  // Comments answered with the one allowed private DM (by an agent or the bot). A DM
+  // Meta refused doesn't count, so the agent can try again.
+  const dmSent = new Set(
+    thread
+      .filter((m) => m.status !== "failed")
+      .map((m) => commentReplyOf(m))
+      .filter((r) => r?.mode === "private")
+      .map((r) => r!.commentId),
+  );
   const hasComments = isMetaSocial && thread.some((m) => commentOf(m));
   const metaWindowClosed = isMetaSocial && windowClosed(conv.serviceWindowExpiresAt);
 

@@ -129,6 +129,24 @@ def comment_replies(replies: list[Reply]) -> list[Reply]:
     return out
 
 
+def bot_reply_media(reply: Reply, inbound: InboundMessage, source_id) -> dict | None:
+    """Media column for a bot reply. A reply to a comment is tagged the same way as an
+    agent's (services.conversation.send_comment_reply), so the inbox labels it and
+    knows the one private DM Meta allows for that comment is used."""
+    if reply.media_url:
+        return {"url": reply.media_url}
+    if reply.mode in ("comment_reply", "private_reply") and inbound.comment is not None:
+        return {
+            "comment_reply": {
+                "comment_id": inbound.comment.comment_id,
+                "post_id": inbound.comment.post_id,
+                "mode": "public" if reply.mode == "comment_reply" else "private",
+                "source_message_id": str(source_id),
+            }
+        }
+    return None
+
+
 async def _publish_outbound(
     channel: Channel,
     contact: Contact,
@@ -291,10 +309,10 @@ async def handle(inbound: InboundMessage) -> None:
                     conversation_id=conv.id,
                     channel_id=channel.id,
                     sender="bot",
-                    body=f"↪ Balas komentar: {reply.text}" if reply.mode == "comment_reply" else reply.text,
+                    body=reply.text,
                     idempotency_key=idem,
                     msg_type="image" if is_media else "text",
-                    media={"url": reply.media_url} if is_media else None,
+                    media=bot_reply_media(reply, inbound, inbound_msg.id),
                 )
                 conv.last_message_at = _now()
                 conv.last_message_preview = _preview(reply.text, "foto" if is_media else "text")

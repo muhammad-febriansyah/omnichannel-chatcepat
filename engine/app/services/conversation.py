@@ -445,6 +445,8 @@ async def send_comment_reply(
                         Message.direction == "outbound",
                         Message.media["comment_reply"]["comment_id"].astext == ref["comment_id"],
                         Message.media["comment_reply"]["mode"].astext == "private",
+                        # Meta refused a failed one, so the comment's DM is still unused.
+                        Message.status != "failed",
                     )
                 )
                 if sent is not None:
