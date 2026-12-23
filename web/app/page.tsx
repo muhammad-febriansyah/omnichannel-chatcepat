@@ -1,53 +1,44 @@
 import { listActivePlans } from "@/lib/billing-actions";
 import { getPublicWebSettings, siteBaseUrl } from "@/lib/web-settings-server";
 import { SiteJsonLd, SiteTracking } from "@/components/landing/site-meta";
-import { ScrollProgress } from "@/components/landing/scroll-progress";
-import { FloatingActions } from "@/components/landing/floating-actions";
-import { Navbar } from "@/components/landing/navbar";
-import { Hero } from "@/components/landing/hero";
-import { TrustStrip } from "@/components/landing/trust-strip";
-import { Features } from "@/components/landing/features";
-import { ProductPreview } from "@/components/landing/product-preview";
-import { UseCases } from "@/components/landing/use-cases";
-import { HowItWorks } from "@/components/landing/how-it-works";
-import { Comparison } from "@/components/landing/comparison";
-import { Pricing } from "@/components/landing/pricing";
-import { Testimonials } from "@/components/landing/testimonials";
-import { Faq } from "@/components/landing/faq";
-import { CtaBand } from "@/components/landing/cta-band";
-import { Footer } from "@/components/landing/footer";
+import { FALLBACK_PLANS, type SamplePlan } from "@/components/landing-samples/content";
+import { LandingSatu } from "@/components/landing-samples/v2/satu";
+
+// The image is built without a database, so a static page would ship without prices.
+export const dynamic = "force-dynamic";
+
+// Without a limit the driver keeps a visitor waiting 30 seconds while the database is down.
+const PLANS_TIMEOUT_MS = 2_000;
+
+async function loadPlans(): Promise<SamplePlan[]> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const rows = await Promise.race([
+      listActivePlans(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("plans timeout")), PLANS_TIMEOUT_MS);
+      }),
+    ]);
+    // Only what the price list shows: these props are sent to the browser.
+    return rows.map(({ id, tier, name, description, priceIdr, period, highlight, features, limits, featureFlags, aiTokensMonthly }) => ({
+      id, tier, name, description, priceIdr, period, highlight, features, limits, featureFlags, aiTokensMonthly,
+    }));
+  } catch {
+    // Landing tetap tampil walau DB tidak tersedia. Harga contoh hanya untuk development.
+    return process.env.NODE_ENV === "development" ? FALLBACK_PLANS : [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export default async function Home() {
-  let plans: Awaited<ReturnType<typeof listActivePlans>> = [];
-  try {
-    plans = await listActivePlans();
-  } catch {
-    // Landing tetap tampil walau DB/pricing tidak tersedia.
-    plans = [];
-  }
-  const ws = await getPublicWebSettings();
+  const [plans, ws] = await Promise.all([loadPlans(), getPublicWebSettings()]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <ScrollProgress />
-      <Navbar logoUrl={ws.logoUrl} siteName={ws.siteName} />
-      <main className="flex-1">
-        <Hero />
-        <TrustStrip />
-        <Features />
-        <ProductPreview />
-        <UseCases />
-        <HowItWorks />
-        <Comparison />
-        <Pricing plans={plans} />
-        <Testimonials />
-        <Faq />
-        <CtaBand />
-      </main>
-      <Footer ws={ws} />
-      <FloatingActions whatsapp={ws.social.whatsapp} siteName={ws.siteName} />
+    <>
+      <LandingSatu ws={ws} plans={plans} />
       <SiteJsonLd ws={ws} baseUrl={siteBaseUrl()} />
       <SiteTracking ws={ws} />
-    </div>
+    </>
   );
 }
