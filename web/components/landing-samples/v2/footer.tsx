@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "framer-motion";
-import { ArrowUp, Clock, Mail, MapPin, MessageCircle, MessageSquareText, Phone, X } from "lucide-react";
+import { ArrowRight, ArrowUp, Clock, Mail, MapPin, MessageCircle, MessageSquareText, Phone, X } from "lucide-react";
 import { BrandLogo } from "@/components/app/brand-logo";
 import { ChannelBadge } from "@/components/app/channel-icon";
 import { SOCIAL_ICONS } from "@/components/app/social-icons";
@@ -16,9 +16,9 @@ import { ring, soft } from "./arts";
 const COLUMNS: [string, [string, string][]][] = [
   ["Fitur", [["#fitur-ai", "AI Agent"], ["#fitur-komentar", "Komentar ke DM"], ["#fitur-alur", "Alur otomatis"], ["#fitur-broadcast", "Broadcast WhatsApp"], ["#keamanan", "Keamanan data"]]],
   ["Cocok untuk", [["#cocok", "Toko online"], ["#cocok", "Kuliner"], ["#cocok", "Klinik dan jasa"]]],
-  ["ChatCepat", [["#cara-kerja", "Cara kerja"], ["#harga", "Harga"], ["#faq", "Pertanyaan umum"], ["/contact", "Hubungi kami"], ["/login", "Masuk"]]],
-  ["Ketentuan", [["/privacy", "Kebijakan privasi"], ["/terms", "Syarat & ketentuan"], ["/data-deletion", "Penghapusan data"]]],
+  ["ChatCepat", [["#cara-kerja", "Cara kerja"], ["#harga", "Harga"], ["#faq", "FAQ"], ["/contact", "Hubungi kami"], ["/login", "Masuk"]]],
 ];
+const LEGAL: [string, string][] = [["/privacy", "Kebijakan privasi"], ["/terms", "Syarat & ketentuan"], ["/data-deletion", "Penghapusan data"]];
 
 /** Each network in its own colour. Instagram matches ChannelBadge. */
 const SOCIAL_TONE: Record<SocialKey, string> = {
@@ -32,8 +32,20 @@ const SOCIAL_TONE: Record<SocialKey, string> = {
   whatsapp: "bg-[#25d366]",
 };
 
-const link = cn("rounded transition-colors hover:text-[#2347fa]", ring);
-const dot = "grid size-10 shrink-0 place-items-center rounded-full bg-[#e3eaff] text-[#2347fa]";
+const link = cn("group rounded transition-colors hover:text-[#2347fa]", ring);
+/** Line drawn from the left while the link is hovered or focused. */
+const line = "bg-linear-to-r from-current to-current bg-[length:0%_1.5px] bg-[position:0_100%] bg-no-repeat pb-0.5 transition-[background-size] duration-300 group-hover:bg-[length:100%_1.5px] group-focus-visible:bg-[length:100%_1.5px] motion-reduce:transition-none";
+const dot = "grid size-9 shrink-0 place-items-center rounded-full bg-[#e3eaff] text-[#2347fa]";
+/** The arrow keeps its space, so nothing moves on hover. */
+function FootLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a href={href} className={cn(link, "inline-flex items-center gap-1.5")}>
+      <span className={line}>{children}</span>
+      <ArrowRight aria-hidden className="size-4 shrink-0 -translate-x-1.5 opacity-0 transition-[transform,opacity] duration-300 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 motion-reduce:transition-none" />
+    </a>
+  );
+}
+
 const ask = (ws: WebSettings) => waLink(ws, `Halo ${ws.siteName}, saya mau tanya tentang produknya`);
 
 export function Footer({ ws }: { ws: WebSettings }) {
@@ -51,37 +63,47 @@ export function Footer({ ws }: { ws: WebSettings }) {
     <footer className="relative mt-10 overflow-hidden rounded-t-[32px] bg-white lg:mt-16 lg:rounded-t-[48px]">
       <span aria-hidden className="absolute inset-0 bg-[radial-gradient(640px_420px_at_0%_0%,#e3eaff,transparent),radial-gradient(700px_420px_at_100%_100%,#e3eaff,transparent)]" />
       <div className="relative mx-auto w-full max-w-[1240px] px-5 pb-28 pt-14 sm:px-8 lg:pb-10 lg:pt-20">
-        <div className="grid gap-x-10 gap-y-12 lg:grid-cols-[1.5fr_2.5fr]">
+        <div className="grid gap-x-12 gap-y-12 xl:grid-cols-[1.1fr_2.9fr]">
           <div>
             <Link href="/" aria-label={`${ws.siteName} beranda`} className={cn("inline-block rounded", ring)}><BrandLogo logoUrl={ws.logoUrl} siteName={ws.siteName} size={34} /></Link>
-            <p className={cn("mt-5 max-w-[38ch] text-pretty", soft)}>{ws.footer.about || ws.description}</p>
-            <ul className="mt-6 grid gap-3">
-              {ways.map(({ Icon, text, href }) => {
-                const row = <><span className={dot}><Icon className="size-[18px]" /></span><span className="min-w-0 break-words font-medium">{text}</span></>;
-                return <li key={text}>{href ? <a href={href} className={cn(link, "flex w-fit items-center gap-3")}>{row}</a> : <p className="flex items-center gap-3">{row}</p>}</li>;
-              })}
-            </ul>
+            <p className={cn("mt-5 max-w-[46ch] text-pretty", soft)}>{ws.footer.about || ws.description}</p>
             {socials.length > 0 && (
-              <ul aria-label="Media sosial" className="mt-7 flex flex-wrap gap-2.5">
+              <ul aria-label="Media sosial" className="mt-6 flex flex-wrap gap-2">
                 {socials.map(({ key, label, href }) => {
                   const Icon = SOCIAL_ICONS[key];
-                  return <li key={key}><a href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className={cn("grid size-11 place-items-center rounded-full text-white transition-opacity hover:opacity-85", SOCIAL_TONE[key], ring)}><Icon className="size-5" /></a></li>;
+                  return <li key={key}><a href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className={cn("grid size-10 place-items-center rounded-full text-white transition-opacity hover:opacity-85", SOCIAL_TONE[key], ring)}><Icon className="size-5" /></a></li>;
                 })}
               </ul>
             )}
           </div>
-          <nav aria-label="Kaki halaman" className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4">
-            {COLUMNS.map(([title, links]) => (
-              <div key={title}>
-                <h2 className="font-semibold">{title}</h2>
-                <ul className={cn("mt-4 grid gap-3 text-[15px] leading-6", soft)}>{links.map(([href, label]) => <li key={label}><a href={href} className={link}>{label}</a></li>)}</ul>
+          <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-3 lg:grid-cols-[1.1fr_0.85fr_0.8fr_1.75fr]">
+            {COLUMNS.map(([title, links], i) => {
+              const last = i === COLUMNS.length - 1;
+              return (
+                <nav key={title} aria-label={title} className={cn(last && "max-md:col-span-2")}>
+                  <h2 className="font-semibold">{title}</h2>
+                  <ul className={cn("mt-4 grid gap-x-6 gap-y-3 text-[15px] leading-6", soft, last && "max-md:grid-cols-2")}>{links.map(([href, label]) => <li key={label}><FootLink href={href}>{label}</FootLink></li>)}</ul>
+                </nav>
+              );
+            })}
+            {ways.length > 0 && (
+              <div className="max-lg:col-span-full">
+                <h2 className="font-semibold">Kontak</h2>
+                <ul className="mt-4 grid gap-3 text-[15px] leading-6 md:max-lg:grid-cols-2">
+                  {ways.map(({ Icon, text, href }) => (
+                    <li key={text} className="flex items-center gap-3">
+                      <span className={dot}><Icon className="size-[17px]" /></span>
+                      <span className="min-w-0 break-words">{href ? <FootLink href={href}>{text}</FootLink> : <span className={soft}>{text}</span>}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-            ))}
-          </nav>
+            )}
+          </div>
         </div>
-        <div className={cn("mt-14 flex flex-wrap gap-x-8 gap-y-2 border-t border-[#dbe3fb] pt-6 text-[15px] lg:pr-24", soft)}>
+        <div className={cn("mt-12 flex flex-wrap items-center gap-x-8 gap-y-3 border-t border-[#dbe3fb] pt-6 text-[15px] leading-6 lg:pr-24", soft)}>
           <p>{copyrightText(ws)}</p>
-          {ws.tagline && <p className="lg:ml-auto">{ws.tagline}</p>}
+          <ul aria-label="Ketentuan" className="flex flex-wrap gap-x-4 gap-y-3 lg:ml-auto">{LEGAL.map(([href, label]) => <li key={href}><FootLink href={href}>{label}</FootLink></li>)}</ul>
         </div>
       </div>
     </footer>
@@ -114,7 +136,7 @@ const row = cn("flex items-center gap-3.5 rounded-2xl p-3 text-left transition-c
 export function FloatingContact({ ws }: { ws: WebSettings }) {
   const [open, setOpen] = useState(false);
   const wa = ask(ws);
-  const line = (title: string, text: string) => <span className="min-w-0"><span className="block text-base font-semibold leading-6">{title}</span><span className={cn("block truncate text-[15px] leading-5", soft)}>{text}</span></span>;
+  const label = (title: string, text: string) => <span className="min-w-0"><span className="block text-base font-semibold leading-6">{title}</span><span className={cn("block truncate text-[15px] leading-5", soft)}>{text}</span></span>;
   return (
     <div className="fixed bottom-4 right-4 z-40 grid justify-items-center gap-3 sm:bottom-6 sm:right-6">
       <ToTop />
@@ -129,9 +151,9 @@ export function FloatingContact({ ws }: { ws: WebSettings }) {
           </div>
           <div className="grid gap-1 p-2">
             {/* The number is set in Admin, Pengaturan website. */}
-            {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className={cn(row, "hover:bg-[#f6f8fe]")}><ChannelBadge type="wa_official" size="lg" className="size-12 rounded-2xl [&>svg]:size-6" />{line("WhatsApp", "Chat dengan tim kami")}</a>}
-            {ws.contact.email && <a href={`mailto:${ws.contact.email}`} className={cn(row, "hover:bg-[#f6f8fe]")}><span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#e3eaff] text-[#2347fa]"><Mail className="size-6" /></span>{line("Email", ws.contact.email)}</a>}
-            <Link href="/contact" className={cn(row, "hover:bg-[#f6f8fe]")}><span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#fff0d1] text-[#a86400]"><MapPin className="size-6" /></span>{line("Halaman kontak", "Semua cara menghubungi kami")}</Link>
+            {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className={cn(row, "hover:bg-[#f6f8fe]")}><ChannelBadge type="wa_official" size="lg" className="size-12 rounded-2xl [&>svg]:size-6" />{label("WhatsApp", "Chat dengan tim kami")}</a>}
+            {ws.contact.email && <a href={`mailto:${ws.contact.email}`} className={cn(row, "hover:bg-[#f6f8fe]")}><span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#e3eaff] text-[#2347fa]"><Mail className="size-6" /></span>{label("Email", ws.contact.email)}</a>}
+            <Link href="/contact" className={cn(row, "hover:bg-[#f6f8fe]")}><span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#fff0d1] text-[#a86400]"><MapPin className="size-6" /></span>{label("Halaman kontak", "Semua cara menghubungi kami")}</Link>
           </div>
         </PopoverContent>
       </Popover>
