@@ -18,7 +18,7 @@ export function FlagID({ className }: { className?: string }) {
 
 export function FlagGB({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 60 30" className={className} aria-hidden>
+    <svg viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice" className={className} aria-hidden>
       <clipPath id="flag-gb-clip">
         <path d="M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z" />
       </clipPath>

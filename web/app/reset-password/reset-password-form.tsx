@@ -1,43 +1,145 @@
 "use client";
 
-import { Input } from "@/components/ui/input";
 import { errorMessage } from "@/lib/action-error";
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, Lock } from "lucide-react";
+import { KeyRound, LogIn, Send } from "lucide-react";
 import { resetPassword } from "@/lib/actions";
+import {
+  AuthBackToLogin,
+  AuthField,
+  AuthNotice,
+  AuthShell,
+  AuthSubmit,
+  authButton,
+  useAuthLang,
+  type AuthBrand,
+} from "@/components/auth/auth-shell";
 
-export default function ResetPasswordForm({ token }: { token: string }) {
+const TX = {
+  ID: {
+    headline: "Satu inbox untuk semua pelanggan",
+    title: "Buat password baru",
+    subtitle: "Gunakan password minimal 6 karakter.",
+    password: "Password baru",
+    pwPh: "Minimal 6 karakter",
+    confirm: "Konfirmasi password",
+    confirmPh: "Ketik ulang password",
+    submit: "Simpan password baru",
+    done: "Password berhasil diubah. Silakan masuk dengan password baru.",
+    signin: "Masuk",
+    noToken: "Link reset tidak lengkap. Minta link baru, lalu buka dari email Anda.",
+    newLink: "Minta link baru",
+    back: "Kembali ke login",
+    help: "Butuh bantuan? Tulis ke",
+    errPw: "Password minimal 6 karakter",
+    errConfirm: "Konfirmasi password tidak sama",
+    errFailed: "Reset password gagal",
+  },
+  EN: {
+    headline: "One inbox for all your customers",
+    title: "Create a new password",
+    subtitle: "Use at least 6 characters.",
+    password: "New password",
+    pwPh: "At least 6 characters",
+    confirm: "Confirm password",
+    confirmPh: "Type it again",
+    submit: "Save new password",
+    done: "Your password has been changed. Sign in with the new password.",
+    signin: "Sign in",
+    noToken: "This reset link is incomplete. Request a new one, then open it from your email.",
+    newLink: "Request a new link",
+    back: "Back to sign in",
+    help: "Need help? Email",
+    errPw: "Password must be at least 6 characters",
+    errConfirm: "The passwords don't match",
+    errFailed: "Password reset failed",
+  },
+} as const;
+
+export default function ResetPasswordForm({ token, initialLang, ...brand }: AuthBrand & { token: string }) {
+  const [lang, setLang] = useAuthLang(initialLang);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [errors, setErrors] = useState<{ password?: "errPw"; confirmation?: "errConfirm" }>({});
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
   const [pending, start] = useTransition();
+  const t = TX[lang];
 
-  function submit(event: React.FormEvent<HTMLFormElement>) {
+  function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (!token || done) return;
     setError("");
-    if (password !== confirmation) {
-      setError("Konfirmasi password tidak sama");
-      return;
-    }
+    const e: typeof errors = {};
+    if (password.length < 6) e.password = "errPw";
+    if (password !== confirmation) e.confirmation = "errConfirm";
+    setErrors(e);
+    if (Object.keys(e).length) return;
     start(async () => {
       try {
         await resetPassword(token, password);
         setDone(true);
       } catch (cause) {
-        setError(errorMessage(cause) ?? "Reset password gagal");
+        setError(errorMessage(cause) ?? t.errFailed);
       }
     });
   }
 
   return (
-    <main className="grid min-h-dvh place-items-center bg-slate-50 px-5 py-10 text-slate-900">
-      <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 shadow-sm sm:p-9">
-        <Link href="/login" className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-slate-900"><ArrowLeft className="size-4" /> Kembali ke login</Link>
-        <div className="mt-8"><h1 className="text-2xl font-bold tracking-tight">Buat password baru</h1><p className="mt-2 text-sm leading-6 text-slate-500">Gunakan password minimal 6 karakter.</p></div>
-        {done ? <div className="mt-7 rounded-lg bg-emerald-50 p-4 text-sm text-emerald-800"><p>Password berhasil diubah.</p><Link href="/login" className="mt-2 inline-block font-semibold underline">Kembali ke login</Link></div> : <form onSubmit={submit} className="mt-7 space-y-5"><div><label className="mb-2 block text-sm font-medium" htmlFor="new-password">Password baru</label><div className="relative"><Lock className="pointer-events-none absolute left-3.5 top-3.5 size-4 text-slate-400" /><Input id="new-password" type="password" required minLength={6} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} className="h-11 w-full border-slate-200 pl-10 pr-3 text-sm" /></div></div><div><label className="mb-2 block text-sm font-medium" htmlFor="confirm-password">Konfirmasi password</label><Input id="confirm-password" type="password" required minLength={6} autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} className="h-11 w-full border-slate-200 text-sm" /></div>{error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}<button type="submit" disabled={pending || !token} className="h-11 w-full rounded-lg bg-[#2547F9] text-sm font-semibold text-white transition hover:bg-[#1d39cc] disabled:cursor-not-allowed disabled:opacity-60">{pending ? "Menyimpan…" : "Simpan password baru"}</button>{!token && <p className="text-sm text-rose-700">Token reset tidak ditemukan. Minta link reset baru.</p>}</form>}
-      </section>
-    </main>
+    <AuthShell {...brand} lang={lang} onLangChange={setLang} help={t.help} headline={t.headline} title={t.title} subtitle={t.subtitle} onSubmit={submit}>
+      {done ? (
+        <>
+          <AuthNotice tone="success">{t.done}</AuthNotice>
+          <Link href="/login" className={authButton}>
+            <LogIn className="size-5" /> {t.signin}
+          </Link>
+        </>
+      ) : !token ? (
+        <>
+          <AuthNotice tone="error">{t.noToken}</AuthNotice>
+          <Link href="/forgot-password" className={authButton}>
+            <Send className="size-5" /> {t.newLink}
+          </Link>
+          <AuthBackToLogin>{t.back}</AuthBackToLogin>
+        </>
+      ) : (
+        <>
+          <AuthField
+            id="password"
+            label={t.password}
+            lang={lang}
+            type="password"
+            autoComplete="new-password"
+            placeholder={t.pwPh}
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setErrors({});
+            }}
+            error={errors.password && t[errors.password]}
+          />
+          <AuthField
+            id="confirmation"
+            label={t.confirm}
+            lang={lang}
+            type="password"
+            autoComplete="new-password"
+            placeholder={t.confirmPh}
+            value={confirmation}
+            onChange={(e) => {
+              setConfirmation(e.target.value);
+              setErrors((s) => ({ ...s, confirmation: undefined }));
+            }}
+            error={errors.confirmation && t[errors.confirmation]}
+          />
+          {error && <AuthNotice tone="error">{error}</AuthNotice>}
+          <AuthSubmit pending={pending} icon={<KeyRound className="size-5" />}>
+            {t.submit}
+          </AuthSubmit>
+          <AuthBackToLogin>{t.back}</AuthBackToLogin>
+        </>
+      )}
+    </AuthShell>
   );
 }

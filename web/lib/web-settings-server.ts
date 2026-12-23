@@ -5,7 +5,14 @@ import { eq } from "drizzle-orm";
 import { db } from "./db";
 import { platformSettings, tenants } from "./db/schema";
 import { getSession } from "./session";
-import { DEFAULT_WEB_SETTINGS, normalizeWebSettings, tenantWebDefaults, type WebSettings } from "./web-settings";
+import {
+  DEFAULT_WEB_SETTINGS,
+  PLATFORM_ICON,
+  PLATFORM_LOGO,
+  normalizeWebSettings,
+  tenantWebDefaults,
+  type WebSettings,
+} from "./web-settings";
 
 // Tag cache branding platform. Disegarkan oleh savePlatformWebSettings (updateTag).
 export const PLATFORM_SETTINGS_TAG = "platform-settings";
@@ -33,11 +40,15 @@ export async function getWebSettingsBySlug(slug: string): Promise<WebSettings> {
   return readTenant(eq(tenants.slug, slug));
 }
 
+async function queryPlatformWebSettings(): Promise<WebSettings> {
+  const row = await db.query.platformSettings.findFirst({ where: eq(platformSettings.id, 1) });
+  return normalizeWebSettings(row?.webSettings);
+}
+
 // Baca langsung dari DB (tanpa cache) — dipakai halaman edit admin supaya selalu segar.
 export async function readPlatformWebSettings(): Promise<WebSettings> {
   try {
-    const row = await db.query.platformSettings.findFirst({ where: eq(platformSettings.id, 1) });
-    return normalizeWebSettings(row?.webSettings);
+    return await queryPlatformWebSettings();
   } catch {
     return DEFAULT_WEB_SETTINGS;
   }
@@ -45,10 +56,44 @@ export async function readPlatformWebSettings(): Promise<WebSettings> {
 
 // Branding publik (landing/login/kontak/legal) untuk pengunjung anonim.
 // Di-cache lintas request; satu baris kecil, berubah hanya saat admin menyimpan.
-export const getPublicWebSettings = unstable_cache(readPlatformWebSettings, ["platform-web-settings"], {
+// Query yang gagal melempar error supaya hasil default tidak ikut tersimpan 1 jam.
+const cachedPlatformWebSettings = unstable_cache(queryPlatformWebSettings, ["platform-web-settings"], {
   tags: [PLATFORM_SETTINGS_TAG],
   revalidate: 3600,
 });
+
+// DB mati: driver postgres menunggu makin lama tiap gagal konek (sampai puluhan detik).
+// Halaman publik menunggu paling lama 3 detik, lalu memakai default selama 30 detik sebelum mencoba lagi.
+const SETTINGS_TIMEOUT_MS = 3_000;
+const SETTINGS_RETRY_MS = 30_000;
+let settingsRetryAt = 0;
+
+async function loadPublicWebSettings(): Promise<WebSettings> {
+  if (Date.now() < settingsRetryAt) return DEFAULT_WEB_SETTINGS;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      cachedPlatformWebSettings(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("platform settings timeout")), SETTINGS_TIMEOUT_MS);
+      }),
+    ]);
+  } catch {
+    settingsRetryAt = Date.now() + SETTINGS_RETRY_MS;
+    return DEFAULT_WEB_SETTINGS;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function getPublicWebSettings(): Promise<WebSettings> {
+  const ws = await loadPublicWebSettings();
+  return {
+    ...ws,
+    logoUrl: ws.logoUrl || PLATFORM_LOGO,
+    faviconUrl: ws.faviconUrl || ws.logoUrl || PLATFORM_ICON,
+  };
+}
 
 // Web settings tenant user yang login (untuk metadata app).
 // Pengunjung publik → branding platform.

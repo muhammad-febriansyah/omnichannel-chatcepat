@@ -1,57 +1,103 @@
 "use client";
 
-import { Input } from "@/components/ui/input";
 import { errorMessage } from "@/lib/action-error";
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, Mail } from "lucide-react";
+import { Send } from "lucide-react";
 import { requestPasswordReset } from "@/lib/actions";
+import { AuthBackToLogin, AuthField, AuthNotice, AuthShell, AuthSubmit, useAuthLang, type AuthBrand } from "@/components/auth/auth-shell";
 
-export default function ForgotPasswordForm() {
+const TX = {
+  ID: {
+    headline: "Satu inbox untuk semua pelanggan",
+    title: "Lupa password?",
+    subtitle: "Masukkan email akun Anda. Kami kirim link untuk membuat password baru.",
+    email: "Email",
+    emailPh: "nama@email.com",
+    submit: "Kirim link reset",
+    sent: "Jika email terdaftar, link reset password dikirim ke email tersebut. Link berlaku 30 menit.",
+    back: "Kembali ke login",
+    help: "Butuh bantuan? Tulis ke",
+    errEmail: "Mohon masukkan email yang valid",
+    errFailed: "Permintaan reset password gagal",
+  },
+  EN: {
+    headline: "One inbox for all your customers",
+    title: "Forgot your password?",
+    subtitle: "Enter your account email. We'll send a link to create a new password.",
+    email: "Email",
+    emailPh: "name@email.com",
+    submit: "Send reset link",
+    sent: "If the email is registered, a reset link has been sent to it. The link is valid for 30 minutes.",
+    back: "Back to sign in",
+    help: "Need help? Email",
+    errEmail: "Please enter a valid email",
+    errFailed: "The password reset request failed",
+  },
+} as const;
+
+export default function ForgotPasswordForm({ initialLang, ...brand }: AuthBrand) {
+  const [lang, setLang] = useAuthLang(initialLang);
   const [email, setEmail] = useState("");
-  const [message, setMessage] = useState("");
+  const [invalid, setInvalid] = useState(false);
+  const [sent, setSent] = useState(false);
   const [resetLink, setResetLink] = useState("");
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
+  const t = TX[lang];
 
-  function submit(event: React.FormEvent<HTMLFormElement>) {
+  function submit(event: React.FormEvent) {
     event.preventDefault();
     setError("");
-    setMessage("");
+    setSent(false);
     setResetLink("");
+    const bad = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+    setInvalid(bad);
+    if (bad) return;
     start(async () => {
       try {
         const result = await requestPasswordReset(email);
-        setMessage("Jika email terdaftar, link reset password dikirim ke email tersebut.");
+        setSent(true);
         if (result.resetToken) setResetLink(`/reset-password?token=${encodeURIComponent(result.resetToken)}`);
       } catch (cause) {
-        setError(errorMessage(cause) ?? "Permintaan reset password gagal");
+        setError(errorMessage(cause) ?? t.errFailed);
       }
     });
   }
 
   return (
-    <main className="grid min-h-dvh place-items-center bg-slate-50 px-5 py-10 text-slate-900">
-      <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 shadow-sm sm:p-9">
-        <Link href="/login" className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-slate-900">
-          <ArrowLeft className="size-4" /> Kembali ke login
-        </Link>
-        <div className="mt-8">
-          <h1 className="text-2xl font-bold tracking-tight">Lupa password?</h1>
-          <p className="mt-2 text-sm leading-6 text-slate-500">Masukkan email akun kamu untuk membuat link reset password.</p>
-        </div>
-        <form onSubmit={submit} className="mt-7 space-y-5">
-          <label className="block text-sm font-medium" htmlFor="reset-email">Email</label>
-          <div className="relative -mt-3">
-            <Mail className="pointer-events-none absolute left-3.5 top-3.5 size-4 text-slate-400" />
-            <Input id="reset-email" type="email" required autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="nama@email.com" className="h-11 w-full border-slate-200 bg-white pl-10 pr-3 text-sm" />
-          </div>
-          {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
-          {message && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{message}</p>}
-          {resetLink && <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900"><p className="font-medium">Development reset link</p><Link href={resetLink} className="mt-1 block break-all text-xs underline">Buka reset password</Link></div>}
-          <button type="submit" disabled={pending} className="h-11 w-full rounded-lg bg-[#2547F9] text-sm font-semibold text-white transition hover:bg-[#1d39cc] disabled:cursor-progress disabled:opacity-60">{pending ? "Membuat link…" : "Kirim link reset"}</button>
-        </form>
-      </section>
-    </main>
+    <AuthShell {...brand} lang={lang} onLangChange={setLang} help={t.help} headline={t.headline} title={t.title} subtitle={t.subtitle} onSubmit={submit}>
+      <AuthField
+        id="email"
+        label={t.email}
+        lang={lang}
+        type="email"
+        autoComplete="email"
+        placeholder={t.emailPh}
+        value={email}
+        onChange={(e) => {
+          setEmail(e.target.value);
+          setInvalid(false);
+        }}
+        error={invalid ? t.errEmail : undefined}
+      />
+
+      {error && <AuthNotice tone="error">{error}</AuthNotice>}
+      {sent && (
+        <AuthNotice tone="success">
+          <p>{t.sent}</p>
+          {resetLink && (
+            <Link href={resetLink} className="mt-1 inline-block font-semibold underline">
+              Development: buka link reset
+            </Link>
+          )}
+        </AuthNotice>
+      )}
+
+      <AuthSubmit pending={pending} icon={<Send className="size-5" />}>
+        {t.submit}
+      </AuthSubmit>
+      <AuthBackToLogin>{t.back}</AuthBackToLogin>
+    </AuthShell>
   );
 }

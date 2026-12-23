@@ -30,7 +30,7 @@ import { gooeyToast } from "@/components/ui/goey-toaster";
 import { SOCIAL_ICONS } from "@/components/app/social-icons";
 import { savePlatformWebSettings } from "@/lib/actions";
 import { errorMessage } from "@/lib/action-error";
-import { copyrightText, extractMapsEmbed, SOCIAL_LABELS, type SocialKey, type WebSettings } from "@/lib/web-settings";
+import { copyrightText, extractMapsEmbed, PLATFORM_ICON, SOCIAL_LABELS, type SocialKey, type WebSettings } from "@/lib/web-settings";
 import { cn } from "@/lib/utils";
 import { AssetUpload } from "./asset-upload";
 import { BrowserTab, GoogleSnippet, MapPreview, PreviewFrame, ShareCard } from "./previews";
@@ -295,7 +295,7 @@ export function PlatformSettingsForm({
 
   const title = v.seo?.title || v.siteName;
   const description = v.seo?.description || v.description;
-  const icon = v.faviconUrl || v.logoUrl;
+  const icon = v.faviconUrl || v.logoUrl || PLATFORM_ICON;
 
   return (
     <form onSubmit={handleSubmit(onValid, onInvalid)} noValidate className="grid gap-6 lg:grid-cols-[208px_minmax(0,1fr)] lg:gap-8">
@@ -390,7 +390,7 @@ export function PlatformSettingsForm({
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,280px)] xl:items-center">
             <AssetUpload
               label="Favicon"
-              hint="Persegi, .png 512×512 atau .ico. Kosong = memakai logo."
+              hint="Persegi, .png 512×512 atau .ico. Kosong = memakai logo, atau ikon bawaan."
               value={v.faviconUrl ?? ""}
               accept="image/png,image/x-icon,image/vnd.microsoft.icon"
               shape="icon"

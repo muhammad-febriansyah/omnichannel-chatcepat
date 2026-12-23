@@ -25,6 +25,10 @@ export interface WebSettings {
   footer: { about: string; copyright: string };
 }
 
+// Static ChatCepat assets (public/), used when the platform has no uploaded logo/favicon or they fail to load.
+export const PLATFORM_LOGO = "/logo.png";
+export const PLATFORM_ICON = "/icon.png";
+
 export type SocialKey = keyof WebSettings["social"];
 
 // Default platform (ChatCepat). Dipakai bila baris platform_settings belum ada / field kosong.
@@ -44,13 +48,15 @@ export const DEFAULT_WEB_SETTINGS: WebSettings = {
     ogImage: "",
     indexable: true,
   },
+  // Same accounts as the live site, so the footer keeps its icons while the database is down.
+  // A field the admin saved as empty stays empty.
   social: {
-    instagram: "",
-    facebook: "",
+    instagram: "https://instagram.com/chatcepat",
+    facebook: "https://facebook.com/chatcepat",
     twitter: "",
-    tiktok: "",
-    youtube: "",
-    linkedin: "",
+    tiktok: "https://tiktok.com/@chatcepat",
+    youtube: "https://youtube.com/@chatcepat",
+    linkedin: "https://linkedin.com/company/chatcepat",
     telegram: "",
     whatsapp: "",
   },

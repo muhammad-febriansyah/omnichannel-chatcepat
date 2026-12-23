@@ -55,7 +55,7 @@ async function gate(req: NextRequest): Promise<NextResponse> {
   const valid = await verifySession(token);
   const path = req.nextUrl.pathname;
   const isAuthPage = path === "/login" || path === "/register";
-  // Publik tanpa login: landing (/), kontak, form opt-in, aset upload, callback Duitku (server-to-server),
+  // Publik tanpa login: landing (/), kontak, lupa/reset password, form opt-in, aset upload, callback Duitku (server-to-server),
   // dan endpoint internal gateway → web (tiap route wajib cek X-Service-Token sendiri).
   const isPublic =
     path === "/" ||
@@ -64,6 +64,8 @@ async function gate(req: NextRequest): Promise<NextResponse> {
     path === "/terms" ||
     path === "/data-deletion" ||
     path === "/contact" ||
+    path === "/forgot-password" ||
+    path === "/reset-password" ||
     path.startsWith("/uploads/") ||
     path.startsWith("/api/duitku/") ||
     path.startsWith("/api/meta/") ||

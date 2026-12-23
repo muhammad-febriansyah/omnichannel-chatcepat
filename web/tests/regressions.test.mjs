@@ -662,3 +662,38 @@ test("meta signed_request: valid signature parses, tampering is rejected", async
   assert.match(code, /^DEL-[0-9A-F]{12}$/);
   assert.equal(code, mod.confirmationCode("123", 1700000000, secret));
 });
+
+test("signed-out visitors can open forgot/reset password but not the dashboard", async () => {
+  const { NextRequest } = require("next/server");
+  const { middleware } = loadTS("middleware.ts", {
+    "@/lib/auth": { SESSION_COOKIE: "s", verifySession: async () => null },
+  });
+  const location = async (p) => (await middleware(new NextRequest(`https://app.test${p}`))).headers.get("location");
+  assert.equal(await location("/forgot-password"), null);
+  assert.equal(await location("/reset-password?token=x"), null);
+  assert.equal(await location("/dashboard"), "https://app.test/login");
+});
+
+test("public branding falls back to static assets fast when the database hangs", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  let queries = 0;
+  let query = () => new Promise(() => {});
+  const { getPublicWebSettings } = loadTS("lib/web-settings-server.ts", {
+    "next/cache": { unstable_cache: (fn) => fn },
+    "./db": { db: { query: { platformSettings: { findFirst: () => (queries++, query()) } } } },
+    "./db/schema": { platformSettings: {}, tenants: {} },
+    "drizzle-orm": { eq: () => null },
+    "./session": {},
+  });
+  const first = getPublicWebSettings();
+  t.mock.timers.tick(3_000);
+  assert.equal((await first).logoUrl, "/logo.png");
+  assert.equal((await getPublicWebSettings()).faviconUrl, "/icon.png");
+  assert.equal(queries, 1, "no new query while the database is known to be down");
+
+  t.mock.timers.tick(30_000);
+  query = async () => ({ webSettings: { logoUrl: "/uploads/a.png" } });
+  const ws = await getPublicWebSettings();
+  assert.equal(ws.logoUrl, "/uploads/a.png");
+  assert.equal(ws.faviconUrl, "/uploads/a.png");
+});
