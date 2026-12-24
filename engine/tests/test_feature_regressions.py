@@ -125,6 +125,19 @@ async def test_message_after_resolve_reopens_the_same_conversation(service_db):
     assert bodies.count("Selamat datang") == 2  # greeted at the start and after reopening only
 
 
+async def test_reopened_conversation_gets_the_fallback_text_again(service_db):
+    factory, _ = service_db
+    _, cid = await seed(factory)
+    await inbound.handle(incoming(cid))
+    async with factory() as session, session.begin():
+        await session.execute(sa.update(Conversation).values(status="resolved"))
+    await inbound.handle(incoming(cid, "halo lagi"))
+    await inbound.handle(incoming(cid, "masih di sini"))
+    async with factory() as session:
+        bodies = (await session.scalars(sa.select(Message.body).where(Message.sender == "bot"))).all()
+    assert len(bodies) == 2  # once at the start, once after reopening, not on every message
+
+
 async def test_broadcast_rechecks_optout_and_serializes_dispatch(service_db):
     factory, sent = service_db
     tid, cid = await seed(factory)

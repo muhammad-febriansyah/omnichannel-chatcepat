@@ -95,6 +95,7 @@ async def decide(
     # The same fixed text on every message looks like a bot (spam signal on WhatsApp)
     # and burns the unofficial daily cap: send it once per conversation per window.
     since = datetime.now(timezone.utc) - timedelta(hours=FALLBACK_REPEAT_HOURS)
-    if await messages.bot_sent_text_since(session, conv.id, text, since):
+    # A conversation reopened after "Selesai" starts over, so it gets the text again.
+    if not getattr(conv, "reopened", False) and await messages.bot_sent_text_since(session, conv.id, text, since):
         return Decision(stop=True)
     return Decision(replies=[text_reply(text)])
