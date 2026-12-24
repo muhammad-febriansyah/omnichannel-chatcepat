@@ -99,6 +99,27 @@ async def test_inbound_with_wrong_channel_type_is_dropped(service_db):
     assert sent.await_count == 0
 
 
+async def test_message_after_resolve_reopens_the_same_conversation(service_db):
+    # A second conversation would list the same customer twice in the inbox.
+    factory, sent = service_db
+    tid, cid = await seed(factory)
+    async with factory() as session, session.begin():
+        session.add(Flow(tenant_id=tid, name="Sapa", trigger="welcome", status="active", definition={"nodes": [
+            {"id": "start", "type": "trigger", "trigger": {"kind": "welcome"}, "next": "hi"},
+            {"id": "hi", "type": "send_text", "text": "Selamat datang", "next": None},
+        ]}))
+    await inbound.handle(incoming(cid))
+    async with factory() as session, session.begin():
+        await session.execute(sa.update(Conversation).values(status="resolved", handler="agent"))
+    await inbound.handle(incoming(cid, "halo lagi"))
+    await inbound.handle(incoming(cid, "masih di sini"))
+    async with factory() as session:
+        conv = (await session.scalars(sa.select(Conversation))).one()
+        assert (conv.status, conv.handler, conv.unread_count) == ("open", "bot", 3)
+        bodies = (await session.scalars(sa.select(Message.body).where(Message.sender == "bot"))).all()
+    assert bodies.count("Selamat datang") == 2  # greeted at the start and after reopening only
+
+
 async def test_broadcast_rechecks_optout_and_serializes_dispatch(service_db):
     factory, sent = service_db
     tid, cid = await seed(factory)

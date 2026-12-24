@@ -74,7 +74,7 @@ def _patch(monkeypatch, *, state=None, flow=None, plan=None):
     return persisted
 
 
-CONV = SimpleNamespace(id=uuid.uuid4(), tenant_id=TENANT)
+CONV = SimpleNamespace(id=uuid.uuid4(), tenant_id=TENANT, reopened=False)
 CONTACT = SimpleNamespace(name="Sari")
 
 

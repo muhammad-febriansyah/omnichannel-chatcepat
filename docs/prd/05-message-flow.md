@@ -9,7 +9,7 @@ Dijalankan engine saat konsumsi `message.inbound`:
 ```
 1. DEDUP        cek messages.provider_message_id — kalau ada, stop (idempoten).
 2. RESOLVE      cari/buat contact (by external_id/phone, per tenant+channel).
-                cari/buat conversation aktif (uq_conv_open).
+                cari/buat conversation (satu per channel+kontak; yang resolved dibuka lagi).
 3. PERSIST      simpan message (direction=inbound, sender=contact).
                 update conversation.last_message_at, unread_count++,
                 service_window_expires_at = now + 24h (kalau wa_official).

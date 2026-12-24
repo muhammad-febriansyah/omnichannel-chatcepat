@@ -8,6 +8,7 @@ from sqlalchemy.orm import joinedload, selectinload
 
 from ..models import Conversation
 from ..rbac import can_view_all_conversations
+from . import states
 
 
 def apply_visibility(stmt: Select, role: str | None, user_id) -> Select:
@@ -23,15 +24,25 @@ async def get_or_create_active(
     channel_id: uuid.UUID,
     contact_id: uuid.UUID,
 ) -> Conversation:
-    """Percakapan aktif (status != resolved) per (channel, contact) — uq_conv_open."""
+    """Satu percakapan per (channel, contact). Yang sudah selesai dibuka lagi, bukan dibuat
+    baru, supaya kontak tidak muncul dua kali di inbox dan riwayatnya tetap utuh."""
     existing = await session.scalar(
-        select(Conversation).where(
-            Conversation.channel_id == channel_id,
-            Conversation.contact_id == contact_id,
-            Conversation.status != "resolved",
+        select(Conversation)
+        .where(Conversation.channel_id == channel_id, Conversation.contact_id == contact_id)
+        .order_by(
+            (Conversation.status != "resolved").desc(),
+            Conversation.last_message_at.desc().nulls_last(),
         )
+        .limit(1)
     )
     if existing is not None:
+        if existing.status == "resolved":
+            # Fresh start: bot answers again, no agent assigned, no half-finished flow.
+            existing.status = "open"
+            existing.handler = "bot"
+            existing.assigned_agent_id = None
+            existing.reopened = True
+            await states.delete(session, existing.id)
         return existing
 
     conv = Conversation(
