@@ -1,18 +1,24 @@
 import Link from "next/link";
 import { AlertTriangle, Clock, ArrowRight } from "lucide-react";
+import { T } from "@/components/t";
 
 // Banner reminder langganan (muncul H-7 s/d berakhir). Data dari session
 // (plan_expires_at). Expired → fitur efektif turun ke Basic (lihat session.ts).
 export function PlanExpiryBanner({
   expiresAt,
   expired,
+  now,
+  trial = false,
 }: {
   expiresAt: string | null;
   expired: boolean;
+  now: number;
+  trial?: boolean;
 }) {
   if (!expiresAt) return null;
-  const daysLeft = Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 86_400_000);
-  if (!expired && daysLeft > 7) return null;
+  const daysLeft = Math.ceil((new Date(expiresAt).getTime() - now) / 86_400_000);
+  // Trial: always show the countdown. Paid: from 7 days before expiry.
+  if (!expired && !trial && daysLeft > 7) return null;
 
   return (
     <div
@@ -28,15 +34,23 @@ export function PlanExpiryBanner({
         <Clock className="size-4 shrink-0" />
       )}
       <span className="font-medium">
-        {expired
-          ? "Langganan berakhir — fitur turun ke paket Basic."
-          : `Langganan habis dalam ${daysLeft} hari.`}
+        {expired ? (
+          trial ? (
+            <T>Masa trial Pro berakhir — fitur turun ke paket Basic.</T>
+          ) : (
+            <T>Langganan berakhir — fitur turun ke paket Basic.</T>
+          )
+        ) : trial ? (
+          <T vars={{ n: daysLeft }}>{"Trial Pro gratis — tersisa {n} hari. Semua fitur Pro aktif."}</T>
+        ) : (
+          <T vars={{ n: daysLeft }}>{"Langganan habis dalam {n} hari."}</T>
+        )}
       </span>
       <Link
         href="/billing"
         className="inline-flex items-center gap-1 font-semibold underline underline-offset-2 hover:no-underline"
       >
-        Perpanjang sekarang <ArrowRight className="size-3.5" />
+        {trial ? <T>Pilih paket</T> : <T>Perpanjang sekarang</T>} <ArrowRight className="size-3.5" />
       </Link>
     </div>
   );

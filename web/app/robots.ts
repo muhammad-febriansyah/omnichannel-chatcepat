@@ -1,9 +1,14 @@
 import type { MetadataRoute } from "next";
+import { getPublicWebSettings, siteBaseUrl } from "@/lib/web-settings-server";
 
-const base = process.env.APP_BASE_URL ?? "http://localhost:3000";
-
-// Izinkan landing + form opt-in publik. Blok semua area app (auth) & API.
-export default function robots(): MetadataRoute.Robots {
+// Izinkan landing + halaman publik. Blok area app (auth) & API.
+// "Tampilkan di mesin pencari" dimatikan di pengaturan → blok semua.
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  const base = siteBaseUrl();
+  const ws = await getPublicWebSettings();
+  if (!ws.seo.indexable) {
+    return { rules: [{ userAgent: "*", disallow: "/" }] };
+  }
   return {
     rules: [
       {

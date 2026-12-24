@@ -1,3 +1,4 @@
+import { userError } from "@/lib/action-error";
 // Facebook/Instagram OAuth + Graph API helper (server-only).
 // Flow: user klik "Login dengan Facebook" → dialog OAuth Meta → callback tukar code
 // jadi user token long-lived → list Page (beserta Page Access Token) → user pilih Page →
@@ -8,6 +9,11 @@
 //   FB_APP_SECRET    — App Secret Meta (fallback META_APP_SECRET)
 //   APP_BASE_URL     — origin publik web (mis. https://www.chatcepat.id)
 //   NEXTAUTH_SECRET  — dipakai menandatangani state OAuth (anti-CSRF)
+//
+// ENV opsional (Facebook Login for Business / Unified login):
+//   FB_LOGIN_CONFIG_ID — Configuration ID (token type: User access token). Bila diisi,
+//                        dialog login memakai config_id, bukan daftar scope.
+//   IG_LOGIN_CONFIG_ID — config khusus Instagram (default: FB_LOGIN_CONFIG_ID).
 
 import { SignJWT, jwtVerify } from "jose";
 
@@ -17,15 +23,20 @@ export const FB_OAUTH_COOKIE = "cc_fb_oauth";
 const GRAPH = `https://graph.facebook.com/${GRAPH_VERSION}`;
 
 // Webhook field yang di-subscribe per Page. Sinkron dgn yang di-handle gateway
-// (handleMessenger) + dashboard Meta. messages = pesan masuk (wajib).
-const SUBSCRIBED_FIELDS = "messages,messaging_postbacks,message_deliveries,message_reads";
+// (handleMessenger) + dashboard Meta. messages = pesan masuk (wajib); feed = komentar
+// postingan Page (pemicu "Komentar" di Automation). Komentar Instagram diatur di
+// App Dashboard → Webhooks → Instagram → field "comments".
+const SUBSCRIBED_FIELDS = "messages,messaging_postbacks,message_deliveries,message_reads,feed";
 
 // Scope OAuth minimal per platform. pages_show_list + pages_messaging wajib;
 // pages_manage_metadata untuk subscribe webhook; pages_read_engagement untuk profil.
+// Balas komentar: pages_read_user_content + pages_manage_engagement (FB),
+// instagram_manage_comments (IG).
 const SCOPES: Record<"facebook" | "instagram", string> = {
-  facebook: "pages_show_list,pages_messaging,pages_manage_metadata,pages_read_engagement",
+  facebook:
+    "pages_show_list,pages_messaging,pages_manage_metadata,pages_read_engagement,pages_read_user_content,pages_manage_engagement",
   instagram:
-    "pages_show_list,pages_manage_metadata,instagram_basic,instagram_manage_messages,pages_messaging",
+    "pages_show_list,pages_manage_metadata,pages_read_engagement,instagram_basic,instagram_manage_messages,instagram_manage_comments,pages_messaging",
 };
 
 export type MetaPlatform = "facebook" | "instagram";
@@ -38,14 +49,14 @@ export interface FbPage {
 }
 
 function appId(): string {
-  const v = process.env.FB_APP_ID ?? process.env.META_APP_ID;
-  if (!v) throw new Error("FB_APP_ID belum di-set");
+  const v = process.env.FB_APP_ID || process.env.META_APP_ID;
+  if (!v) throw userError("FB_APP_ID belum di-set");
   return v;
 }
 
 function appSecret(): string {
-  const v = process.env.FB_APP_SECRET ?? process.env.META_APP_SECRET;
-  if (!v) throw new Error("FB_APP_SECRET belum di-set");
+  const v = process.env.FB_APP_SECRET || process.env.META_APP_SECRET;
+  if (!v) throw userError("FB_APP_SECRET belum di-set");
   return v;
 }
 
@@ -68,7 +79,7 @@ export function appUrl(path: string): string {
 function stateSecret(): Uint8Array {
   const s = process.env.NEXTAUTH_SECRET;
   if (!s) {
-    if (process.env.NODE_ENV === "production") throw new Error("NEXTAUTH_SECRET wajib di production");
+    if (process.env.NODE_ENV === "production") throw userError("NEXTAUTH_SECRET wajib di production");
     return new TextEncoder().encode("dev-secret-change-me-in-production");
   }
   return new TextEncoder().encode(s);
@@ -125,12 +136,23 @@ export async function verifyOAuthSession(
 
 // --- OAuth dialog ---
 
+// Configuration ID from App Dashboard → Facebook Login for Business → Configurations.
+// It must use "User access token": the callback lists the user's Pages (/me/accounts).
+export function loginConfigId(platform: MetaPlatform): string | null {
+  const v = (platform === "instagram" ? process.env.IG_LOGIN_CONFIG_ID : undefined) || process.env.FB_LOGIN_CONFIG_ID;
+  return v?.trim() || null;
+}
+
 export function authDialogUrl(state: string, platform: MetaPlatform): string {
   const u = new URL(`https://www.facebook.com/${GRAPH_VERSION}/dialog/oauth`);
   u.searchParams.set("client_id", appId());
   u.searchParams.set("redirect_uri", redirectUri());
   u.searchParams.set("state", state);
-  u.searchParams.set("scope", SCOPES[platform]);
+  // Facebook Login for Business takes its permissions from the configuration;
+  // without one, fall back to the classic scope list.
+  const configId = loginConfigId(platform);
+  if (configId) u.searchParams.set("config_id", configId);
+  else u.searchParams.set("scope", SCOPES[platform]);
   u.searchParams.set("response_type", "code");
   return u.toString();
 }
@@ -145,7 +167,7 @@ async function graphError(res: Response): Promise<never> {
   } catch {
     /* non-JSON */
   }
-  throw new Error(`Graph API: ${msg}`);
+  throw userError(`Graph API: ${msg}`);
 }
 
 // Tukar code → token user short-lived → long-lived (page token turunannya jadi non-expiring).
@@ -191,14 +213,45 @@ export async function listPages(userToken: string): Promise<FbPage[]> {
 
 // IG Business Account ID yang ter-link ke Page (null kalau Page tak punya IG Professional).
 // Dipakai sbg external_id channel instagram — resolver gateway match pakai id ini.
-export async function getInstagramAccount(pageId: string, pageToken: string): Promise<string | null> {
-  const url = new URL(`${GRAPH}/${pageId}`);
-  url.searchParams.set("fields", "instagram_business_account{id}");
+// Validate a Page access token and read the Page's name (manual connect).
+export async function getPageInfo(pageId: string, pageToken: string): Promise<{ id: string; name: string }> {
+  const url = new URL(`${GRAPH}/${encodeURIComponent(pageId)}`);
+  url.searchParams.set("fields", "id,name");
   url.searchParams.set("access_token", pageToken);
   const res = await fetch(url, { cache: "no-store" });
   if (!res.ok) await graphError(res);
-  const j = (await res.json()) as { instagram_business_account?: { id?: string } };
-  return j.instagram_business_account?.id ?? null;
+  const j = (await res.json()) as { id?: string; name?: string };
+  if (!j.id) throw userError("Page tidak ditemukan untuk token ini");
+  return { id: j.id, name: j.name ?? "" };
+}
+
+export async function getInstagramAccount(pageId: string, pageToken: string): Promise<string | null> {
+  const url = new URL(`${GRAPH}/${pageId}`);
+  // Some Pages expose the linked account only as connected_instagram_account.
+  url.searchParams.set("fields", "instagram_business_account{id},connected_instagram_account{id}");
+  url.searchParams.set("access_token", pageToken);
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) await graphError(res);
+  const j = (await res.json()) as { instagram_business_account?: { id?: string }; connected_instagram_account?: { id?: string } };
+  return j.instagram_business_account?.id ?? j.connected_instagram_account?.id ?? null;
+}
+
+export type InstagramProfile = { id: string; username: string | null; name: string | null; picture: string | null };
+
+// Instagram professional account linked to a Page, with what the picker shows
+// (username + avatar). null = the Page has no linked Instagram account.
+export async function getInstagramProfile(pageId: string, pageToken: string): Promise<InstagramProfile | null> {
+  const url = new URL(`${GRAPH}/${pageId}`);
+  const f = "{id,username,name,profile_picture_url}";
+  url.searchParams.set("fields", `instagram_business_account${f},connected_instagram_account${f}`);
+  url.searchParams.set("access_token", pageToken);
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) await graphError(res);
+  type Ig = { id?: string; username?: string; name?: string; profile_picture_url?: string };
+  const j = (await res.json()) as { instagram_business_account?: Ig; connected_instagram_account?: Ig };
+  const ig = j.instagram_business_account?.id ? j.instagram_business_account : j.connected_instagram_account;
+  if (!ig?.id) return null;
+  return { id: ig.id, username: ig.username ?? null, name: ig.name ?? null, picture: ig.profile_picture_url ?? null };
 }
 
 // Subscribe app ke webhook Page → pesan masuk mulai dikirim ke callback gateway.

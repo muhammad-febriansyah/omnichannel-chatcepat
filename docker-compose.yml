@@ -5,7 +5,7 @@ services:
       POSTGRES_USER: chatcepat
       POSTGRES_PASSWORD: chatcepat
       POSTGRES_DB: chatcepat
-    ports: ["5432:5432"]
+    ports: ["127.0.0.1:5432:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U chatcepat"]
@@ -15,7 +15,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    ports: ["6379:6379"]
+    ports: ["127.0.0.1:6379:6379"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -28,7 +28,7 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]
     volumes: ["./engine:/app"]
     command: >
       sh -c "alembic upgrade head &&
@@ -67,20 +67,78 @@ services:
     volumes: ["./engine:/app"]
     command: "python -m app.consumers.status_consumer"
 
+  engine-notifications:
+    build: ./engine
+    env_file: .env
+    depends_on:
+      engine: { condition: service_started }
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    volumes: ["./engine:/app"]
+    command: "python -m app.consumers.notification_worker"
+    restart: unless-stopped
+
   gateway:
     build: ./gateway
     env_file: .env
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
-    ports: ["8080:8080"]
+    ports: ["127.0.0.1:8080:8080"]
+    volumes:
+      - "./storage/browser:/app/storage/browser"
+
+  social-worker:
+    build: ./gateway
+    env_file: .env
+    depends_on:
+      engine: { condition: service_started }
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    volumes:
+      - "./storage/browser:/app/storage/browser"
+    entrypoint: ["/bin/social-worker"]
+    restart: unless-stopped
+
+  social-scanner:
+    build: ./gateway
+    env_file: .env
+    depends_on:
+      engine: { condition: service_started }
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    volumes:
+      - "./storage/browser:/app/storage/browser"
+    entrypoint: ["/bin/social-scanner"]
+    restart: unless-stopped
+
+  # Asynq consumer: automation.process → normalize → rule evaluation → action.
+  # It uses the same Go image as the API but runs with APP_ROLE=worker.
+  backend-worker:
+    build: ./gateway
+    env_file: .env
+    environment:
+      APP_ROLE: worker
+      APP_ENV: development
+    depends_on:
+      engine: { condition: service_started }
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
 
   web:
-    build: ./web
+    build:
+      context: ./web
+      args:
+        NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:-ws://localhost:8080/ws}
+        NEXT_PUBLIC_FB_APP_ID: ${NEXT_PUBLIC_FB_APP_ID:-}
+        NEXT_PUBLIC_WA_CONFIG_ID: ${NEXT_PUBLIC_WA_CONFIG_ID:-}
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
     env_file: .env
     depends_on: [engine]
     ports: ["3000:3000"]
     volumes: ["./web:/app", "/app/node_modules", "uploads:/data/uploads"]
+    entrypoint: [] # dev: skip the production entrypoint (source is bind-mounted)
     command: "npm run dev"
 
 volumes:

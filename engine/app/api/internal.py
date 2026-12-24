@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
+import hmac
 import uuid
 
+import httpx
+
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..config import SERVICE_TOKEN
 from ..rbac import PermissionDenied, require
@@ -15,16 +19,42 @@ from ..services.conversation import (
     ServiceWindowClosed,
     assign_conversation,
     send_agent_reply,
+    send_comment_reply,
     set_handler,
     set_status,
     start_conversation,
 )
+from ..services.notifications import send_welcome_notification
 
 router = APIRouter(prefix="/internal/v1")
 
 
+class PasswordResetNotificationIn(BaseModel):
+    user_id: uuid.UUID
+    token: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+@router.post("/notifications/password-reset")
+async def notification_password_reset(payload: PasswordResetNotificationIn, x_service_token: str | None = Header(default=None)) -> dict:
+    _auth(x_service_token)
+    from ..db import AsyncSessionLocal
+    from ..models import User
+    from ..services.mailketing import MailketingError, password_reset_email, send_email
+
+    async with AsyncSessionLocal() as session:
+        user = await session.get(User, payload.user_id)
+        if user is None or user.status != "active":
+            return {"sent": False}
+        subject, content = password_reset_email(name=user.name, token=payload.token)
+        try:
+            await send_email(recipient=user.email, subject=subject, content=content)
+        except MailketingError as exc:
+            raise HTTPException(status_code=503, detail="Layanan email reset belum tersedia") from exc
+    return {"sent": True}
+
+
 def _auth(token: str | None) -> None:
-    if not token or token != SERVICE_TOKEN:
+    if not token or not hmac.compare_digest(token.encode(), SERVICE_TOKEN.encode()):
         raise HTTPException(status_code=401, detail="service token tidak valid")
 
 
@@ -44,6 +74,33 @@ def _tenant(x_tenant_id: str | None) -> uuid.UUID:
         return uuid.UUID(x_tenant_id)
     except ValueError as e:
         raise HTTPException(status_code=400, detail="X-Tenant-Id invalid") from e
+
+
+class WelcomeNotificationIn(BaseModel):
+    tenant_id: uuid.UUID
+    user_id: uuid.UUID
+    recipient: str
+    name: str
+    business: str
+
+
+@router.post("/notifications/welcome")
+async def notification_welcome(
+    payload: WelcomeNotificationIn,
+    background: BackgroundTasks,
+    x_service_token: str | None = Header(default=None),
+) -> dict:
+    """Queue welcome email after a successful self-signup."""
+    _auth(x_service_token)
+    background.add_task(
+        send_welcome_notification,
+        tenant_id=payload.tenant_id,
+        user_id=payload.user_id,
+        recipient=payload.recipient,
+        name=payload.name,
+        business=payload.business,
+    )
+    return {"queued": True}
 
 
 @router.post("/broadcasts/{broadcast_id}/run")
@@ -67,9 +124,16 @@ async def broadcasts_run(
     return {"data": result}
 
 
+class ReplyMediaIn(BaseModel):
+    url: str  # /uploads/<tenant>/chat/<file> (web upload)
+    mime: str
+    filename: str | None = None
+
+
 class ReplyIn(BaseModel):
-    body: str
+    body: str = ""
     agent_id: uuid.UUID | None = None
+    media: ReplyMediaIn | None = None
 
 
 @router.post("/conversations/{conversation_id}/reply")
@@ -83,16 +147,52 @@ async def conversation_reply(
     """Agen balas percakapan (takeover + kirim). Butuh conversation.takeover."""
     _auth(x_service_token)
     _require(x_actor_role, "conversation.takeover")
-    if not payload.body.strip():
+    if not payload.body.strip() and payload.media is None:
         raise HTTPException(status_code=422, detail="pesan kosong")
     try:
         result = await send_agent_reply(
-            conversation_id, payload.body.strip(), payload.agent_id, _tenant(x_tenant_id)
+            conversation_id,
+            payload.body.strip(),
+            payload.agent_id,
+            _tenant(x_tenant_id),
+            media=payload.media.model_dump() if payload.media else None,
         )
     except ServiceWindowClosed as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
     except DailyCapReached as e:
         raise HTTPException(status_code=429, detail=str(e)) from e
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    return {"data": result}
+
+
+class CommentReplyIn(BaseModel):
+    body: str
+    mode: str = "public"  # "public" (under the comment) | "private" (one DM)
+    conversation_id: uuid.UUID
+    agent_id: uuid.UUID | None = None
+
+
+@router.post("/messages/{message_id}/comment-reply")
+async def message_comment_reply(
+    message_id: uuid.UUID,
+    payload: CommentReplyIn,
+    x_service_token: str | None = Header(default=None),
+    x_actor_role: str | None = Header(default=None),
+    x_tenant_id: str | None = Header(default=None),
+) -> dict:
+    """Agen balas komentar FB/IG dari inbox (publik / DM). Butuh conversation.takeover."""
+    _auth(x_service_token)
+    _require(x_actor_role, "conversation.takeover")
+    try:
+        result = await send_comment_reply(
+            message_id,
+            payload.body,
+            payload.mode,
+            payload.agent_id,
+            _tenant(x_tenant_id),
+            conversation_id=payload.conversation_id,
+        )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     return {"data": result}
@@ -218,6 +318,12 @@ async def knowledge_create(
     """Buat dokumen KB + ingest (chunk + embed). Butuh knowledge.manage."""
     _auth(x_service_token)
     _require(x_actor_role, "knowledge.manage")
+    data = await _create_knowledge_doc(payload.tenant_id, payload.title, payload.source_type, payload.text)
+    return {"data": {"document_id": data["document_id"], "chunks": data["chunks"]}}
+
+
+async def _create_knowledge_doc(tenant_id: uuid.UUID, title: str, source_type: str, text: str, meta: dict | None = None) -> dict:
+    """Document row + ingest (chunk + embed) — shared by text, file and URL sources."""
     from ..ai.ingest import ingest
     from ..db import AsyncSessionLocal
     from ..models import KnowledgeDocument
@@ -225,20 +331,109 @@ async def knowledge_create(
     async with AsyncSessionLocal() as session:
         async with session.begin():
             doc = KnowledgeDocument(
-                tenant_id=payload.tenant_id,
-                source_type=payload.source_type,
-                title=payload.title,
+                tenant_id=tenant_id,
+                source_type=source_type,
+                title=title[:120],
                 status="processing",
+                meta=meta or {},
             )
             session.add(doc)
             await session.flush()
             doc_id = doc.id
         async with session.begin():
             try:
-                n = await ingest(session, doc_id, payload.text)
+                n = await ingest(session, doc_id, text)
             except RuntimeError as e:
                 raise HTTPException(status_code=400, detail=str(e)) from e
-    return {"data": {"document_id": str(doc_id), "chunks": n}}
+    return {"document_id": str(doc_id), "chunks": n, "chars": len(text)}
+
+
+def _b64(content: str) -> bytes:
+    import base64
+    import binascii
+
+    try:
+        return base64.b64decode(content, validate=True)
+    except (binascii.Error, ValueError) as e:
+        raise HTTPException(status_code=400, detail="file tidak valid") from e
+
+
+class KnowledgeFileIn(BaseModel):
+    tenant_id: uuid.UUID
+    title: str
+    filename: str
+    content_b64: str
+
+
+@router.post("/knowledge/file")
+async def knowledge_from_file(
+    payload: KnowledgeFileIn,
+    x_service_token: str | None = Header(default=None),
+    x_actor_role: str | None = Header(default=None),
+) -> dict:
+    """PDF / Word / TXT → knowledge document. Needs knowledge.manage."""
+    _auth(x_service_token)
+    _require(x_actor_role, "knowledge.manage")
+    from ..ai.extract import ExtractError, extract_file
+
+    try:
+        text = extract_file(payload.filename, _b64(payload.content_b64))
+    except ExtractError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    title = payload.title.strip() or payload.filename
+    data = await _create_knowledge_doc(payload.tenant_id, title, "file", text, {"filename": payload.filename[:200]})
+    return {"data": data}
+
+
+class KnowledgeUrlIn(BaseModel):
+    tenant_id: uuid.UUID
+    url: str
+    title: str | None = None
+
+
+@router.post("/knowledge/url")
+async def knowledge_from_url(
+    payload: KnowledgeUrlIn,
+    x_service_token: str | None = Header(default=None),
+    x_actor_role: str | None = Header(default=None),
+) -> dict:
+    """One public web page → knowledge document (SSRF-guarded fetch). knowledge.manage."""
+    _auth(x_service_token)
+    _require(x_actor_role, "knowledge.manage")
+    from ..ai.extract import ExtractError, fetch_url_text
+
+    try:
+        page_title, text = await fetch_url_text(payload.url)
+    except ExtractError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    except httpx.HTTPError as e:
+        raise HTTPException(status_code=400, detail="Website tidak bisa diakses") from e
+    title = (payload.title or "").strip() or page_title or payload.url
+    data = await _create_knowledge_doc(payload.tenant_id, title, "url", text, {"url": payload.url[:500]})
+    return {"data": data}
+
+
+class TableIn(BaseModel):
+    filename: str
+    content_b64: str
+    purpose: str  # "products" | "faqs"
+
+
+@router.post("/files/table")
+async def parse_table_file(
+    payload: TableIn,
+    x_service_token: str | None = Header(default=None),
+    x_actor_role: str | None = Header(default=None),
+) -> dict:
+    """CSV / Excel → {columns, rows}; the web app maps and writes them."""
+    _auth(x_service_token)
+    _require(x_actor_role, "product.manage" if payload.purpose == "products" else "knowledge.manage")
+    from ..ai.extract import ExtractError, parse_table
+
+    try:
+        return {"data": parse_table(payload.filename, _b64(payload.content_b64))}
+    except ExtractError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
 
 @router.delete("/knowledge/{document_id}")
@@ -270,11 +465,13 @@ async def knowledge_delete(
     return {"data": {"deleted": str(document_id)}}
 
 
-# --- AI agent preview (06) ---
+# --- AI agent simulator (06) ---
 class PreviewIn(BaseModel):
     tenant_id: uuid.UUID
     message: str
-    persona: str | None = None
+    persona: str | None = None  # legacy single-persona preview
+    agent: dict | None = None  # unsaved agent form values (AgentSpec fields)
+    tones: list[str] | None = None  # answer once per tone to compare styles
 
 
 @router.post("/ai-agent/preview")
@@ -283,38 +480,68 @@ async def ai_preview(
     x_service_token: str | None = Header(default=None),
     x_actor_role: str | None = Header(default=None),
 ) -> dict:
-    """Uji jawaban AI agent (RAG + LLM). Butuh knowledge.manage."""
+    """Try an agent (style + knowledge + promos) without saving. Needs knowledge.manage."""
     _auth(x_service_token)
     _require(x_actor_role, "knowledge.manage")
-    from ..ai import rag
-    from ..ai.agent import DEFAULT_PERSONA
-    from ..ai.llm import get_provider
+    from dataclasses import replace
+
+    from ..ai import registry
+    from ..ai.agent import build_system_prompt
+    from ..ai.llm import run_chat
+    from ..ai.styles import TONE_GUIDE, AgentSpec
     from ..db import AsyncSessionLocal
+    from ..repositories import ai_billing
 
-    provider = get_provider()
-    if provider is None:
-        return {"data": {"enabled": False, "answer": None}}
+    message = payload.message.strip()[:1000]
+    if not message:
+        raise HTTPException(status_code=400, detail="pesan kosong")
+    spec = AgentSpec.from_dict(payload.agent) if payload.agent else AgentSpec(role="sales", instructions=payload.persona)
+    tones = [t for t in (payload.tones or []) if t in TONE_GUIDE][:4] or [spec.tone]
 
-    kb = ""
-    try:
-        vec = await provider.embed(payload.message)
-        async with AsyncSessionLocal() as session:
-            chunks = await rag.retrieve(session, payload.tenant_id, vec, 5)
-        kb = "\n\n".join(c.content for c in chunks)
-    except NotImplementedError:
-        pass
+    async with AsyncSessionLocal() as session, session.begin():
+        model = await registry.resolve(session, "simulator")
+        if model is None:
+            return {"data": {"enabled": False, "answer": None, "answers": []}}
+        if await ai_billing.remaining(session, payload.tenant_id) <= 0:
+            return {"data": {"enabled": True, "quota_exceeded": True, "answer": None, "answers": []}}
+        # Prompts need the DB (sequential); the LLM calls run in parallel; then charge.
+        prompts = []
+        for tone in tones:
+            prompts.append(await build_system_prompt(session, payload.tenant_id, replace(spec, tone=tone), message))
+        results = await asyncio.gather(*(run_chat(model.provider, system, message) for system, _ in prompts))
+        for r in results:
+            await ai_billing.charge(
+                session,
+                payload.tenant_id,
+                feature="simulator",
+                model=model.model,
+                input_tokens=r.input_tokens,
+                output_tokens=r.output_tokens,
+                input_mult=model.input_mult,
+                output_mult=model.output_mult,
+            )
+    from ..ai.agent import strip_unknown_marker
 
-    system = payload.persona or DEFAULT_PERSONA
-    if kb:
-        system += f"\n\nPengetahuan (jawab hanya dari sini):\n{kb}"
-    answer = await provider.complete(system, payload.message)
-    return {"data": {"enabled": True, "answer": answer, "kb_used": bool(kb)}}
+    replies = [strip_unknown_marker(r.text or "")[0] for r in results]
+    sources = prompts[0][1] if prompts else []
+    answers = [{"tone": t, "answer": (r or "").strip()} for t, r in zip(tones, replies)]
+    return {
+        "data": {
+            "enabled": True,
+            "answer": answers[0]["answer"],
+            "answers": answers,
+            "kb_used": any(s for s in sources if not s.startswith("Info bisnis")),
+            "sources": sources,
+        }
+    }
 
 
 @router.get("/ai-agent/status")
 async def ai_status(x_service_token: str | None = Header(default=None)) -> dict:
     """Status AI: apakah LLM provider terkonfigurasi (env engine). Untuk indikator UI."""
     _auth(x_service_token)
-    from ..ai.llm import get_provider
+    from ..ai import registry
+    from ..db import AsyncSessionLocal
 
-    return {"data": {"enabled": get_provider() is not None}}
+    async with AsyncSessionLocal() as session:
+        return {"data": {"enabled": await registry.resolve(session, "flow_reply") is not None}}

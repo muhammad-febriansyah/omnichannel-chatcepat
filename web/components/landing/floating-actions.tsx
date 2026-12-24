@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUp } from "lucide-react";
 
 // FAB kanan-bawah: tombol WhatsApp (redirect wa.me) + tombol naik ke atas (muncul saat scroll).
-export function FloatingActions({ whatsapp }: { whatsapp?: string | null }) {
+export function FloatingActions({ whatsapp, siteName }: { whatsapp?: string | null; siteName?: string | null }) {
   const [show, setShow] = useState(false);
 
   useEffect(() => {
@@ -15,10 +15,11 @@ export function FloatingActions({ whatsapp }: { whatsapp?: string | null }) {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const num = (whatsapp ?? "").replace(/\D/g, "");
-  const waHref = num
-    ? `https://wa.me/${num}?text=${encodeURIComponent("Halo ChatCepat, saya mau tanya tentang produknya 🙏")}`
-    : null;
+  // Nomor + nama brand dari pengaturan website. 0812… → 62812… (format wa.me).
+  const digits = (whatsapp ?? "").replace(/\D/g, "");
+  const num = digits.startsWith("0") ? `62${digits.slice(1)}` : digits;
+  const greeting = `Halo ${siteName || "ChatCepat"}, saya mau tanya tentang produknya 🙏`;
+  const waHref = num ? `https://wa.me/${num}?text=${encodeURIComponent(greeting)}` : null;
 
   const toTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
 

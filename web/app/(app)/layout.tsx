@@ -1,4 +1,6 @@
 import { AppShell } from "@/components/app/app-shell";
+import { I18nProvider } from "@/components/i18n-provider";
+import { getLang } from "@/lib/i18n/server";
 import { PlanExpiryBanner } from "@/components/app/plan-expiry-banner";
 import { requireSession } from "@/lib/session";
 import { getSidebarStats } from "@/lib/sidebar-stats";
@@ -26,7 +28,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
   // admin platform: daftar tenant untuk switcher topbar (god-mode).
   const tenants = session.isPlatformAdmin ? await listTenants() : undefined;
+  const lang = await getLang();
   return (
+    <I18nProvider lang={lang}>
     <AppShell
       session={session}
       workspaceName={session.tenantName ?? undefined}
@@ -35,9 +39,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       logoUrl={logoUrl}
       siteName={siteName}
       tenants={tenants}
+      banner={
+        <PlanExpiryBanner expiresAt={session.planExpiresAt} expired={session.planExpired} now={session.evaluatedAt} trial={session.planTrial} />
+      }
     >
-      <PlanExpiryBanner expiresAt={session.planExpiresAt} expired={session.planExpired} />
       {children}
     </AppShell>
+    </I18nProvider>
   );
 }

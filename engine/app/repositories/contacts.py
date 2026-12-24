@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Contact
@@ -48,6 +49,13 @@ async def get_or_create(
         opt_in_at=datetime.now(timezone.utc) if opt_in_status == "opted_in" else None,
         last_contacted_at=datetime.now(timezone.utc),
     )
-    session.add(contact)
-    await session.flush()
+    try:
+        async with session.begin_nested():
+            session.add(contact)
+    except IntegrityError:
+        # Another message of the same person created the contact at the same moment.
+        existing = await session.scalar(stmt.where(Contact.phone == phone)) if phone else None
+        if existing is None:
+            raise
+        return existing
     return contact

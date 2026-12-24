@@ -5,11 +5,30 @@ import { Bold, Italic, Strikethrough, Code, Smile, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { waToHtml } from "@/lib/wa-format";
+import { useT } from "@/components/i18n-provider";
 
-// Emoji umum CS/penjualan — cukup, tanpa dependency picker berat.
-const EMOJIS = [
-  "😊", "🙏", "👍", "🙌", "🔥", "✅", "🎉", "❤️",
-  "😅", "😍", "🛍️", "📦", "💯", "⭐", "😄", "🤝",
+// Emoji per kategori (seperti picker WhatsApp) — tanpa dependency picker berat.
+const EMOJI_GROUPS: { label: string; icon: string; items: string[] }[] = [
+  {
+    label: "Senyum",
+    icon: "😊",
+    items: ["😊", "😄", "😁", "😂", "🤣", "😅", "😉", "😍", "🥰", "😘", "😎", "🤩", "🥳", "😇", "🙂", "🤗", "🤔", "😌", "😴", "😢", "😭", "😤", "😡", "😱", "🥺", "😳", "🙄", "😬"],
+  },
+  {
+    label: "Gestur",
+    icon: "👍",
+    items: ["👍", "👎", "👌", "✌️", "🤞", "🙏", "🙌", "👏", "🤝", "💪", "👋", "🤙", "👉", "👆", "☝️", "✋", "🫶", "🤲"],
+  },
+  {
+    label: "Hati",
+    icon: "❤️",
+    items: ["❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "🤍", "💕", "💖", "💯", "✨", "🔥", "⭐", "🌟", "🎉", "🎁", "🎊"],
+  },
+  {
+    label: "Belanja",
+    icon: "🛍️",
+    items: ["🛍️", "🛒", "📦", "🚚", "💳", "💰", "💵", "🏷️", "🧾", "📞", "📱", "💬", "📩", "📍", "⏰", "📅", "✅", "❌", "⚠️", "ℹ️", "➡️", "🆕", "🆓", "🔔"],
+  },
 ];
 
 export type WaVariable = { label: string; token: string };
@@ -80,6 +99,7 @@ export function WaFormatToolbar({
   previewActive,
   className,
 }: ToolbarProps) {
+  const t = useT();
   const [emojiOpen, setEmojiOpen] = useState(false);
 
   return (
@@ -91,8 +111,8 @@ export function WaFormatToolbar({
           variant="ghost"
           size="icon-sm"
           disabled={disabled}
-          title={f.title}
-          aria-label={f.title}
+          title={t(f.title)}
+          aria-label={t(f.title)}
           onClick={() => wrapSelection(textareaRef, value, onChange, f.marker)}
         >
           <f.icon />
@@ -113,24 +133,10 @@ export function WaFormatToolbar({
           <Smile />
         </Button>
         {emojiOpen && (
-          <>
-            <div className="fixed inset-0 z-10" onClick={() => setEmojiOpen(false)} />
-            <div className="absolute bottom-full left-0 z-20 mb-1 grid grid-cols-8 gap-0.5 rounded-lg border border-border bg-card p-1.5 shadow-md">
-              {EMOJIS.map((e) => (
-                <button
-                  key={e}
-                  type="button"
-                  className="flex size-7 items-center justify-center rounded-md text-base hover:bg-muted"
-                  onClick={() => {
-                    insertAtCursor(textareaRef, value, onChange, e);
-                    setEmojiOpen(false);
-                  }}
-                >
-                  {e}
-                </button>
-              ))}
-            </div>
-          </>
+          <EmojiPicker
+            onPick={(e) => insertAtCursor(textareaRef, value, onChange, e)}
+            onClose={() => setEmojiOpen(false)}
+          />
         )}
       </div>
 
@@ -141,11 +147,11 @@ export function WaFormatToolbar({
               key={v.token}
               type="button"
               disabled={disabled}
-              title={`Sisipkan ${v.label}`}
+              title={t("Sisipkan {label}", { label: t(v.label) })}
               className="rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition hover:bg-muted disabled:opacity-50"
               onClick={() => insertAtCursor(textareaRef, value, onChange, v.token)}
             >
-              {v.label}
+              {t(v.label)}
             </button>
           ))}
         </div>
@@ -156,8 +162,8 @@ export function WaFormatToolbar({
           type="button"
           variant="ghost"
           size="icon-sm"
-          title="Pratinjau"
-          aria-label="Pratinjau"
+          title={t("Pratinjau")}
+          aria-label={t("Pratinjau")}
           aria-pressed={previewActive}
           className={cn("ml-auto", previewActive && "bg-muted text-foreground")}
           onClick={onTogglePreview}
@@ -194,6 +200,7 @@ export function WaMessageEditor({
   maxLength,
   className,
 }: EditorProps) {
+  const t = useT();
   const ref = useRef<HTMLTextAreaElement>(null);
   const [preview, setPreview] = useState(false);
 
@@ -239,10 +246,56 @@ export function WaMessageEditor({
           rows={rows}
           maxLength={maxLength}
           disabled={disabled}
-          placeholder={placeholder}
+          placeholder={placeholder && t(placeholder)}
           className="w-full resize-none bg-transparent px-3 py-2 text-sm outline-none disabled:cursor-not-allowed"
         />
       )}
     </div>
+  );
+}
+
+// Fixed-size popover above the toolbar: category tabs + scrollable grid.
+function EmojiPicker({ onPick, onClose }: { onPick: (e: string) => void; onClose: () => void }) {
+  const [group, setGroup] = useState(0);
+  const t = useT();
+  return (
+    <>
+      <div className="fixed inset-0 z-40" onClick={onClose} />
+      <div
+        role="dialog"
+        aria-label={t("Pilih emoji")}
+        className="absolute bottom-full left-0 z-50 mb-2 w-[300px] overflow-hidden rounded-xl border border-border bg-popover shadow-lg"
+      >
+        <div className="flex border-b border-border">
+          {EMOJI_GROUPS.map((g, i) => (
+            <button
+              key={g.label}
+              type="button"
+              title={t(g.label)}
+              onClick={() => setGroup(i)}
+              className={cn(
+                "flex flex-1 items-center justify-center py-2 text-lg transition-colors",
+                i === group ? "border-b-2 border-primary bg-muted/60" : "opacity-60 hover:opacity-100",
+              )}
+            >
+              {g.icon}
+            </button>
+          ))}
+        </div>
+        <p className="px-3 pt-2 text-[11px] font-medium text-muted-foreground">{t(EMOJI_GROUPS[group].label)}</p>
+        <div className="grid max-h-52 grid-cols-8 gap-0.5 overflow-y-auto p-2">
+          {EMOJI_GROUPS[group].items.map((e) => (
+            <button
+              key={e}
+              type="button"
+              className="flex aspect-square items-center justify-center rounded-md text-xl leading-none hover:bg-muted"
+              onClick={() => onPick(e)}
+            >
+              {e}
+            </button>
+          ))}
+        </div>
+      </div>
+    </>
   );
 }

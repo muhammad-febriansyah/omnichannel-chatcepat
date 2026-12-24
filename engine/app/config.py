@@ -11,6 +11,25 @@ REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
 
 # Auth servis-ke-servis (Web → Engine). Lihat docs/prd/09.
 SERVICE_TOKEN = os.environ.get("SERVICE_TOKEN", "change-me")
+if os.environ.get("APP_ENV") == "production" and (
+    not SERVICE_TOKEN or SERVICE_TOKEN.lower().startswith(("change-me", "change_me"))
+):
+    raise RuntimeError("SERVICE_TOKEN wajib diisi dengan nilai acak di production")
+
+# Mailketing transactional email notifications.
+MAILKETING_API_URL = os.environ.get(
+    "MAILKETING_API_URL", "https://api.mailketing.co.id/api/v2/send"
+)
+MAILKETING_API_TOKEN = os.environ.get("MAILKETING_API_TOKEN", "")
+MAILKETING_FROM_NAME = os.environ.get("MAILKETING_FROM_NAME", "ChatCepat")
+MAILKETING_FROM_EMAIL = os.environ.get(
+    "MAILKETING_FROM_EMAIL", "chatcepat.id@gmail.com"
+)
+MAILKETING_LOGO_URL = os.environ.get("MAILKETING_LOGO_URL", "")
+APP_BASE_URL = os.environ.get("APP_BASE_URL", "http://localhost:3000").rstrip("/")
+NOTIFICATION_WORKER_INTERVAL_S = int(
+    os.environ.get("NOTIFICATION_WORKER_INTERVAL_SECONDS", "3600")
+)
 
 # Redis Streams (09-api-contracts)
 STREAM_INBOUND = "message.inbound"
@@ -26,6 +45,8 @@ SERVICE_WINDOW_HOURS = 24
 
 # Flow state hangus kalau idle (jam) — docs/prd/05,06
 FLOW_STATE_TTL_HOURS = 1
+# A flow broadcast waits this long for the contact's reply before the flow ends.
+BROADCAST_FLOW_TTL_HOURS = int(os.environ.get("BROADCAST_FLOW_TTL_HOURS", "72"))
 
 # AI agent (06) — TODO PRODUK provider LLM. Kosong = AI nonaktif → fallback.
 LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "")

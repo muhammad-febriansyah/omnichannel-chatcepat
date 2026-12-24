@@ -61,14 +61,15 @@ export function initials(name: string | null | undefined): string {
     .join("");
 }
 
-export function timeAgo(date: Date | string | null): string {
+export function timeAgo(date: Date | string | null, lang: "id" | "en" = "id"): string {
   if (!date) return "";
   const d = typeof date === "string" ? new Date(date) : date;
   const s = Math.floor((Date.now() - d.getTime()) / 1000);
-  if (s < 60) return "baru saja";
+  const en = lang === "en";
+  if (s < 60) return en ? "just now" : "baru saja";
   if (s < 3600) return `${Math.floor(s / 60)}m`;
-  if (s < 86400) return `${Math.floor(s / 3600)}j`;
-  return `${Math.floor(s / 86400)}h`;
+  if (s < 86400) return `${Math.floor(s / 3600)}${en ? "h" : "j"}`;
+  return `${Math.floor(s / 86400)}${en ? "d" : "h"}`;
 }
 
 // Jam pesan (HH:MM, WIB) untuk bubble chat.
@@ -95,13 +96,14 @@ export function dayKey(date: Date | string | null): string {
 }
 
 // Label pemisah tanggal di thread: "Hari ini" / "Kemarin" / "12 Juni 2026".
-export function dayLabel(date: Date | string | null): string {
+export function dayLabel(date: Date | string | null, lang: "id" | "en" = "id"): string {
   if (!date) return "";
   const d = typeof date === "string" ? new Date(date) : date;
   const key = dayKey(d);
-  if (key === dayKey(new Date())) return "Hari ini";
-  if (key === dayKey(new Date(Date.now() - 86_400_000))) return "Kemarin";
-  return new Intl.DateTimeFormat("id-ID", {
+  const en = lang === "en";
+  if (key === dayKey(new Date())) return en ? "Today" : "Hari ini";
+  if (key === dayKey(new Date(Date.now() - 86_400_000))) return en ? "Yesterday" : "Kemarin";
+  return new Intl.DateTimeFormat(en ? "en-US" : "id-ID", {
     day: "numeric",
     month: "long",
     year: "numeric",

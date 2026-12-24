@@ -29,7 +29,7 @@ export async function GET(
   let upstream: Response;
   try {
     upstream = await fetch(`${gateway}/channels/${id}/connect-unofficial`, {
-      headers: { Accept: "text/event-stream" },
+      headers: { Accept: "text/event-stream", "X-Service-Token": process.env.SERVICE_TOKEN ?? "" },
       signal: request.signal,
     });
   } catch {

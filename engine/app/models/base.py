@@ -56,6 +56,7 @@ channel_type = pg_enum(
 channel_status = pg_enum(
     "connected", "disconnected", "pending", "banned", name="channel_status"
 )
+auto_reply_mode = pg_enum("menu", "ai", "hybrid", name="auto_reply_mode")
 opt_in_status = pg_enum("opted_in", "opted_out", "unknown", name="opt_in_status")
 opt_in_source = pg_enum(
     "import", "form", "click_to_chat", "qr", "inbound", name="opt_in_source"
@@ -73,11 +74,13 @@ message_status = pg_enum(
     "queued", "sent", "delivered", "read", "failed", name="message_status"
 )
 flow_status = pg_enum("draft", "active", name="flow_status")
-flow_trigger = pg_enum("keyword", "welcome", "fallback", name="flow_trigger")
+flow_trigger = pg_enum(
+    "keyword", "welcome", "fallback", "button", "comment", "broadcast", name="flow_trigger"
+)
 knowledge_source_type = pg_enum("file", "url", "faq", "manual", name="knowledge_source_type")
 knowledge_status = pg_enum("processing", "ready", name="knowledge_status")
 broadcast_status = pg_enum(
-    "draft", "scheduled", "running", "done", "failed", name="broadcast_status"
+    "draft", "scheduled", "running", "done", "failed", "cancelled", name="broadcast_status"
 )
 broadcast_recipient_status = pg_enum(
     "pending", "sent", "delivered", "failed", "skipped_optout",
@@ -89,7 +92,7 @@ order_status = pg_enum("pending", "paid", "failed", "expired", name="order_statu
 
 # Nama semua ENUM — dipakai migration untuk create/drop type berurutan.
 ENUM_NAMES = [
-    "tenant_plan", "tenant_status", "user_role", "user_status", "channel_type",
+    "tenant_plan", "tenant_status", "user_role", "user_status", "channel_type", "auto_reply_mode",
     "channel_status", "opt_in_status", "opt_in_source", "conversation_status",
     "conversation_handler", "message_direction", "message_sender", "message_type",
     "message_status", "flow_status", "flow_trigger", "knowledge_source_type",

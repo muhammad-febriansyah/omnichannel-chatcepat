@@ -2,7 +2,6 @@
 package server
 
 import (
-	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"fmt"
@@ -15,17 +14,40 @@ import (
 	"github.com/chatcepat/gateway/internal/bus"
 	"github.com/chatcepat/gateway/internal/channels"
 	"github.com/chatcepat/gateway/internal/contracts"
+	"github.com/chatcepat/gateway/internal/omnichannel"
+	"github.com/chatcepat/gateway/internal/social"
 	"github.com/chatcepat/gateway/internal/ws"
 )
 
 type Server struct {
 	Bus           *bus.Bus
+	Omnichannel   *omnichannel.Service
 	Resolver      channels.Resolver
 	WS            *ws.Handler
 	WA            *channels.Whatsmeow
 	MetaAppSecret string
 	MetaVerifyTok string
-	ApiCoSecret   string // api.co.id webhook secret (X-Webhook-Signature HMAC-SHA256)
+	SocialAPI     *social.API
+	// Profiles fills in the sender name of Messenger/Instagram DMs (nil = skip).
+	Profiles *channels.ProfileFetcher
+	// Media stores attachments from Meta webhooks (nil = text placeholder only).
+	Media *channels.MetaMedia
+	// ServiceToken protects the endpoints only our own web app calls (X-Service-Token).
+	ServiceToken string
+	// DevAPI opens /api/ without the token, for the local /omnichannel test console.
+	DevAPI bool
+}
+
+// internalOnly refuses callers without the service token. An empty token refuses all.
+func (s *Server) internalOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got := r.Header.Get("X-Service-Token")
+		if s.ServiceToken == "" || subtle.ConstantTimeCompare([]byte(got), []byte(s.ServiceToken)) != 1 {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (s *Server) Routes() http.Handler {
@@ -35,13 +57,30 @@ func (s *Server) Routes() http.Handler {
 		_, _ = w.Write([]byte("ok"))
 	})
 	mux.HandleFunc("/webhooks/meta/wa", s.handleMetaWA)
-	mux.HandleFunc("/webhooks/meta/ig", s.handleMessenger) // Instagram DM
-	mux.HandleFunc("/webhooks/meta/fb", s.handleMessenger) // Facebook Messenger
-	mux.HandleFunc("/webhooks/telegram/", s.handleTelegram) // /webhooks/telegram/{channel_id}
-	mux.HandleFunc("/webhooks/apico", s.handleApiCo)        // api.co.id (WA/IG/Messenger)
-	mux.HandleFunc("/channels/", s.handleChannelOps)        // connect-unofficial / qr (stub)
+	mux.HandleFunc("/webhooks/meta/ig", s.handleMessenger)                         // Instagram DM
+	mux.HandleFunc("/webhooks/meta/fb", s.handleMessenger)                         // Facebook Messenger
+	mux.HandleFunc("/webhooks/telegram/", s.handleTelegram)                        // /webhooks/telegram/{channel_id}
+	mux.Handle("/channels/", s.internalOnly(http.HandlerFunc(s.handleChannelOps))) // connect-unofficial (QR)
 	if s.WS != nil {
 		mux.Handle("/ws", s.WS)
+	}
+	if s.Omnichannel != nil {
+		api := http.StripPrefix("/api", s.Omnichannel.Handler())
+		if !s.DevAPI {
+			api = s.internalOnly(api)
+		}
+		mux.Handle("/api/", api)
+	}
+	if s.SocialAPI != nil {
+		handler := http.StripPrefix("/api", s.SocialAPI.Handler())
+		for _, pattern := range []string{
+			"/api/accounts", "/api/accounts/",
+			"/api/jobs", "/api/jobs/",
+			"/api/automation", "/api/automation/",
+			"/api/dashboard/stats",
+		} {
+			mux.Handle(pattern, handler)
+		}
 	}
 	return mux
 }
@@ -74,21 +113,27 @@ func (s *Server) handleMetaWA(w http.ResponseWriter, r *http.Request) {
 
 	parsed, err := channels.ParseWhatsAppCloud(body)
 	if err != nil {
-		http.Error(w, "parse error", http.StatusBadRequest)
+		// Same as Messenger: acknowledge signed-but-unreadable payloads so Meta does
+		// not keep retrying and eventually disable the webhook.
+		log.Printf("meta webhook: payload WhatsApp tidak terbaca, diabaikan: %v", err)
+		w.WriteHeader(http.StatusOK)
 		return
 	}
 	for _, p := range parsed {
-		cid, _, err := s.Resolver.LookupByExternal(r.Context(), contracts.ChannelTypeWaOfficial, p.PhoneNumberID)
+		cid, info, err := s.Resolver.LookupByExternal(r.Context(), contracts.ChannelTypeWaOfficial, p.PhoneNumberID)
 		if err != nil {
 			log.Printf("meta webhook: %v", err)
 			continue
 		}
+		s.Media.Attach(r.Context(), cid, info.Credentials.String("access_token"), &p)
 		inb := p.Inbound
 		inb.ChannelId = cid
 		inb.EventId = newEventID()
 		inb.DedupKey = cid + ":" + inb.ProviderMessageId
 		if _, err := s.Bus.PublishInbound(r.Context(), &inb); err != nil {
 			log.Printf("publish inbound gagal: %v", err)
+			http.Error(w, "coba lagi", http.StatusServiceUnavailable) // the platform sends it again; the engine drops repeats
+			return
 		}
 	}
 
@@ -135,100 +180,80 @@ func (s *Server) handleMessenger(w http.ResponseWriter, r *http.Request) {
 
 	parsed, err := channels.ParseMessenger(body)
 	if err != nil {
-		http.Error(w, "parse error", http.StatusBadRequest)
+		// Signed by Meta but unreadable: acknowledge anyway. Error replies make Meta
+		// retry and, if they keep failing, disable the app's webhook subscription.
+		log.Printf("messenger webhook: payload tidak terbaca, diabaikan: %v", err)
+		w.WriteHeader(http.StatusOK)
 		return
 	}
 	for _, p := range parsed {
-		cid, _, err := s.Resolver.LookupByExternal(r.Context(), p.Inbound.ChannelType, p.ExternalID)
+		cid, info, err := s.Resolver.LookupByExternal(r.Context(), p.Inbound.ChannelType, p.ExternalID)
 		if err != nil {
 			log.Printf("messenger webhook: %v", err)
 			continue
 		}
+		s.Media.Attach(r.Context(), cid, info.Credentials.String("access_token"), &p)
 		inb := p.Inbound
+		// DM webhooks carry only the sender id; comments already include a name.
+		if inb.From.Name == nil {
+			name := s.Profiles.Name(r.Context(), inb.ChannelType, info.Credentials.String("page_id"), inb.From.ExternalId, info.Credentials.String("access_token"))
+			if name != "" {
+				inb.From.Name = &name
+			}
+		}
 		inb.ChannelId = cid
 		inb.EventId = newEventID()
 		inb.DedupKey = cid + ":" + inb.ProviderMessageId
 		if _, err := s.Bus.PublishInbound(r.Context(), &inb); err != nil {
 			log.Printf("publish inbound gagal: %v", err)
+			http.Error(w, "coba lagi", http.StatusServiceUnavailable) // the platform sends it again; the engine drops repeats
+			return
 		}
 	}
 	w.WriteHeader(http.StatusOK)
-}
-
-// --- api.co.id (WhatsApp + Instagram + Messenger lewat satu REST gateway) ---
-
-// handleApiCo menerima webhook api.co.id. POST saja. Verify X-Webhook-Signature
-// (HMAC-SHA256 body, APICO_WEBHOOK_SECRET) → parse event → resolve channel → publish.
-// message.received → message.inbound; message.{sent,delivered,read,failed} → message.status.
-//
-// Resolusi channel: payload tak selalu memuat id akun bisnis penerima. Bila ada
-// (whatsapp_phone_number_id/page_id/ig id) → cocokkan ke channels.external_id; bila tidak,
-// fallback ke channel apico tunggal untuk type tsb (satu akun api.co.id per type).
-func (s *Server) handleApiCo(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
-	if err != nil {
-		http.Error(w, "bad body", http.StatusBadRequest)
-		return
-	}
-	if !channels.VerifyApiCoSignature(s.ApiCoSecret, body, r.Header.Get("X-Webhook-Signature")) {
-		http.Error(w, "invalid signature", http.StatusUnauthorized)
-		return
-	}
-
-	ev, err := channels.ParseApiCoEvent(body)
-	if err != nil {
-		http.Error(w, "parse error", http.StatusBadRequest)
-		return
-	}
-
-	// Status receipt (sent/delivered/read/failed) → message.status. Engine match by
-	// provider_message_id (= message_id api.co.id, sama dgn balikan /messages/send).
-	if st, ok := channels.ApiCoStatus(ev); ok {
-		if _, err := s.Bus.PublishStatus(r.Context(), &st); err != nil {
-			log.Printf("apico publish status gagal: %v", err)
-		}
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-
-	parsed, ok := channels.ParseApiCoInbound(ev)
-	if !ok {
-		w.WriteHeader(http.StatusOK) // event tak relevan (echo outbound dll) → abaikan
-		return
-	}
-
-	cid, _, err := s.resolveApiCo(r.Context(), parsed.Inbound.ChannelType, parsed.ExternalID)
-	if err != nil {
-		log.Printf("apico webhook: %v", err)
-		w.WriteHeader(http.StatusOK) // jangan retry tanpa henti
-		return
-	}
-	inb := parsed.Inbound
-	inb.ChannelId = cid
-	inb.EventId = newEventID()
-	inb.DedupKey = cid + ":" + inb.ProviderMessageId
-	if _, err := s.Bus.PublishInbound(r.Context(), &inb); err != nil {
-		log.Printf("apico publish inbound gagal: %v", err)
-	}
-	w.WriteHeader(http.StatusOK)
-}
-
-// resolveApiCo memetakan event masuk → channel_id: prefer id akun bisnis (external_id),
-// fallback channel apico tunggal per type.
-func (s *Server) resolveApiCo(ctx context.Context, t contracts.ChannelType, businessID string) (string, channels.ChannelInfo, error) {
-	if businessID != "" {
-		if cid, info, err := s.Resolver.LookupByExternal(ctx, t, businessID); err == nil {
-			return cid, info, nil
-		}
-	}
-	return s.Resolver.LookupByProvider(ctx, channels.ProviderApiCo, t)
 }
 
 // --- Telegram (channel_id di path) ---
+
+// telegramAttachment: which attachment a message has. The file itself is not downloaded,
+// but the inbox must show that the customer sent something.
+type telegramAttachment struct {
+	Caption  string          `json:"caption"`
+	Photo    json.RawMessage `json:"photo"`
+	Video    json.RawMessage `json:"video"`
+	Voice    json.RawMessage `json:"voice"`
+	Audio    json.RawMessage `json:"audio"`
+	Document json.RawMessage `json:"document"`
+	Sticker  json.RawMessage `json:"sticker"`
+	Contact  json.RawMessage `json:"contact"`
+	Location *struct {
+		Latitude  float64 `json:"latitude"`
+		Longitude float64 `json:"longitude"`
+	} `json:"location"`
+}
+
+func (a telegramAttachment) placeholder() string {
+	label := ""
+	switch {
+	case a.Photo != nil:
+		label = "📷 [Gambar]"
+	case a.Video != nil:
+		label = "🎬 [Video]"
+	case a.Voice != nil, a.Audio != nil:
+		label = "🎤 [Pesan suara]"
+	case a.Document != nil:
+		label = "📄 [Dokumen]"
+	case a.Sticker != nil:
+		label = "[Stiker]"
+	case a.Contact != nil:
+		label = "👤 [Kontak dibagikan]"
+	case a.Location != nil:
+		label = fmt.Sprintf("📍 [Lokasi] https://maps.google.com/?q=%f,%f", a.Location.Latitude, a.Location.Longitude)
+	default:
+		return ""
+	}
+	return strings.TrimSpace(label + " " + a.Caption)
+}
 
 func (s *Server) handleTelegram(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -241,20 +266,26 @@ func (s *Server) handleTelegram(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Verifikasi secret_token (X-Telegram-Bot-Api-Secret-Token) bila channel punya
-	// tg_secret — cegah injeksi pesan palsu ke URL webhook. Legacy tanpa secret = lolos.
-	if info, err := s.Resolver.Lookup(r.Context(), channelID); err == nil {
-		if want := info.Credentials.String("tg_secret"); want != "" {
-			got := r.Header.Get("X-Telegram-Bot-Api-Secret-Token")
-			if subtle.ConstantTimeCompare([]byte(got), []byte(want)) != 1 {
-				http.Error(w, "invalid secret", http.StatusUnauthorized)
-				return
-			}
-		}
+	// This URL is public, so only accept a known Telegram channel and Telegram's
+	// secret_token (X-Telegram-Bot-Api-Secret-Token). Without these checks anyone
+	// with a channel id could inject fake messages into any channel (WA, FB, IG)
+	// and trigger auto-replies to numbers of their choice. A Telegram channel with
+	// no tg_secret (connected before secrets existed) must be reconnected.
+	info, err := s.Resolver.Lookup(r.Context(), channelID)
+	if err != nil || info.Type != contracts.ChannelTypeTelegram {
+		http.Error(w, "channel tidak ditemukan", http.StatusNotFound)
+		return
+	}
+	want := info.Credentials.String("tg_secret")
+	got := r.Header.Get("X-Telegram-Bot-Api-Secret-Token")
+	if want == "" || subtle.ConstantTimeCompare([]byte(got), []byte(want)) != 1 {
+		http.Error(w, "invalid secret", http.StatusUnauthorized)
+		return
 	}
 
 	var upd struct {
 		Message struct {
+			telegramAttachment
 			MessageID int64 `json:"message_id"`
 			From      struct {
 				ID        int64  `json:"id"`
@@ -271,6 +302,9 @@ func (s *Server) handleTelegram(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if upd.Message.Text == "" {
+		upd.Message.Text = upd.Message.placeholder()
+	}
+	if upd.Message.Text == "" { // service message (member joined, pinned, …)
 		w.WriteHeader(http.StatusOK)
 		return
 	}
@@ -292,6 +326,8 @@ func (s *Server) handleTelegram(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, err := s.Bus.PublishInbound(r.Context(), &inb); err != nil {
 		log.Printf("publish inbound telegram gagal: %v", err)
+		http.Error(w, "coba lagi", http.StatusServiceUnavailable) // the platform sends it again; the engine drops repeats
+		return
 	}
 	w.WriteHeader(http.StatusOK)
 }
@@ -325,7 +361,7 @@ func (s *Server) handleChannelOps(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	events, err := s.WA.PairDevice(channelID, info.TenantID)
+	events, err := s.WA.PairDevice(r.Context(), channelID, info.TenantID)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

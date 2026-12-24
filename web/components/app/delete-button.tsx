@@ -1,5 +1,6 @@
 "use client";
 
+import { errorMessage } from "@/lib/action-error";
 import { useState, useTransition } from "react";
 import { Trash2, Loader2, AlertTriangle } from "lucide-react";
 import { gooeyToast } from "@/components/ui/goey-toaster";
@@ -13,6 +14,7 @@ import {
   AlertDialogDescription,
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
+import { useT } from "@/components/i18n-provider";
 
 // Konfirmasi hapus via AlertDialog (shadcn/base-ui). onConfirm = server action
 // (sudah ter-bind id). Action hanya revalidatePath — refresh list di tempat.
@@ -20,8 +22,8 @@ export function DeleteButton({
   onConfirm,
   title,
   description,
-  successMessage = "Berhasil dihapus",
-  triggerLabel = "Hapus",
+  successMessage,
+  triggerLabel,
 }: {
   onConfirm: () => Promise<unknown>;
   title: string;
@@ -29,6 +31,9 @@ export function DeleteButton({
   successMessage?: string;
   triggerLabel?: string;
 }) {
+  const t = useT();
+  const okMsg = successMessage ?? t("Berhasil dihapus");
+  const label = triggerLabel ?? t("Hapus");
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
 
@@ -36,10 +41,10 @@ export function DeleteButton({
     start(async () => {
       try {
         await onConfirm();
-        gooeyToast.success(successMessage);
+        gooeyToast.success(okMsg);
         setOpen(false);
       } catch (err) {
-        gooeyToast.error(err instanceof Error ? err.message : "Gagal menghapus");
+        gooeyToast.error(errorMessage(err) ?? t("Gagal menghapus"));
       }
     });
   }
@@ -47,11 +52,11 @@ export function DeleteButton({
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger
-        aria-label={triggerLabel}
-        title={triggerLabel}
+        aria-label={label}
+        title={label}
         className="inline-flex h-7 items-center gap-1 rounded-[min(var(--radius-md),12px)] bg-destructive/10 px-2.5 text-[0.8rem] font-medium text-destructive transition-colors hover:bg-destructive/20"
       >
-        <Trash2 className="size-3.5" /> {triggerLabel}
+        <Trash2 className="size-3.5" /> {label}
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
@@ -62,7 +67,7 @@ export function DeleteButton({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Batal</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>{t("Batal")}</AlertDialogCancel>
           <button
             type="button"
             onClick={confirm}

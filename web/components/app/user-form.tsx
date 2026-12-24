@@ -1,5 +1,8 @@
 "use client";
 
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { errorMessage } from "@/lib/action-error";
 import { useTransition } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
@@ -11,6 +14,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription }
 import { ActionLink } from "@/components/app/action-link";
 import { Button } from "@/components/ui/button";
 import { createUser, updateUser } from "@/lib/actions";
+import { useT } from "@/components/i18n-provider";
 
 function makeSchema(isEdit: boolean) {
   return z
@@ -21,11 +25,11 @@ function makeSchema(isEdit: boolean) {
       password: z.string(),
     })
     .superRefine((v, ctx) => {
-      if (!isEdit && v.password.length < 6) {
-        ctx.addIssue({ code: "custom", path: ["password"], message: "Password minimal 6 karakter" });
+      if (!isEdit && v.password.length < 8) {
+        ctx.addIssue({ code: "custom", path: ["password"], message: "Password minimal 8 karakter" });
       }
-      if (isEdit && v.password.length > 0 && v.password.length < 6) {
-        ctx.addIssue({ code: "custom", path: ["password"], message: "Password minimal 6 karakter" });
+      if (isEdit && v.password.length > 0 && v.password.length < 8) {
+        ctx.addIssue({ code: "custom", path: ["password"], message: "Password minimal 8 karakter" });
       }
     });
 }
@@ -44,7 +48,7 @@ export interface UserInitial {
 }
 
 const inputCls =
-  "h-11 w-full rounded-lg border border-border bg-background pl-10 pr-3 text-sm outline-none transition-shadow focus:border-brand-blue focus:bg-card focus:ring-4 focus:ring-brand-blue/10 disabled:cursor-not-allowed disabled:opacity-60";
+  "h-11 w-full pl-10 pr-3 text-sm disabled:cursor-not-allowed disabled:opacity-60";
 
 export function UserForm({
   mode,
@@ -55,6 +59,7 @@ export function UserForm({
   userId?: string;
   initial?: UserInitial;
 }) {
+  const t = useT();
   const [pending, start] = useTransition();
   const isEdit = mode === "edit";
 
@@ -81,7 +86,7 @@ export function UserForm({
           await createUser({ name: v.name, email: v.email, password: v.password });
         }
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "Gagal menyimpan user";
+        const msg = errorMessage(err) ?? t("Gagal menyimpan user");
         if (!msg.includes("NEXT_REDIRECT")) gooeyToast.error(msg);
       }
     });
@@ -93,54 +98,54 @@ export function UserForm({
         href="/settings/users"
         className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="size-4" /> Kembali ke Tim
+        <ArrowLeft className="size-4" /> {t("Kembali ke Tim")}
       </Link>
 
       <form onSubmit={handleSubmit(onSubmit)}>
         <Card>
           <CardHeader>
-            <CardTitle className="text-xl">{isEdit ? "Edit Anggota Tim" : "Undang Anggota Tim"}</CardTitle>
+            <CardTitle className="text-xl">{isEdit ? t("Edit Anggota Tim") : t("Undang Anggota Tim")}</CardTitle>
             <CardDescription>
-              {isEdit ? "Ubah status atau reset password anggota." : "Buat akun untuk anggota tim baru."}
+              {isEdit ? t("Ubah status atau reset password anggota.") : t("Buat akun untuk anggota tim baru.")}
             </CardDescription>
           </CardHeader>
 
           <CardContent className="space-y-6">
             <div>
-              <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Identitas</h3>
+              <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("Identitas")}</h3>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">Nama</label>
+                  <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">{t("Nama")}</label>
                   <div className="relative">
                     <User className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <input id="name" {...register("name")} placeholder="Budi Santoso" className={inputCls} />
+                    <Input id="name" {...register("name")} placeholder="Budi Santoso" className={inputCls} />
                   </div>
-                  {errors.name && <p className="mt-1.5 text-xs font-medium text-danger">{errors.name.message}</p>}
+                  {errors.name && <p className="mt-1.5 text-xs font-medium text-danger">{t(errors.name.message ?? "")}</p>}
                 </div>
                 <div>
                   <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-foreground">Email</label>
                   <div className="relative">
                     <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <input id="email" {...register("email")} disabled={isEdit} type="email" placeholder="budi@bisnis.com" className={inputCls} />
+                    <Input id="email" {...register("email")} disabled={isEdit} type="email" placeholder="budi@bisnis.com" className={inputCls} />
                   </div>
-                  {errors.email && <p className="mt-1.5 text-xs font-medium text-danger">{errors.email.message}</p>}
-                  {isEdit && <p className="mt-1.5 text-xs text-muted-foreground">Email tidak bisa diubah.</p>}
+                  {errors.email && <p className="mt-1.5 text-xs font-medium text-danger">{t(errors.email.message ?? "")}</p>}
+                  {isEdit && <p className="mt-1.5 text-xs text-muted-foreground">{t("Email tidak bisa diubah.")}</p>}
                 </div>
               </div>
             </div>
 
             {isEdit && (
               <div className="border-t border-border pt-6">
-                <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Akses</h3>
+                <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("Akses")}</h3>
                 <div className="sm:max-w-sm">
                   <label htmlFor="status" className="mb-1.5 block text-sm font-medium text-foreground">Status</label>
                   <div className="relative">
                     <Activity className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <select id="status" {...register("status")} className={`${inputCls} pr-8`}>
-                      <option value="active">Aktif</option>
-                      <option value="invited">Diundang</option>
-                      <option value="disabled">Nonaktif</option>
-                    </select>
+                    <NativeSelect id="status" {...register("status")} className={`${inputCls} pr-8`}>
+                      <NativeSelectOption value="active">{t("Aktif")}</NativeSelectOption>
+                      <NativeSelectOption value="invited">{t("Diundang")}</NativeSelectOption>
+                      <NativeSelectOption value="disabled">{t("Nonaktif")}</NativeSelectOption>
+                    </NativeSelect>
                   </div>
                 </div>
               </div>
@@ -148,19 +153,19 @@ export function UserForm({
 
             <div className="border-t border-border pt-6">
               <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                {isEdit ? "Reset Password" : "Password"}
+                {isEdit ? t("Reset Password") : "Password"}
               </h3>
               <div className="sm:max-w-sm">
                 <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-foreground">
-                  {isEdit ? "Password baru" : "Password awal"}
+                  {isEdit ? t("Password baru") : t("Password awal")}
                 </label>
                 <div className="relative">
                   <KeyRound className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <input id="password" {...register("password")} type="password" placeholder="••••••••" className={inputCls} />
+                  <Input id="password" {...register("password")} type="password" placeholder="••••••••" className={inputCls} />
                 </div>
-                {errors.password && <p className="mt-1.5 text-xs font-medium text-danger">{errors.password.message}</p>}
+                {errors.password && <p className="mt-1.5 text-xs font-medium text-danger">{t(errors.password.message ?? "")}</p>}
                 <p className="mt-1.5 text-xs text-muted-foreground">
-                  {isEdit ? "Kosongkan jika tidak ingin mengganti password." : "Minimal 6 karakter. Beritahu anggota untuk login."}
+                  {isEdit ? t("Kosongkan jika tidak ingin mengganti password.") : t("Minimal 8 karakter. Beritahu anggota untuk login.")}
                 </p>
               </div>
             </div>
@@ -168,10 +173,10 @@ export function UserForm({
 
           <CardFooter className="justify-end gap-2 border-t border-border">
             <ActionLink href="/settings/users" variant="outline" className="px-5">
-              Batal
+              {t("Batal")}
             </ActionLink>
             <Button type="submit" size="lg" disabled={pending} className="px-5">
-              <Save className="size-4" /> {pending ? "Menyimpan…" : isEdit ? "Simpan Perubahan" : "Buat Akun"}
+              <Save className="size-4" /> {pending ? t("Menyimpan…") : isEdit ? t("Simpan Perubahan") : t("Buat Akun")}
             </Button>
           </CardFooter>
         </Card>

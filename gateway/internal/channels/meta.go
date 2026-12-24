@@ -9,11 +9,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/chatcepat/gateway/internal/contracts"
 )
+
+// graphBase is the Meta Graph API root. Keep the version in sync with web/lib/facebook.ts (GRAPH_VERSION).
+const graphBase = "https://graph.facebook.com/v25.0"
 
 // --- Webhook security (docs/prd/04, 09) ---
 
@@ -45,6 +49,7 @@ type ParsedInbound struct {
 	PhoneNumberID string // value.metadata.phone_number_id → cocokkan ke channels.external_id
 	ExternalID    string // id akun (phone_number_id / page_id / ig_id) → channels.external_id
 	Inbound       contracts.InboundMessage
+	media         *inboundMedia // attachment still to be stored (MetaMedia.Attach)
 }
 
 // ParseWhatsAppCloud menormalisasi payload webhook WA Cloud → daftar pesan masuk.
@@ -63,15 +68,7 @@ func ParseWhatsAppCloud(body []byte) ([]ParsedInbound, error) {
 							Name string `json:"name"`
 						} `json:"profile"`
 					} `json:"contacts"`
-					Messages []struct {
-						From      string `json:"from"`
-						ID        string `json:"id"`
-						Timestamp string `json:"timestamp"`
-						Type      string `json:"type"`
-						Text      struct {
-							Body string `json:"body"`
-						} `json:"text"`
-					} `json:"messages"`
+					Messages []waCloudMessage `json:"messages"`
 				} `json:"value"`
 			} `json:"changes"`
 		} `json:"entry"`
@@ -84,30 +81,35 @@ func ParseWhatsAppCloud(body []byte) ([]ParsedInbound, error) {
 	for _, e := range payload.Entry {
 		for _, c := range e.Changes {
 			v := c.Value
-			name := ""
-			if len(v.Contacts) > 0 {
-				name = v.Contacts[0].Profile.Name
+			names := map[string]string{}
+			for _, ct := range v.Contacts {
+				names[ct.WaID] = ct.Profile.Name
 			}
 			for _, m := range v.Messages {
-				if m.Type != "text" {
-					continue // TODO: image/file/interactive
+				typ, bodyText, payloadStr, ok := normalizeWaMessage(m)
+				if !ok {
+					continue // unsupported / system message
 				}
 				phone := "+" + m.From
-				bodyText := m.Text.Body
-				namePtr := optStr(name)
+				name := names[m.From]
+				if name == "" && len(v.Contacts) == 1 {
+					name = v.Contacts[0].Profile.Name
+				}
 				inb := contracts.InboundMessage{
 					ChannelType:       contracts.ChannelTypeWaOfficial,
 					ProviderMessageId: m.ID,
 					From: contracts.Party{
 						ExternalId: m.From,
 						Phone:      &phone,
-						Name:       namePtr,
+						Name:       optStr(name),
 					},
-					Type:      contracts.InboundMessageTypeText,
-					Body:      &bodyText,
-					Timestamp: time.Now().UTC(),
+					Type:      typ,
+					Body:      optStr(bodyText),
+					Payload:   contracts.InboundMessagePayload(optStr(payloadStr)),
+					ReplyTo:   contracts.InboundMessageReplyTo(optStr(m.Context.ID)),
+					Timestamp: waTimestamp(m.Timestamp),
 				}
-				out = append(out, ParsedInbound{PhoneNumberID: v.Metadata.PhoneNumberID, Inbound: inb})
+				out = append(out, ParsedInbound{PhoneNumberID: v.Metadata.PhoneNumberID, Inbound: inb, media: waInboundMedia(m)})
 			}
 		}
 	}
@@ -166,23 +168,25 @@ func ParseWhatsAppStatuses(body []byte) ([]contracts.MessageStatus, error) {
 
 // ParseMessenger menormalisasi webhook Messenger/Instagram → daftar pesan masuk.
 // object "page" → facebook, "instagram" → instagram. ExternalID = entry.id (page/ig id),
-// dicocokkan ke channels.external_id. Lewati echo (pesan keluar kita sendiri) & non-teks.
+// dicocokkan ke channels.external_id. Lewati echo (pesan keluar kita sendiri).
 func ParseMessenger(body []byte) ([]ParsedInbound, error) {
 	var payload struct {
 		Object string `json:"object"`
 		Entry  []struct {
 			ID        string `json:"id"`
 			Messaging []struct {
-				Sender    struct {
+				Sender struct {
 					ID string `json:"id"`
 				} `json:"sender"`
-				Timestamp int64 `json:"timestamp"`
+				Timestamp flexInt64 `json:"timestamp"`
 				Message   struct {
-					Mid    string `json:"mid"`
-					Text   string `json:"text"`
-					IsEcho bool   `json:"is_echo"`
+					Mid         string                `json:"mid"`
+					Text        string                `json:"text"`
+					IsEcho      bool                  `json:"is_echo"`
+					Attachments []messengerAttachment `json:"attachments"`
 				} `json:"message"`
 			} `json:"messaging"`
+			Changes []metaChange `json:"changes"`
 		} `json:"entry"`
 	}
 	if err := json.Unmarshal(body, &payload); err != nil {
@@ -197,13 +201,13 @@ func ParseMessenger(body []byte) ([]ParsedInbound, error) {
 	var out []ParsedInbound
 	for _, e := range payload.Entry {
 		for _, msg := range e.Messaging {
-			if msg.Message.IsEcho || msg.Message.Text == "" {
-				continue // echo / delivery / read / non-teks → lewati
+			text, media := messengerContent(msg.Message.Text, msg.Message.Attachments)
+			if msg.Message.IsEcho || text == "" {
+				continue // echo / delivery / read → lewati
 			}
-			text := msg.Message.Text
 			ts := time.Now().UTC()
 			if msg.Timestamp > 0 {
-				ts = time.UnixMilli(msg.Timestamp).UTC()
+				ts = time.UnixMilli(int64(msg.Timestamp)).UTC()
 			}
 			inb := contracts.InboundMessage{
 				ChannelType:       ct,
@@ -213,10 +217,148 @@ func ParseMessenger(body []byte) ([]ParsedInbound, error) {
 				Body:              &text,
 				Timestamp:         ts,
 			}
-			out = append(out, ParsedInbound{ExternalID: e.ID, Inbound: inb})
+			out = append(out, ParsedInbound{ExternalID: e.ID, Inbound: inb, media: media})
+		}
+		for _, ch := range e.Changes {
+			if inb, media, ok := changeMessageInbound(ct, e.ID, ch); ok {
+				out = append(out, ParsedInbound{ExternalID: e.ID, Inbound: inb, media: media})
+				continue
+			}
+			if inb, ok := commentInbound(ct, e.ID, ch); ok {
+				out = append(out, ParsedInbound{ExternalID: e.ID, Inbound: inb})
+			}
 		}
 	}
 	return out, nil
+}
+
+// rawText reads a JSON string; anything else (object, null) gives "".
+func rawText(raw json.RawMessage) string {
+	var s string
+	if len(raw) > 0 && raw[0] == '"' && json.Unmarshal(raw, &s) == nil {
+		return s
+	}
+	return ""
+}
+
+// changeMessageInbound: a DM delivered as entry.changes[] with field "messages"
+// (Instagram API with Instagram Login) instead of entry.messaging[].
+func changeMessageInbound(ct contracts.ChannelType, accountID string, ch metaChange) (contracts.InboundMessage, *inboundMedia, bool) {
+	if ch.Field != "messages" || len(ch.Value.Message) == 0 || ch.Value.Message[0] != '{' {
+		return contracts.InboundMessage{}, nil, false
+	}
+	var m struct {
+		Mid         string                `json:"mid"`
+		Text        string                `json:"text"`
+		IsEcho      bool                  `json:"is_echo"`
+		Attachments []messengerAttachment `json:"attachments"`
+	}
+	if json.Unmarshal(ch.Value.Message, &m) != nil {
+		return contracts.InboundMessage{}, nil, false
+	}
+	from := ch.Value.Sender.ID
+	text, media := messengerContent(strings.TrimSpace(m.Text), m.Attachments)
+	if m.IsEcho || m.Mid == "" || text == "" || from == "" || from == accountID {
+		return contracts.InboundMessage{}, nil, false
+	}
+	return contracts.InboundMessage{
+		ChannelType:       ct,
+		ProviderMessageId: m.Mid,
+		From:              contracts.Party{ExternalId: from},
+		Type:              contracts.InboundMessageTypeText,
+		Body:              &text,
+		Timestamp:         time.Now().UTC(),
+	}, media, true
+}
+
+// flexInt64 accepts a number or a numeric string. Meta's dashboard "Test" payloads
+// send timestamps as strings; real webhooks send numbers. Anything else reads as 0.
+type flexInt64 int64
+
+func (f *flexInt64) UnmarshalJSON(b []byte) error {
+	s := strings.Trim(string(b), `"`)
+	n, err := strconv.ParseInt(s, 10, 64)
+	if err != nil {
+		*f = 0
+		return nil
+	}
+	*f = flexInt64(n)
+	return nil
+}
+
+// metaChange = entry.changes[] (Page "feed" / Instagram "comments").
+type metaChange struct {
+	Field string `json:"field"`
+	Value struct {
+		// Facebook feed
+		Item      string `json:"item"`
+		Verb      string `json:"verb"`
+		CommentID string `json:"comment_id"`
+		PostID    string `json:"post_id"`
+		ParentID  string `json:"parent_id"`
+		// Text of a feed comment, but an object {mid, text} in Instagram "messages"
+		// changes — kept raw so one shape never breaks the whole payload.
+		Message json.RawMessage `json:"message"`
+		Sender  struct {
+			ID string `json:"id"`
+		} `json:"sender"`
+		// Instagram comments
+		ID    string `json:"id"`
+		Text  string `json:"text"`
+		Media struct {
+			ID string `json:"id"`
+		} `json:"media"`
+		// Both
+		From struct {
+			ID       string `json:"id"`
+			Name     string `json:"name"`
+			Username string `json:"username"`
+		} `json:"from"`
+	} `json:"value"`
+}
+
+// commentInbound normalises a new comment on our Page/IG post. Our own replies
+// (from.id == account id), edits, deletions and non-comment feed items are skipped.
+func commentInbound(ct contracts.ChannelType, accountID string, ch metaChange) (contracts.InboundMessage, bool) {
+	v := ch.Value
+	var commentID, postID, parentID, text string
+	switch {
+	case ch.Field == "feed" && v.Item == "comment" && v.Verb == "add":
+		commentID, postID, parentID, text = v.CommentID, v.PostID, v.ParentID, rawText(v.Message)
+		// FB sets parent_id = post_id for top-level comments.
+		if parentID == postID {
+			parentID = ""
+		}
+	case ch.Field == "comments":
+		commentID, postID, parentID, text = v.ID, v.Media.ID, v.ParentID, v.Text
+	default:
+		return contracts.InboundMessage{}, false
+	}
+	if commentID == "" || postID == "" || strings.TrimSpace(text) == "" || v.From.ID == "" || v.From.ID == accountID {
+		return contracts.InboundMessage{}, false
+	}
+	name := v.From.Name
+	if name == "" {
+		name = v.From.Username
+	}
+	comment := contracts.SocialComment{CommentId: commentID, PostId: postID}
+	if parentID != "" {
+		p := parentID
+		comment.ParentId = &p
+	}
+	from := contracts.Party{ExternalId: v.From.ID}
+	if name != "" {
+		from.Name = &name
+	}
+	return contracts.InboundMessage{
+		ChannelType:       ct,
+		ProviderMessageId: commentID,
+		From:              from,
+		Type:              contracts.InboundMessageTypeText,
+		Body:              &text,
+		Comment:           &comment,
+		Timestamp:         time.Now().UTC(),
+	}, true
 }
 
 // --- Outbound (Graph API) ---
@@ -259,9 +401,62 @@ func waMessagePayload(cmd contracts.OutboundCommand, to string) (map[string]any,
 	if cmd.Body != nil {
 		body = *cmd.Body
 	}
-	payload["type"] = "text"
-	payload["text"] = map[string]any{"body": body}
+	switch {
+	case cmd.Type == contracts.OutboundCommandTypeInteractive && cmd.Buttons != nil && len(*cmd.Buttons) > 0:
+		inter, err := waInteractive(body, *cmd.Buttons)
+		if err != nil {
+			return nil, err
+		}
+		payload["type"] = "interactive"
+		payload["interactive"] = inter
+	case cmd.Type == contracts.OutboundCommandTypeMedia && outboundMedia(cmd) != nil:
+		media := outboundMedia(cmd)
+		kind := waMediaKind(media.Mime)
+		obj := map[string]any{"link": media.Url}
+		if body != "" && kind != "audio" {
+			obj["caption"] = body
+		}
+		if kind == "document" && media.Filename != nil && *media.Filename != "" {
+			obj["filename"] = *media.Filename
+		}
+		payload["type"] = kind
+		payload[kind] = obj
+	default:
+		payload["type"] = "text"
+		payload["text"] = map[string]any{"body": body}
+	}
 	return payload, nil
+}
+
+// outboundMedia decodes the loosely-typed media field (oneOf Media|null) of a command.
+func outboundMedia(cmd contracts.OutboundCommand) *contracts.Media {
+	if cmd.Media == nil {
+		return nil
+	}
+	raw, err := json.Marshal(cmd.Media)
+	if err != nil {
+		return nil
+	}
+	var m contracts.Media
+	if json.Unmarshal(raw, &m) != nil || m.Url == "" {
+		return nil
+	}
+	return &m
+}
+
+// waMediaKind maps a MIME type to the WA Cloud media message type.
+func waMediaKind(mime string) string {
+	switch {
+	case strings.HasPrefix(mime, "image/"):
+		return "image"
+	case strings.HasPrefix(mime, "video/"):
+		return "video"
+	case strings.HasPrefix(mime, "audio/"):
+		return "audio"
+	case mime == "":
+		return "image"
+	}
+	return "document"
 }
 
 func (m *MetaSender) Send(ctx context.Context, cmd contracts.OutboundCommand, creds Credentials) (string, error) {
@@ -280,7 +475,7 @@ func (m *MetaSender) Send(ctx context.Context, cmd contracts.OutboundCommand, cr
 		return "", err
 	}
 	reqBody, _ := json.Marshal(payload)
-	endpoint := fmt.Sprintf("https://graph.facebook.com/v20.0/%s/messages", phoneNumberID)
+	endpoint := fmt.Sprintf(graphBase+"/%s/messages", phoneNumberID)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(reqBody))
 	if err != nil {
 		return "", err
@@ -290,7 +485,7 @@ func (m *MetaSender) Send(ctx context.Context, cmd contracts.OutboundCommand, cr
 
 	resp, err := m.http.Do(req)
 	if err != nil {
-		return "", err
+		return "", sendError(err)
 	}
 	defer resp.Body.Close()
 
@@ -300,13 +495,14 @@ func (m *MetaSender) Send(ctx context.Context, cmd contracts.OutboundCommand, cr
 		} `json:"messages"`
 		Error struct {
 			Message string `json:"message"`
+			Code    int    `json:"code"`
 		} `json:"error"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		return "", err
 	}
 	if resp.StatusCode >= 300 || len(out.Messages) == 0 {
-		return "", fmt.Errorf("meta send gagal: %s", out.Error.Message)
+		return "", rejected(fmt.Errorf("meta send gagal: %s", out.Error.Message), resp.StatusCode, out.Error.Code)
 	}
 	return out.Messages[0].ID, nil
 }
@@ -335,15 +531,120 @@ func (m *MessengerSender) Send(ctx context.Context, cmd contracts.OutboundComman
 	if cmd.Body != nil {
 		body = *cmd.Body
 	}
-	if body == "" {
+	media := outboundMedia(cmd)
+	if body == "" && media == nil {
 		return "", fmt.Errorf("messenger: body kosong")
 	}
+	commentID := ""
+	if cmd.CommentId != nil {
+		commentID = *cmd.CommentId
+	}
+	humanize := cmd.Humanize != nil && *cmd.Humanize
+	if cmd.ReplyMode != nil && *cmd.ReplyMode == contracts.OutboundCommandReplyModeCommentReply {
+		if commentID == "" {
+			return "", fmt.Errorf("messenger: comment_id kosong")
+		}
+		// Public reply: a person reads the comment, then types — never instant.
+		if humanize && !humanPause(ctx, readDelay()+typingDelay(len(body))) {
+			return "", ctx.Err()
+		}
+		return m.replyComment(ctx, commentID, body, token)
+	}
+	recipient := map[string]any{"id": cmd.To.ExternalId}
+	if cmd.ReplyMode != nil && *cmd.ReplyMode == contracts.OutboundCommandReplyModePrivateReply {
+		// Private reply: one DM to the commenter, allowed once per comment (7 days).
+		if commentID == "" {
+			return "", fmt.Errorf("messenger: comment_id kosong")
+		}
+		recipient = map[string]any{"comment_id": commentID}
+		// No conversation exists yet, so no seen/typing indicator — only the pause.
+		if humanize && !humanPause(ctx, readDelay()+typingDelay(len(body))) {
+			return "", ctx.Err()
+		}
+	} else if humanize && !m.actLikeHuman(ctx, pageID, token, recipient, len(body)) {
+		return "", ctx.Err()
+	}
+
+	// Attachment first (Messenger/IG attachments have no caption), then the text.
+	firstID := ""
+	if media != nil {
+		id, err := m.post(ctx, pageID, token, recipient, map[string]any{
+			"attachment": map[string]any{
+				"type":    messengerAttachmentType(media.Mime),
+				"payload": map[string]any{"url": media.Url, "is_reusable": true},
+			},
+		})
+		if err != nil {
+			return "", err
+		}
+		firstID = id
+	}
+	if body != "" {
+		id, err := m.post(ctx, pageID, token, recipient, map[string]any{"text": body})
+		if err != nil {
+			return "", err
+		}
+		if firstID == "" {
+			firstID = id
+		}
+	}
+	return firstID, nil
+}
+
+// humanPause sleeps for d unless ctx ends first (false). A variable so tests run
+// without real waiting.
+var humanPause = sleepCtx
+
+// actLikeHuman shows the bot reply the way a person answers in Messenger / Instagram
+// DM: mark the message seen, pause to "read", show typing for a time that fits the
+// reply length, then the caller sends. Indicator errors are ignored (best-effort);
+// false only when ctx ends.
+func (m *MessengerSender) actLikeHuman(ctx context.Context, pageID, token string, recipient map[string]any, bodyLen int) bool {
+	m.senderAction(ctx, pageID, token, recipient, "mark_seen")
+	if !humanPause(ctx, readDelay()) {
+		return false
+	}
+	m.senderAction(ctx, pageID, token, recipient, "typing_on")
+	return humanPause(ctx, typingDelay(bodyLen))
+}
+
+// senderAction posts a sender_action (mark_seen / typing_on) to the Send API.
+func (m *MessengerSender) senderAction(ctx context.Context, pageID, token string, recipient map[string]any, action string) {
+	reqBody, _ := json.Marshal(map[string]any{"recipient": recipient, "sender_action": action})
+	endpoint := fmt.Sprintf(graphBase+"/%s/messages", pageID)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(reqBody))
+	if err != nil {
+		return
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := m.http.Do(req)
+	if err != nil {
+		return
+	}
+	resp.Body.Close()
+}
+
+// messengerAttachmentType maps a MIME type to Messenger/Instagram attachment types.
+func messengerAttachmentType(mime string) string {
+	switch {
+	case strings.HasPrefix(mime, "image/"):
+		return "image"
+	case strings.HasPrefix(mime, "video/"):
+		return "video"
+	case strings.HasPrefix(mime, "audio/"):
+		return "audio"
+	}
+	return "file"
+}
+
+func (m *MessengerSender) post(ctx context.Context, pageID, token string, recipient map[string]any, message map[string]any) (string, error) {
 	reqBody, _ := json.Marshal(map[string]any{
-		"recipient":      map[string]any{"id": cmd.To.ExternalId},
+		"recipient":      recipient,
 		"messaging_type": "RESPONSE",
-		"message":        map[string]any{"text": body},
+		"message":        message,
 	})
-	endpoint := fmt.Sprintf("https://graph.facebook.com/v20.0/%s/messages", pageID)
+	endpoint := fmt.Sprintf(graphBase+"/%s/messages", pageID)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(reqBody))
 	if err != nil {
 		return "", err
@@ -353,7 +654,7 @@ func (m *MessengerSender) Send(ctx context.Context, cmd contracts.OutboundComman
 
 	resp, err := m.http.Do(req)
 	if err != nil {
-		return "", err
+		return "", sendError(err)
 	}
 	defer resp.Body.Close()
 
@@ -361,13 +662,50 @@ func (m *MessengerSender) Send(ctx context.Context, cmd contracts.OutboundComman
 		MessageID string `json:"message_id"`
 		Error     struct {
 			Message string `json:"message"`
+			Code    int    `json:"code"`
 		} `json:"error"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		return "", err
 	}
 	if resp.StatusCode >= 300 || out.MessageID == "" {
-		return "", fmt.Errorf("messenger send gagal: %s", out.Error.Message)
+		return "", rejected(fmt.Errorf("messenger send gagal: %s", out.Error.Message), resp.StatusCode, out.Error.Code)
 	}
 	return out.MessageID, nil
+}
+
+// replyComment posts a public reply under a comment. Facebook: /{comment-id}/comments,
+// Instagram: /{ig-comment-id}/replies (both with the Page access token).
+func (m *MessengerSender) replyComment(ctx context.Context, commentID, body, token string) (string, error) {
+	edge := "comments"
+	if m.channelType == contracts.ChannelTypeInstagram {
+		edge = "replies"
+	}
+	reqBody, _ := json.Marshal(map[string]any{"message": body})
+	endpoint := fmt.Sprintf(graphBase+"/%s/%s", commentID, edge)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(reqBody))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := m.http.Do(req)
+	if err != nil {
+		return "", sendError(err)
+	}
+	defer resp.Body.Close()
+	var out struct {
+		ID    string `json:"id"`
+		Error struct {
+			Message string `json:"message"`
+			Code    int    `json:"code"`
+		} `json:"error"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return "", err
+	}
+	if resp.StatusCode >= 300 || out.ID == "" {
+		return "", rejected(fmt.Errorf("balas komentar gagal: %s", out.Error.Message), resp.StatusCode, out.Error.Code)
+	}
+	return out.ID, nil
 }

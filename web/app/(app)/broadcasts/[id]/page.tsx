@@ -1,13 +1,16 @@
 import { and, eq, sql } from "drizzle-orm";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Send, CheckCheck, XCircle, ShieldOff, Clock } from "lucide-react";
+import { ArrowLeft, Send, CheckCheck, XCircle, ShieldOff, Clock, MousePointerClick, Tag, Workflow, AlertTriangle } from "lucide-react";
 import { db } from "@/lib/db";
-import { broadcasts, channels } from "@/lib/db/schema";
+import { broadcasts, channels, flows } from "@/lib/db/schema";
 import { requirePageAbility } from "@/lib/session";
 import { cleanIDR, CHANNEL_META, type ChannelType } from "@/lib/format";
 import { ActionLink } from "@/components/app/action-link";
 import { StatusPill } from "@/components/app/status-pill";
 import { SectionCard } from "@/components/app/section-card";
+import { BroadcastClicksTable } from "@/components/app/broadcast-clicks-table";
+import { getLang } from "@/lib/i18n/server";
+import { localeOf, makeT } from "@/lib/i18n/core";
 
 const STATUS_TONE: Record<string, "blue" | "amber" | "emerald" | "red" | "slate"> = {
   draft: "slate",
@@ -15,6 +18,7 @@ const STATUS_TONE: Record<string, "blue" | "amber" | "emerald" | "red" | "slate"
   running: "amber",
   done: "emerald",
   failed: "red",
+  cancelled: "slate",
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -23,11 +27,12 @@ const STATUS_LABEL: Record<string, string> = {
   running: "Berjalan",
   done: "Selesai",
   failed: "Gagal",
+  cancelled: "Dibatalkan",
 };
 
-function fmtDateTime(iso: string | null) {
+function fmtDateTime(iso: string | null, locale = "id-ID") {
   if (!iso) return "—";
-  return new Intl.DateTimeFormat("id-ID", {
+  return new Intl.DateTimeFormat(locale, {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -41,9 +46,7 @@ function fmtDateTime(iso: string | null) {
 async function recipientCounts(tenantId: string, broadcastId: string) {
   try {
     const r = await db.execute(
-      sql.raw(
-        `select status, count(*)::int n from broadcast_recipients where tenant_id='${tenantId}' and broadcast_id='${broadcastId}' group by status`,
-      ),
+      sql`select status, count(*)::int n from broadcast_recipients where tenant_id = ${tenantId} and broadcast_id = ${broadcastId} group by status`,
     );
     const rows = r as unknown as Array<{ status: string; n: number }>;
     const map: Record<string, number> = {};
@@ -54,9 +57,39 @@ async function recipientCounts(tenantId: string, broadcastId: string) {
   }
 }
 
+type ClickRow = { button: string; n: number };
+type Clicker = { name: string | null; phone: string | null; button: string; at: string };
+
+// Klik tombol per label + daftar pengklik terbaru (tenant-scoped).
+async function buttonClicks(tenantId: string, broadcastId: string) {
+  try {
+    const [byButton, recent] = await Promise.all([
+      db.execute(sql`
+        select clicked_button as button, count(*)::int n
+          from broadcast_recipients
+         where tenant_id = ${tenantId} and broadcast_id = ${broadcastId} and clicked_button is not null
+         group by clicked_button order by n desc`),
+      db.execute(sql`
+        select c.name, c.phone, r.clicked_button as button, r.clicked_at as at
+          from broadcast_recipients r join contacts c on c.id = r.contact_id
+         where r.tenant_id = ${tenantId} and r.broadcast_id = ${broadcastId} and r.clicked_button is not null
+         order by r.clicked_at desc limit 50`),
+    ]);
+    return {
+      byButton: (byButton as unknown as ClickRow[]).map((r) => ({ button: r.button, n: Number(r.n) })),
+      recent: recent as unknown as Clicker[],
+    };
+  } catch {
+    return { byButton: [] as ClickRow[], recent: [] as Clicker[] };
+  }
+}
+
 export default async function BroadcastDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const session = await requirePageAbility("broadcast.manage");
+  const lang = await getLang();
+  const t = makeT(lang);
+  const loc = localeOf(lang);
   if (!session.tenantId) notFound();
 
   const b = await db.query.broadcasts.findFirst({
@@ -64,12 +97,24 @@ export default async function BroadcastDetailPage({ params }: { params: Promise<
   });
   if (!b) notFound();
 
-  const [channel, counts] = await Promise.all([
+  const [channel, counts, clicks, flow] = await Promise.all([
     db.query.channels.findFirst({
       where: and(eq(channels.id, b.channelId), eq(channels.tenantId, session.tenantId)),
     }),
     recipientCounts(session.tenantId, id),
+    buttonClicks(session.tenantId, id),
+    b.flowId
+      ? db.query.flows.findFirst({ where: and(eq(flows.id, b.flowId), eq(flows.tenantId, session.tenantId)), columns: { id: true, name: true } })
+      : Promise.resolve(undefined),
   ]);
+  const error = (b.stats as { error?: unknown } | null)?.error;
+  // Tombol dari snapshot template, supaya tombol yang belum diklik tetap tampil (0).
+  const snapButtons = ((b.templateParams as { buttons?: { text?: string }[] })?.buttons ?? [])
+    .map((x) => x.text ?? "")
+    .filter(Boolean);
+  const clickMap = new Map(clicks.byButton.map((r) => [r.button, r.n]));
+  const buttonRows = [...new Set([...snapButtons, ...clickMap.keys()])].map((label) => ({ label, n: clickMap.get(label) ?? 0 }));
+  const totalClicks = buttonRows.reduce((a, r) => a + r.n, 0);
 
   const sent = (counts.sent ?? 0) + (counts.delivered ?? 0);
   const delivered = counts.delivered ?? 0;
@@ -80,18 +125,18 @@ export default async function BroadcastDetailPage({ params }: { params: Promise<
   const chMeta = channel ? CHANNEL_META[channel.type as ChannelType] : null;
 
   const cards = [
-    { label: "Total Penerima", value: total, icon: Send, tone: "#3b82f6" },
-    { label: "Terkirim", value: sent, icon: Send, tone: "#10b981" },
+    { label: t("Total Penerima"), value: total, icon: Send, tone: "#2547f9" },
+    { label: t("Terkirim"), value: sent, icon: Send, tone: "#10b981" },
     { label: "Delivered", value: delivered, icon: CheckCheck, tone: "#0ea5e9" },
-    { label: "Gagal", value: failed, icon: XCircle, tone: "#ef4444" },
-    { label: "Skip Opt-out", value: skipped, icon: ShieldOff, tone: "#f59e0b" },
+    { label: t("Gagal"), value: failed, icon: XCircle, tone: "#ef4444" },
+    { label: t("Skip Opt-out"), value: skipped, icon: ShieldOff, tone: "#f59e0b" },
     { label: "Pending", value: pending, icon: Clock, tone: "#8b5cf6" },
   ];
 
   return (
     <div className="p-6">
-      <ActionLink href="/broadcasts" variant="ghost" size="sm" className="mb-4 -ml-2 text-muted-foreground">
-        <ArrowLeft className="size-4" /> Kembali ke Broadcast
+      <ActionLink href="/flows?tab=broadcast" variant="ghost" size="sm" className="mb-4 -ml-2 text-muted-foreground">
+        <ArrowLeft className="size-4" /> {t("Kembali ke Riwayat Broadcast")}
       </ActionLink>
 
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
@@ -99,21 +144,31 @@ export default async function BroadcastDetailPage({ params }: { params: Promise<
           <div className="flex items-center gap-2.5">
             <h1 className="text-2xl font-bold tracking-tight">{b.name}</h1>
             <StatusPill tone={STATUS_TONE[b.status] ?? "slate"}>
-              {STATUS_LABEL[b.status] ?? b.status}
+              {t(STATUS_LABEL[b.status] ?? b.status)}
             </StatusPill>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             {chMeta ? `${chMeta.label} · ` : ""}
-            {b.status === "scheduled" ? `Dijadwalkan ${fmtDateTime(b.scheduledAt)}` : `Dibuat ${fmtDateTime(b.createdAt)}`}
+            {b.scheduledAt ? `${b.status === "scheduled" ? t("Dijadwalkan") : t("Jadwal")} ${fmtDateTime(b.scheduledAt, loc)} WIB` : `${t("Dibuat")} ${fmtDateTime(b.createdAt, loc)}`}
           </p>
+          {typeof error === "string" && (
+            <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 dark:bg-red-500/10 dark:text-red-300">
+              <AlertTriangle className="size-3.5" /> {error}
+            </p>
+          )}
         </div>
+        {flow && (
+          <ActionLink href={`/flows/${flow.id}`} variant="outline">
+            <Workflow className="size-4" /> {t("Buka flow")} {flow.name}
+          </ActionLink>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
         {cards.map((c) => {
           const Icon = c.icon;
           return (
-            <div key={c.label} className="rounded-xl border border-border bg-card p-4">
+            <div key={c.label} className="rounded-[20px] bg-card p-4">
               <span className="flex size-9 items-center justify-center rounded-lg" style={{ background: `${c.tone}1a`, color: c.tone }}>
                 <Icon className="size-[18px]" />
               </span>
@@ -126,7 +181,7 @@ export default async function BroadcastDetailPage({ params }: { params: Promise<
 
       {/* Progress bar */}
       {total > 0 && (
-        <SectionCard className="mt-6" title="Distribusi Pengiriman">
+        <SectionCard className="mt-6" title={t("Distribusi Pengiriman")}>
           <div className="flex h-3 overflow-hidden rounded-full bg-muted">
             {[
               { v: sent, c: "#10b981" },
@@ -138,20 +193,60 @@ export default async function BroadcastDetailPage({ params }: { params: Promise<
             )}
           </div>
           <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-muted-foreground">
-            <Legend c="#10b981" label={`Terkirim ${cleanIDR(sent)}`} />
-            <Legend c="#ef4444" label={`Gagal ${cleanIDR(failed)}`} />
-            <Legend c="#f59e0b" label={`Skip opt-out ${cleanIDR(skipped)}`} />
+            <Legend c="#10b981" label={`${t("Terkirim")} ${cleanIDR(sent)}`} />
+            <Legend c="#ef4444" label={`${t("Gagal")} ${cleanIDR(failed)}`} />
+            <Legend c="#f59e0b" label={`${t("Skip opt-out")} ${cleanIDR(skipped)}`} />
             <Legend c="#8b5cf6" label={`Pending ${cleanIDR(pending)}`} />
           </div>
         </SectionCard>
       )}
 
+      {buttonRows.length > 0 && (
+        <SectionCard
+          className="mt-6"
+          title={t("Klik Tombol")}
+          description={t("{n} penerima mengklik tombol", { n: cleanIDR(totalClicks) }) + (sent > 0 ? t(" · {p}% dari yang terkirim", { p: Math.round((totalClicks / sent) * 100) }) : "")}
+        >
+          <div className="space-y-3">
+            {buttonRows.map((r) => {
+              const pct = totalClicks > 0 ? (r.n / totalClicks) * 100 : 0;
+              return (
+                <div key={r.label}>
+                  <div className="mb-1 flex items-center justify-between gap-3 text-sm">
+                    <span className="inline-flex min-w-0 items-center gap-1.5 font-medium">
+                      <MousePointerClick className="size-3.5 shrink-0 text-indigo-500" />
+                      <span className="truncate">{r.label}</span>
+                    </span>
+                    <span className="shrink-0 tabular-nums text-muted-foreground">
+                      <b className="text-foreground">{cleanIDR(r.n)}</b> · {Math.round(pct)}%
+                    </span>
+                  </div>
+                  <div className="h-2.5 overflow-hidden rounded-full bg-muted">
+                    <div className="h-full rounded-full bg-indigo-500" style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {clicks.recent.length > 0 && (
+            <div className="mt-6">
+              <BroadcastClicksTable rows={clicks.recent.map((c) => ({ ...c, at: String(c.at) }))} />
+            </div>
+          )}
+          <p className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground">
+            <Tag className="mt-0.5 size-3.5 shrink-0" />
+            {t("Mau follow-up yang klik tombol tertentu? Tambahkan langkah Beri Tag di flow tombol itu, lalu broadcast ke tag tersebut.")}
+          </p>
+        </SectionCard>
+      )}
+
       {/* Body snapshot */}
-      <SectionCard className="mt-6" title="Isi Pesan">
+      <SectionCard className="mt-6" title={t("Isi Pesan")}>
         {b.bodySnapshot ? (
           <p className="whitespace-pre-wrap rounded-lg bg-muted/40 p-4 text-sm leading-relaxed text-foreground">{b.bodySnapshot}</p>
         ) : (
-          <p className="text-sm text-muted-foreground">{b.templateId ? `Template: ${b.templateId}` : "Tidak ada isi pesan."}</p>
+          <p className="text-sm text-muted-foreground">{b.templateId ? `${t("Template")}: ${b.templateId}` : t("Tidak ada isi pesan.")}</p>
         )}
       </SectionCard>
     </div>

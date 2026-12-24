@@ -14,10 +14,10 @@ import {
 } from "@/components/ui/aceternity/resizable-navbar";
 
 const NAV_ITEMS = [
-  { name: "Fitur", link: "#fitur" },
-  { name: "Cara Kerja", link: "#cara-kerja" },
-  { name: "Harga", link: "#harga" },
-  { name: "FAQ", link: "#faq" },
+  { name: "Fitur", link: "/#fitur" },
+  { name: "Cara Kerja", link: "/#cara-kerja" },
+  { name: "Harga", link: "/#harga" },
+  { name: "FAQ", link: "/#faq" },
 ];
 
 export function Navbar({ logoUrl, siteName }: { logoUrl?: string | null; siteName?: string | null }) {
@@ -27,7 +27,7 @@ export function Navbar({ logoUrl, siteName }: { logoUrl?: string | null; siteNam
     <ResizableNavbar>
       {/* Desktop */}
       <NavBody>
-        <Link href="/" aria-label="ChatCepat beranda" className="relative z-20 shrink-0">
+        <Link href="/" aria-label={`${siteName || "ChatCepat"} beranda`} className="relative z-20 shrink-0">
           <BrandLogo logoUrl={logoUrl} siteName={siteName} variant="dark" size={28} />
         </Link>
         <NavItems items={NAV_ITEMS} />
@@ -50,21 +50,21 @@ export function Navbar({ logoUrl, siteName }: { logoUrl?: string | null; siteNam
       {/* Mobile */}
       <MobileNav>
         <MobileNavHeader>
-          <Link href="/" aria-label="ChatCepat beranda" className="shrink-0">
+          <Link href="/" aria-label={`${siteName || "ChatCepat"} beranda`} className="shrink-0">
             <BrandLogo logoUrl={logoUrl} siteName={siteName} variant="dark" size={26} />
           </Link>
           <MobileNavToggle isOpen={open} onClick={() => setOpen((v) => !v)} />
         </MobileNavHeader>
         <MobileNavMenu isOpen={open} onClose={() => setOpen(false)}>
           {NAV_ITEMS.map((it) => (
-            <a
+            <Link
               key={it.link}
               href={it.link}
               onClick={() => setOpen(false)}
               className="w-full rounded-lg px-2 py-2.5 text-sm font-medium text-foreground hover:bg-muted"
             >
               {it.name}
-            </a>
+            </Link>
           ))}
           <div className="flex w-full gap-3 pt-2">
             <Link

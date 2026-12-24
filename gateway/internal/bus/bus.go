@@ -6,6 +6,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/chatcepat/gateway/internal/contracts"
@@ -20,6 +22,7 @@ const (
 	StreamStatus   = "message.status"
 	GroupGateway   = "gateway"
 	realtimePrefix = "realtime."
+	sendingKey     = "gateway:sending:"
 )
 
 type Bus struct {
@@ -93,18 +96,45 @@ func (b *Bus) StatusTail(ctx context.Context, n int64) ([]contracts.MessageStatu
 
 // OutMsg = satu perintah kirim dari stream message.outbound.
 type OutMsg struct {
-	ID  string
-	Cmd contracts.OutboundCommand
+	ID        string
+	Cmd       contracts.OutboundCommand
+	Recovered bool // read by an earlier run of the gateway but never finished
 }
 
-// ConsumeOutbound membaca perintah kirim untuk consumer (group gateway).
+// ConsumeOutbound membaca perintah kirim BARU untuk consumer (group gateway).
 func (b *Bus) ConsumeOutbound(ctx context.Context, consumer string, count int64, blockMs int) ([]OutMsg, error) {
+	return b.readOutbound(ctx, consumer, ">", count, msDur(blockMs))
+}
+
+// PendingOutbound membaca pesan yang sudah diambil consumer ini tapi belum di-ack
+// (gateway berhenti di tengah jalan), setelah id `after` ("0" = dari awal).
+func (b *Bus) PendingOutbound(ctx context.Context, consumer, after string, count int64) ([]OutMsg, error) {
+	msgs, err := b.readOutbound(ctx, consumer, after, count, -1) // -1 = tanpa BLOCK
+	for i := range msgs {
+		msgs[i].Recovered = true
+	}
+	return msgs, err
+}
+
+// QueuedAt = waktu pesan masuk stream (bagian depan ID Redis, milidetik).
+func (m OutMsg) QueuedAt() time.Time {
+	ms, _ := strconv.ParseInt(strings.SplitN(m.ID, "-", 2)[0], 10, 64)
+	return time.UnixMilli(ms)
+}
+
+// MarkSending records that a send is about to start. false = it had already started
+// before a restart, so nobody knows whether the customer got the message.
+func (b *Bus) MarkSending(ctx context.Context, id string) (bool, error) {
+	return b.rdb.SetNX(ctx, sendingKey+id, 1, 24*time.Hour).Result()
+}
+
+func (b *Bus) readOutbound(ctx context.Context, consumer, from string, count int64, block time.Duration) ([]OutMsg, error) {
 	res, err := b.rdb.XReadGroup(ctx, &redis.XReadGroupArgs{
 		Group:    GroupGateway,
 		Consumer: consumer,
-		Streams:  []string{StreamOutbound, ">"},
+		Streams:  []string{StreamOutbound, from},
 		Count:    count,
-		Block:    msDur(blockMs),
+		Block:    block,
 	}).Result()
 	if err != nil {
 		if err == redis.Nil {
@@ -129,7 +159,10 @@ func (b *Bus) ConsumeOutbound(ctx context.Context, consumer string, count int64,
 }
 
 func (b *Bus) AckOutbound(ctx context.Context, id string) error {
-	return b.rdb.XAck(ctx, StreamOutbound, GroupGateway, id).Err()
+	if err := b.rdb.XAck(ctx, StreamOutbound, GroupGateway, id).Err(); err != nil {
+		return err
+	}
+	return b.rdb.Del(ctx, sendingKey+id).Err()
 }
 
 // PublishRealtime: fire-and-forget ke dashboard per tenant.

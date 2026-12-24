@@ -5,7 +5,7 @@ Dependensi: `02`, `03`, `05`. Patuhi konvensi Next.js di `CLAUDE.md`.
 ## Stack frontend
 
 - Next.js App Router + TypeScript.
-- shadcn/ui + Tailwind. Font **Poppins**.
+- shadcn/ui + Tailwind. Font **Plus Jakarta Sans**.
 - Data: Drizzle (server) + Server Actions untuk mutasi; React Query untuk data klien yang realtime.
 - Form: react-hook-form + Zod (pesan validasi Bahasa Indonesia).
 - Tabel: shadcn DataTable (TanStack) server-side.

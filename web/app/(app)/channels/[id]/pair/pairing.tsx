@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { attachWaDevice } from "@/lib/actions";
+import { useT } from "@/components/i18n-provider";
 
 type State = "connecting" | "qr" | "paired" | "error";
 
@@ -30,14 +31,24 @@ const STEPS = [
 
 export function Pairing({ channelId }: { channelId: string }) {
   const router = useRouter();
+  const t = useT();
   const [state, setState] = useState<State>("connecting");
   const [qr, setQr] = useState("");
   const [err, setErr] = useState("");
 
   useEffect(() => {
     const es = new EventSource(`/api/channels/${channelId}/pair`);
+    let gotQr = false;
+    // No QR within 30s → stop spinning and tell the user (WhatsApp/gateway unreachable).
+    const timeout = setTimeout(() => {
+      if (gotQr) return;
+      es.close();
+      setErr(t("Sesi WhatsApp tidak siap dalam 30 detik. Coba lagi beberapa saat lagi."));
+      setState("error");
+    }, 30_000);
 
     es.addEventListener("qr", (e) => {
+      gotQr = true;
       setQr((e as MessageEvent).data);
       setState("qr");
     });
@@ -48,11 +59,11 @@ export function Pairing({ channelId }: { channelId: string }) {
       const jid = (e as MessageEvent).data;
       attachWaDevice(channelId, jid)
         .then(() => {
-          gooeyToast.success("WhatsApp tersambung");
+          gooeyToast.success(t("WhatsApp tersambung"));
           router.push("/channels");
         })
         .catch(() => {
-          setErr("Gagal menyimpan device. Coba ulangi pairing.");
+          setErr(t("Gagal menyimpan device. Coba ulangi pairing."));
           setState("error");
         });
     });
@@ -61,11 +72,14 @@ export function Pairing({ channelId }: { channelId: string }) {
     es.addEventListener("error", (e) => {
       const data = (e as MessageEvent).data;
       es.close();
-      setErr(data || "Koneksi pairing terputus. Coba lagi.");
+      setErr(data || t("Koneksi pairing terputus. Coba lagi."));
       setState("error");
     });
 
-    return () => es.close();
+    return () => {
+      clearTimeout(timeout);
+      es.close();
+    };
   }, [channelId, router]);
 
   return (
@@ -74,7 +88,7 @@ export function Pairing({ channelId }: { channelId: string }) {
         href="/channels"
         className="mb-5 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
-        <ArrowLeft className="size-4" /> Kembali ke Channel
+        <ArrowLeft className="size-4" /> {t("Kembali ke Channel")}
       </Link>
 
       {/* Header */}
@@ -83,9 +97,9 @@ export function Pairing({ channelId }: { channelId: string }) {
           <Smartphone className="size-6" />
         </span>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Pairing WhatsApp</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("Pairing WhatsApp")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Sambungkan nomor WhatsApp ke ChatCepat dengan memindai QR. Ikuti langkah di bawah.
+            {t("Sambungkan nomor WhatsApp ke ChatCepat dengan memindai QR. Ikuti langkah di bawah.")}
           </p>
         </div>
       </div>
@@ -93,8 +107,8 @@ export function Pairing({ channelId }: { channelId: string }) {
       {/* Konten: tutorial (kiri) + QR (kanan) */}
       <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Tutorial bernomor */}
-        <div className="rounded-2xl border border-border bg-card p-6 sm:p-7">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Cara menyambungkan</h2>
+        <div className="rounded-[20px] bg-card p-6 sm:p-7">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{t("Cara menyambungkan")}</h2>
           <ol className="mt-5 space-y-5">
             {STEPS.map((s, i) => {
               const Icon = s.icon;
@@ -108,9 +122,9 @@ export function Pairing({ channelId }: { channelId: string }) {
                   </div>
                   <div className="pb-1">
                     <div className="flex items-center gap-2 font-semibold text-foreground">
-                      <Icon className="size-4 text-muted-foreground" /> {s.title}
+                      <Icon className="size-4 text-muted-foreground" /> {t(s.title)}
                     </div>
-                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{s.desc}</p>
+                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t(s.desc)}</p>
                   </div>
                 </li>
               );
@@ -120,7 +134,7 @@ export function Pairing({ channelId }: { channelId: string }) {
           <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3.5 text-sm text-emerald-700 dark:text-emerald-400">
             <ShieldCheck className="mt-0.5 size-4 shrink-0" />
             <span>
-              Aman: ChatCepat hanya menautkan perangkat seperti WhatsApp Web. Kami tidak menyimpan password atau PIN kamu.
+              {t("Aman: ChatCepat hanya menautkan perangkat seperti WhatsApp Web. Kami tidak menyimpan password atau PIN kamu.")}
             </span>
           </div>
         </div>
@@ -130,8 +144,8 @@ export function Pairing({ channelId }: { channelId: string }) {
           {state === "connecting" && (
             <div className="flex flex-col items-center gap-3 text-muted-foreground">
               <Loader2 className="size-9 animate-spin text-brand-blue" />
-              <span className="text-sm font-medium">Menyiapkan sesi…</span>
-              <span className="text-xs text-muted-foreground/70">Tunggu beberapa detik</span>
+              <span className="text-sm font-medium">{t("Menyiapkan sesi…")}</span>
+              <span className="text-xs text-muted-foreground/70">{t("Tunggu beberapa detik")}</span>
             </div>
           )}
 
@@ -141,7 +155,7 @@ export function Pairing({ channelId }: { channelId: string }) {
                 <QRCode value={qr} size={232} />
               </div>
               <div className="flex items-center gap-2 rounded-full bg-brand-blue/10 px-3 py-1.5 text-xs font-medium text-brand-blue">
-                <ScanLine className="size-3.5" /> Siap dipindai — QR berganti otomatis sebelum kedaluwarsa
+                <ScanLine className="size-3.5" /> {t("Siap dipindai — QR berganti otomatis sebelum kedaluwarsa")}
               </div>
             </div>
           )}
@@ -149,8 +163,8 @@ export function Pairing({ channelId }: { channelId: string }) {
           {state === "paired" && (
             <div className="flex flex-col items-center gap-3 text-emerald-600">
               <CheckCircle2 className="size-10" />
-              <span className="text-base font-semibold">Tersambung!</span>
-              <span className="text-sm text-muted-foreground">Mengalihkan ke daftar channel…</span>
+              <span className="text-base font-semibold">{t("Tersambung!")}</span>
+              <span className="text-sm text-muted-foreground">{t("Mengalihkan ke daftar channel…")}</span>
             </div>
           )}
 
@@ -164,7 +178,7 @@ export function Pairing({ channelId }: { channelId: string }) {
                 onClick={() => location.reload()}
                 className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-blue px-4 text-sm font-semibold text-white transition hover:opacity-90"
               >
-                <RefreshCw className="size-4" /> Coba lagi
+                <RefreshCw className="size-4" /> {t("Coba lagi")}
               </button>
             </div>
           )}

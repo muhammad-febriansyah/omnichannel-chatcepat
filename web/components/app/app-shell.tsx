@@ -6,8 +6,10 @@ import { Eye, LogOut } from "lucide-react";
 import { Sidebar, type SupportContact } from "@/components/app/sidebar";
 import { Topbar } from "@/components/app/topbar";
 import { Breadcrumbs } from "@/components/app/breadcrumbs";
+import { navFor } from "@/lib/nav";
 import { stopImpersonation } from "@/lib/actions";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/i18n-provider";
 import type { Session } from "@/lib/session";
 import type { SidebarStats } from "@/lib/plan";
 
@@ -20,6 +22,7 @@ export function AppShell({
   siteName,
   tenants,
   children,
+  banner,
 }: {
   session: Session;
   workspaceName?: string;
@@ -29,10 +32,12 @@ export function AppShell({
   siteName?: string;
   tenants?: { id: string; name: string; slug: string }[];
   children: React.ReactNode;
+  banner?: React.ReactNode; // full-width notice above the breadcrumb (e.g. trial / expiry)
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
+  const t = useT();
 
   // Tutup drawer mobile saat pindah halaman (sinkron UI drawer ke perubahan route).
   useEffect(() => {
@@ -49,7 +54,7 @@ export function AppShell({
   }
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex h-screen overflow-hidden bg-background">
       {/* Backdrop (mobile) */}
       {mobileOpen && (
         <div
@@ -74,21 +79,29 @@ export function AppShell({
           <div className="flex items-center justify-between gap-3 bg-amber-500 px-4 py-2 text-sm font-medium text-white">
             <span className="flex items-center gap-2">
               <Eye className="size-4" />
-              Mode tenant: <span className="font-semibold">{session.tenantName ?? "—"}</span>
+              {t("Mode tenant:")} <span className="font-semibold">{session.tenantName ?? "—"}</span>
             </span>
             <form action={stopImpersonation}>
               <button
                 type="submit"
                 className="inline-flex items-center gap-1.5 rounded-md bg-white/20 px-2.5 py-1 text-xs font-semibold transition hover:bg-white/30"
               >
-                <LogOut className="size-3.5" /> Keluar mode tenant
+                <LogOut className="size-3.5" /> {t("Keluar mode tenant")}
               </button>
             </form>
           </div>
         )}
-        <Topbar session={session} onToggleSidebar={toggle} tenants={tenants} />
-        <Breadcrumbs />
-        <main className="flex-1 overflow-y-auto">{children}</main>
+        <Topbar
+          session={session}
+          onToggleSidebar={toggle}
+          tenants={tenants}
+          navSections={navFor({ role: session.role, plan: stats.plan, impersonating: !!session.impersonating })}
+        />
+        <main className="flex-1 overflow-y-auto">
+          {banner}
+          <Breadcrumbs rootLabel={siteName || "ChatCepat"} />
+          {children}
+        </main>
       </div>
     </div>
   );

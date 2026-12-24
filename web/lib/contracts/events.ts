@@ -35,6 +35,15 @@ export interface InboundMessage {
   type: "text" | "image" | "file" | "interactive";
   body?: string | null;
   media?: Media | null;
+  /**
+   * Payload tombol yang diklik (quick reply template / id balasan interaktif)
+   */
+  payload?: string | null;
+  /**
+   * provider_message_id pesan yang dibalas / tombolnya diklik
+   */
+  reply_to?: string | null;
+  comment?: SocialComment;
   provider_message_id: string;
   timestamp: string;
   [k: string]: unknown;
@@ -52,6 +61,18 @@ export interface Media {
   [k: string]: unknown;
 }
 /**
+ * Diisi bila inbound adalah komentar postingan FB/IG (bukan DM)
+ */
+export interface SocialComment {
+  comment_id: string;
+  post_id: string;
+  /**
+   * Diisi bila balasan atas komentar lain
+   */
+  parent_id?: string | null;
+  [k: string]: unknown;
+}
+/**
  * Stream message.outbound (Engine -> Gateway).
  */
 export interface OutboundCommand {
@@ -65,7 +86,7 @@ export interface OutboundCommand {
   idempotency_key: string;
   channel_id: string;
   to: Party;
-  type: "text" | "template" | "media";
+  type: "text" | "template" | "media" | "interactive";
   body?: string | null;
   template?: {
     name?: string;
@@ -74,7 +95,29 @@ export interface OutboundCommand {
     [k: string]: unknown;
   } | null;
   media?: Media | null;
+  /**
+   * type=interactive: <=3 jadi reply button, 4-10 jadi list
+   */
+  buttons?:
+    | {
+        id: string;
+        title: string;
+        [k: string]: unknown;
+      }[]
+    | null;
   conversation_id: string;
+  /**
+   * Balas komentar FB/IG ini (reply_mode wajib)
+   */
+  comment_id?: string;
+  /**
+   * comment_reply = balas publik di komentar; private_reply = DM ke pemberi komentar
+   */
+  reply_mode?: "comment_reply" | "private_reply";
+  /**
+   * Balasan otomatis bot: gateway tampilkan seperti manusia (dilihat, mengetik, jeda) sebelum kirim. Kosong/false = kirim langsung (balasan agen).
+   */
+  humanize?: boolean;
   [k: string]: unknown;
 }
 /**

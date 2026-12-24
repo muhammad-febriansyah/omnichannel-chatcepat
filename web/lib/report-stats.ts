@@ -1,6 +1,7 @@
 import "server-only";
 import { sql } from "drizzle-orm";
 import { db } from "./db";
+import { isUuid } from "./utils";
 
 export interface ReportStats {
   conversations: number;
@@ -25,7 +26,8 @@ const FALLBACK: ReportStats = {
 };
 
 export async function getReportStats(tenantId: string | null): Promise<ReportStats> {
-  if (!tenantId) return FALLBACK;
+  // tenantId is spliced into raw SQL below: only ever a UUID.
+  if (!isUuid(tenantId)) return FALLBACK;
   try {
     const t = `'${tenantId}'`;
     const rows = async (q: string) => (await db.execute(sql.raw(q))) as unknown as Array<Record<string, unknown>>;
@@ -44,7 +46,7 @@ export async function getReportStats(tenantId: string | null): Promise<ReportSta
       `select opt_in_status status, count(*)::int n from contacts where tenant_id=${t} group by opt_in_status order by n desc`,
     );
     const msgPerDay = await rows(
-      `select to_char(d.day, 'YYYY-MM-DD') day,
+      `select to_char(d.day, 'YYYY-MM-DD') AS day,
          coalesce((select count(*) from messages m where m.tenant_id=${t} and date_trunc('day', m.created_at at time zone 'Asia/Jakarta') = d.day), 0)::int n
        from generate_series(date_trunc('day', now() at time zone 'Asia/Jakarta') - interval '6 days', date_trunc('day', now() at time zone 'Asia/Jakarta'), interval '1 day') d(day)
        order by d.day`,

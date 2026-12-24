@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app/app-shell";
+import { I18nProvider } from "@/components/i18n-provider";
+import { getLang } from "@/lib/i18n/server";
 import { requireSession } from "@/lib/session";
 import { getSidebarStats } from "@/lib/sidebar-stats";
 import { getPublicWebSettings, getWebSettingsByTenant } from "@/lib/web-settings-server";
@@ -29,7 +31,9 @@ export default async function PlatformLayout({ children }: { children: React.Rea
   }
   const tenants = await listTenants();
 
+  const lang = await getLang();
   return (
+    <I18nProvider lang={lang}>
     <AppShell
       session={session}
       workspaceName={session.tenantName ?? undefined}
@@ -41,5 +45,6 @@ export default async function PlatformLayout({ children }: { children: React.Rea
     >
       {children}
     </AppShell>
+    </I18nProvider>
   );
 }

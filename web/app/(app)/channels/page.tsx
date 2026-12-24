@@ -1,19 +1,22 @@
 import { desc, eq } from "drizzle-orm";
-import { Plus, Plug, QrCode } from "lucide-react";
+import { Plus, Plug, QrCode, RefreshCw } from "lucide-react";
 import { db } from "@/lib/db";
 import { channels } from "@/lib/db/schema";
 import { requirePageAbility } from "@/lib/session";
-import { CHANNEL_META, ChannelType, statusLabel } from "@/lib/format";
+import { CHANNEL_META, ChannelType, statusLabel, timeAgo } from "@/lib/format";
 import { PageHeader } from "@/components/app/page-header";
 import { EmptyState } from "@/components/app/empty-state";
 import { ActionLink } from "@/components/app/action-link";
 import { ChannelIcon } from "@/components/app/channel-icon";
 import { StatusPill, type PillTone } from "@/components/app/status-pill";
+import { Card, CardContent } from "@/components/ui/card";
 import { DeleteButton } from "@/components/app/delete-button";
-import { AutoReplyToggle } from "@/components/app/auto-reply-toggle";
+import { EditButton } from "@/components/app/action-button";
 import { disconnectChannel } from "@/lib/actions";
 import { Suspense } from "react";
 import { ConnectToast } from "./connect-toast";
+import { getLang } from "@/lib/i18n/server";
+import { makeT } from "@/lib/i18n/core";
 
 const STATUS_TONE: Record<string, PillTone> = {
   connected: "emerald",
@@ -44,6 +47,8 @@ async function load(tenantId: string | null) {
 export default async function ChannelsPage() {
   const session = await requirePageAbility("channel.view");
   const rows = await load(session.tenantId);
+  const lang = await getLang();
+  const t = makeT(lang);
 
   const connected = rows.filter((c) => c.status === "connected").length;
 
@@ -54,81 +59,132 @@ export default async function ChannelsPage() {
       </Suspense>
       <PageHeader
         icon={Plug}
-        title="Channel"
-        description={rows.length ? `${rows.length} channel · ${connected} terhubung` : "WhatsApp, Telegram, IG, FB"}
+        title={t("Channel")}
+        description={
+          rows.length
+            ? t("{n} channel · {c} terhubung", { n: rows.length, c: connected })
+            : t("WhatsApp, Telegram, Facebook, atau Instagram")
+        }
         actions={
           <ActionLink href="/channels/connect">
-            <Plus className="size-4" /> Hubungkan Channel
+            <Plus className="size-4" /> {t("Hubungkan Channel")}
           </ActionLink>
         }
       />
 
       {rows.length === 0 ? (
-        <EmptyState
-          icon={Plug}
-          title="Belum ada channel"
-          description="Hubungkan WhatsApp, Telegram, atau channel lain untuk mulai menerima pesan."
-          action={
-            <ActionLink href="/channels/connect">
-              <Plus className="size-4" /> Hubungkan channel pertama
-            </ActionLink>
-          }
-        />
+        <Card>
+          <CardContent className="pt-6">
+            <EmptyState
+              icon={Plug}
+              title={t("Belum ada channel")}
+              description={t("Hubungkan WhatsApp, Telegram, Facebook, atau Instagram untuk mulai menerima pesan.")}
+              action={
+                <ActionLink href="/channels/connect">
+                  <Plus className="size-4" /> {t("Hubungkan channel pertama")}
+                </ActionLink>
+              }
+            />
+          </CardContent>
+        </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {rows.map((c) => {
             const meta = CHANNEL_META[c.type as ChannelType];
             const tone = STATUS_TONE[c.status] ?? "slate";
             const dot = DOT_CLS[c.status] ?? "bg-slate-400";
+            const needsPairing =
+              c.type === "wa_unofficial" && c.status !== "connected";
+            const needsMetaLogin =
+              (c.type === "facebook" || c.type === "instagram") &&
+              c.status !== "connected";
             return (
               <div
                 key={c.id}
-                className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm transition hover:shadow-md"
+                className="flex flex-col overflow-hidden rounded-[20px] border border-border bg-card shadow-sm transition-shadow hover:shadow-md"
               >
-                <div className="flex items-center gap-3">
+                {/* Identity */}
+                <div className="flex items-start gap-3 p-4">
                   <div
-                    className="flex size-11 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
+                    className="grid size-11 shrink-0 place-items-center rounded-xl text-white shadow-sm"
                     style={{ background: meta?.color ?? "#94a3b8" }}
                   >
-                    <ChannelIcon type={c.type as ChannelType} className="size-6 text-white" />
+                    <ChannelIcon
+                      type={c.type as ChannelType}
+                      className="size-6 text-white"
+                    />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-semibold">{c.name}</div>
-                    <div className="text-xs text-muted-foreground">{meta?.label}</div>
+                    <div className="truncate text-[15px] font-semibold text-foreground">
+                      {c.name}
+                    </div>
+                    <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                      {meta?.label} ·{" "}
+                      {timeAgo(c.createdAt) === "baru saja"
+                        ? t("ditambahkan baru saja")
+                        : t("ditambahkan {ago} lalu", { ago: timeAgo(c.createdAt, lang) })}
+                    </div>
                   </div>
                   <StatusPill tone={tone} className="shrink-0 gap-1.5">
                     <span className={`size-1.5 rounded-full ${dot}`} />
-                    {statusLabel(c.status)}
+                    {t(statusLabel(c.status))}
                   </StatusPill>
                 </div>
-                <div className="mt-auto flex items-center justify-end gap-2 border-t border-border pt-3">
-                  <AutoReplyToggle channelId={c.id} type={c.type} enabled={c.autoReplyEnabled} />
-                  {c.type === "wa_unofficial" && c.status !== "connected" && (
-                    <ActionLink
-                      href={`/channels/${c.id}/pair`}
-                      variant="outline"
-                      size="sm"
-                      aria-label="Scan QR untuk pairing"
-                      title="Scan QR untuk pairing"
-                    >
-                      <QrCode className="size-4" /> Scan QR
-                    </ActionLink>
-                  )}
-                  <DeleteButton
-                    onConfirm={async () => {
-                      "use server";
-                      await disconnectChannel(c.id);
-                    }}
-                    title="Putuskan channel?"
-                    description={
-                      <>
-                        Channel <span className="font-semibold">{c.name}</span> akan diputus. Pesan masuk
-                        berhenti dan kredensial dihapus. Hubungkan ulang untuk mengaktifkan lagi.
-                      </>
-                    }
-                    successMessage="Channel diputus"
-                    triggerLabel="Putuskan"
-                  />
+
+                {/* Actions. Auto-reply & flows are set in Automation, not per card. */}
+                <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/40 px-4 py-2.5">
+                  <span className="text-[11.5px] text-muted-foreground">
+                    {c.status === "connected"
+                      ? t("Siap menerima & mengirim pesan")
+                      : c.status === "pending"
+                        ? t("Menunggu dihubungkan")
+                        : t("Terputus — hubungkan ulang")}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {needsPairing && (
+                      <ActionLink
+                        href={`/channels/${c.id}/pair`}
+                        variant="outline"
+                        size="sm"
+                      >
+                        {c.status === "pending" ? (
+                          <QrCode className="size-4" />
+                        ) : (
+                          <RefreshCw className="size-4" />
+                        )}
+                        {c.status === "pending" ? t("Scan QR") : t("Hubungkan ulang")}
+                      </ActionLink>
+                    )}
+                    {needsMetaLogin && (
+                      // Plain <a>: an API route that redirects to Facebook must not be prefetched.
+                      <a
+                        href={`/api/channels/facebook/oauth/start?platform=${c.type}`}
+                        className="inline-flex h-7 items-center gap-1 rounded-[min(var(--radius-md),12px)] border border-border bg-background px-2.5 text-[0.8rem] font-medium hover:bg-muted"
+                      >
+                        <RefreshCw className="size-3.5" /> {t("Hubungkan ulang")}
+                      </a>
+                    )}
+                    <EditButton
+                      href={`/channels/${c.id}/edit`}
+                      label={t("Ubah nama")}
+                    />
+                    <DeleteButton
+                      onConfirm={async () => {
+                        "use server";
+                        await disconnectChannel(c.id);
+                      }}
+                      title={t("Putuskan channel?")}
+                      description={
+                        <>
+                          {t("Channel")}{" "}
+                          <span className="font-semibold">{c.name}</span>{" "}
+                          {t("akan diputus. Pesan masuk berhenti dan kredensial dihapus. Hubungkan ulang untuk mengaktifkan lagi.")}
+                        </>
+                      }
+                      successMessage={t("Channel diputus")}
+                      triggerLabel={t("Putuskan")}
+                    />
+                  </div>
                 </div>
               </div>
             );

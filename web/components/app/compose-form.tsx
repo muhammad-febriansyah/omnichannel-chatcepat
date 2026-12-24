@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { errorMessage } from "@/lib/action-error";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Send, ArrowLeft, Phone, User, Radio, Info } from "lucide-react";
@@ -10,70 +13,72 @@ import { Button } from "@/components/ui/button";
 import { WaMessageEditor } from "@/components/app/wa-message-editor";
 import { CHANNEL_META, type ChannelType } from "@/lib/format";
 import { startConversation } from "@/lib/actions";
+import { useT } from "@/components/i18n-provider";
 
 export type ComposeChannel = { id: string; name: string; type: string; status: string };
-export type ComposeTemplate = { name: string; body: string; language: string };
+// channelId = channel (WABA) pemilik template; template hanya valid untuk channel itu.
+export type ComposeTemplate = { name: string; body: string; language: string; channelId: string };
 
 const inputCls =
-  "h-11 w-full rounded-lg border border-border bg-background pl-10 pr-3 text-sm outline-none transition-shadow focus:border-brand-blue focus:bg-card focus:ring-4 focus:ring-brand-blue/10";
+  "h-11 w-full pl-10 pr-3 text-sm";
 
 export function ComposeForm({
   channels,
-  templates,
+  templates: allTemplates,
 }: {
   channels: ComposeChannel[];
   templates: ComposeTemplate[];
 }) {
   const router = useRouter();
+  const tr = useT();
   const [pending, start] = useTransition();
   const [channelId, setChannelId] = useState(channels[0]?.id ?? "");
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
   const [body, setBody] = useState("");
-  const [msgType, setMsgType] = useState<"text" | "template">("text");
-  const [templateName, setTemplateName] = useState(templates[0]?.name ?? "");
+  const [preferredType, setMsgType] = useState<"text" | "template">("template");
+  const [pickedTemplate, setTemplateName] = useState("");
 
   const selected = channels.find((c) => c.id === channelId);
+  const templates = allTemplates.filter((t) => t.channelId === channelId);
+  const templateName = templates.some((t) => t.name === pickedTemplate)
+    ? pickedTemplate
+    : (templates[0]?.name ?? "");
   const isWaOfficial = selected?.type === "wa_official";
   const tpl = templates.find((t) => t.name === templateName);
   const hasTemplates = templates.length > 0;
+  const msgType = isWaOfficial ? preferredType : "text";
 
-  // WA official: pesan pertama ke nomor baru WAJIB template (api.co.id auto-buat customer).
+  // WA official: pesan pertama ke nomor baru WAJIB template (aturan Meta, di luar window 24 jam).
   // Teks bebas hanya jalan kalau nomor pernah chat <24 jam (customer sudah ada).
   const showTemplateToggle = isWaOfficial && hasTemplates;
   // Tanpa template approved, wa_official tak bisa memulai percakapan baru sama sekali.
   const blockedNoTemplate = isWaOfficial && !hasTemplates;
 
-  // Saat pindah ke channel wa_official, default ke template (cara aman first-contact).
-  useEffect(() => {
-    if (isWaOfficial && hasTemplates) setMsgType("template");
-    else if (!isWaOfficial) setMsgType("text");
-  }, [isWaOfficial, hasTemplates]);
-
   function submit() {
     const digits = phone.replace(/\D/g, "");
-    if (!channelId) return gooeyToast.error("Pilih channel pengirim");
-    if (!digits) return gooeyToast.error("Nomor telepon wajib diisi");
+    if (!channelId) return gooeyToast.error(tr("Pilih channel pengirim"));
+    if (!digits) return gooeyToast.error(tr("Nomor telepon wajib diisi"));
     if (blockedNoTemplate)
-      return gooeyToast.error("WhatsApp resmi butuh template approved untuk pesan pertama");
-    if (msgType === "text" && !body.trim()) return gooeyToast.error("Pesan tidak boleh kosong");
-    if (msgType === "template" && !templateName) return gooeyToast.error("Pilih template");
+      return gooeyToast.error(tr("WhatsApp resmi butuh template approved untuk pesan pertama"));
+    if (msgType === "text" && !body.trim()) return gooeyToast.error(tr("Pesan tidak boleh kosong"));
+    if (msgType === "template" && !templateName) return gooeyToast.error(tr("Pilih template"));
 
     start(async () => {
       try {
         const { conversationId } = await startConversation({
           channelId,
-          phone: digits,
+          phone: phone.trim(),
           name: name.trim() || undefined,
           type: msgType,
           body: msgType === "text" ? body.trim() : undefined,
           templateName: msgType === "template" ? templateName : undefined,
           templateLang: tpl?.language,
         });
-        gooeyToast.success("Percakapan dimulai");
+        gooeyToast.success(tr("Percakapan dimulai"));
         router.push(`/inbox/${conversationId}`);
       } catch (err) {
-        gooeyToast.error(err instanceof Error ? err.message : "Gagal memulai percakapan");
+        gooeyToast.error(errorMessage(err) ?? tr("Gagal memulai percakapan"));
       }
     });
   }
@@ -84,41 +89,41 @@ export function ComposeForm({
         href="/inbox"
         className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
       >
-        <ArrowLeft className="size-4" /> Kembali ke Inbox
+        <ArrowLeft className="size-4" /> {tr("Kembali ke Inbox")}
       </Link>
 
       <Card className="mx-auto max-w-2xl">
         <CardHeader>
-          <CardTitle>Pesan Baru</CardTitle>
-          <CardDescription>Mulai percakapan baru ke satu nomor.</CardDescription>
+          <CardTitle>{tr("Pesan Baru")}</CardTitle>
+          <CardDescription>{tr("Mulai percakapan baru ke satu nomor.")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           {channels.length === 0 ? (
             <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
               <Info className="mt-0.5 size-4 shrink-0" />
-              <span>Belum ada channel terhubung. Hubungkan WhatsApp/Telegram di menu Channel dulu.</span>
+              <span>{tr("Belum ada channel terhubung. Hubungkan WhatsApp/Telegram di menu Channel dulu.")}</span>
             </div>
           ) : (
             <>
               {/* Channel pengirim */}
               <div>
                 <label htmlFor="channel" className="mb-1.5 block text-sm font-medium text-foreground">
-                  Kirim dari Channel
+                  {tr("Kirim dari Channel")}
                 </label>
                 <div className="relative">
                   <Radio className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <select
+                  <NativeSelect
                     id="channel"
                     value={channelId}
                     onChange={(e) => setChannelId(e.target.value)}
                     className={`${inputCls} appearance-none pr-8`}
                   >
                     {channels.map((c) => (
-                      <option key={c.id} value={c.id}>
+                      <NativeSelectOption key={c.id} value={c.id}>
                         {c.name} · {CHANNEL_META[c.type as ChannelType]?.label ?? c.type}
-                      </option>
+                      </NativeSelectOption>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </div>
               </div>
 
@@ -126,11 +131,11 @@ export function ComposeForm({
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="phone" className="mb-1.5 block text-sm font-medium text-foreground">
-                    Nomor Tujuan
+                    {tr("Nomor Tujuan")}
                   </label>
                   <div className="relative">
                     <Phone className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <input
+                    <Input
                       id="phone"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
@@ -139,15 +144,15 @@ export function ComposeForm({
                       className={inputCls}
                     />
                   </div>
-                  <p className="mt-1.5 text-xs text-muted-foreground">Format internasional, mis. 628xxx.</p>
+                  <p className="mt-1.5 text-xs text-muted-foreground">{tr("Format internasional, mis. 628xxx.")}</p>
                 </div>
                 <div>
                   <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">
-                    Nama <span className="text-muted-foreground">(opsional)</span>
+                    {tr("Nama")} <span className="text-muted-foreground">{tr("(opsional)")}</span>
                   </label>
                   <div className="relative">
                     <User className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <input
+                    <Input
                       id="name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
@@ -163,9 +168,7 @@ export function ComposeForm({
                 <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
                   <Info className="mt-0.5 size-4 shrink-0" />
                   <span>
-                    WhatsApp resmi butuh <b>template (HSM) approved</b> untuk pesan pertama ke nomor baru
-                    (api.co.id membuat customer otomatis lewat template). Buat dulu di menu{" "}
-                    <b>Template Pesan</b>, atau pakai channel <b>WhatsApp unofficial</b> untuk teks bebas.
+                    {tr("WhatsApp resmi butuh template (HSM) approved tanpa variabel untuk pesan pertama ke nomor baru. Buat dulu di menu Template Pesan, atau pakai channel WhatsApp unofficial untuk teks bebas.")}
                   </span>
                 </div>
               )}
@@ -175,8 +178,7 @@ export function ComposeForm({
                 <div className="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-brand-navy dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300">
                   <Info className="mt-0.5 size-4 shrink-0" />
                   <span>
-                    WhatsApp resmi: pesan pertama ke nomor baru wajib <b>template (HSM)</b>. Teks bebas hanya
-                    terkirim bila nomor sudah pernah chat dalam 24 jam terakhir.
+                    {tr("WhatsApp resmi: pesan pertama ke nomor baru wajib template (HSM). Teks bebas hanya terkirim bila nomor sudah pernah chat dalam 24 jam terakhir.")}
                   </span>
                 </div>
               )}
@@ -190,10 +192,10 @@ export function ComposeForm({
                       className={`flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
                         msgType === t
                           ? "border-brand-blue bg-blue-50 text-brand-blue dark:bg-blue-500/10"
-                          : "border-border text-muted-foreground hover:bg-muted/50"
+                          : "border-transparent bg-muted text-muted-foreground hover:bg-secondary hover:text-foreground"
                       }`}
                     >
-                      {t === "text" ? "Teks bebas" : "Template HSM"}
+                      {t === "text" ? tr("Teks bebas") : tr("Template HSM")}
                     </button>
                   ))}
                 </div>
@@ -205,18 +207,18 @@ export function ComposeForm({
                   <label htmlFor="template" className="mb-1.5 block text-sm font-medium text-foreground">
                     Template
                   </label>
-                  <select
+                  <NativeSelect
                     id="template"
                     value={templateName}
                     onChange={(e) => setTemplateName(e.target.value)}
-                    className="h-11 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-brand-blue focus:ring-4 focus:ring-brand-blue/10"
+                    className="h-11 w-full text-sm"
                   >
                     {templates.map((t) => (
-                      <option key={t.name} value={t.name}>
+                      <NativeSelectOption key={t.name} value={t.name}>
                         {t.name}
-                      </option>
+                      </NativeSelectOption>
                     ))}
-                  </select>
+                  </NativeSelect>
                   {tpl && (
                     <p className="mt-2 whitespace-pre-wrap rounded-lg bg-muted p-3 text-xs text-muted-foreground">
                       {tpl.body}
@@ -226,14 +228,14 @@ export function ComposeForm({
               ) : (
                 <div>
                   <label htmlFor="body" className="mb-1.5 block text-sm font-medium text-foreground">
-                    Pesan
+                    {tr("Pesan")}
                   </label>
                   <WaMessageEditor
                     id="body"
                     value={body}
                     onChange={setBody}
                     rows={4}
-                    placeholder="Tulis pesan pertama…"
+                    placeholder={tr("Tulis pesan pertama…")}
                   />
                 </div>
               )}
@@ -245,10 +247,10 @@ export function ComposeForm({
             href="/inbox"
             className="inline-flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted/50"
           >
-            Batal
+            {tr("Batal")}
           </Link>
           <Button onClick={submit} disabled={pending || channels.length === 0 || blockedNoTemplate}>
-            <Send className="size-4" /> {pending ? "Mengirim…" : "Kirim Pesan"}
+            <Send className="size-4" /> {pending ? tr("Mengirim…") : tr("Kirim Pesan")}
           </Button>
         </CardFooter>
       </Card>

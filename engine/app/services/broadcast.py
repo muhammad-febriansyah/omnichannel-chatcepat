@@ -13,9 +13,13 @@ import logging
 import random
 import uuid
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urljoin
+
+from sqlalchemy import text
 
 from ..bus import publish_outbound
 from ..config import (
+    APP_BASE_URL,
     BROADCAST_BATCH,
     BROADCAST_REST_EVERY,
     BROADCAST_REST_MAX_S,
@@ -23,15 +27,16 @@ from ..config import (
     THROTTLE_OFFICIAL_S,
     THROTTLE_UNOFFICIAL_MAX_S,
     THROTTLE_UNOFFICIAL_MIN_S,
-    WARMUP_DAILY_CAPS,
     WARMUP_WINDOW_S,
 )
-from ..contracts.events import OutboundCommand, Party, Template
+from ..contracts.events import Media, OutboundCommand, Party, Template
 from ..contracts.events import Type1 as OutboundType
-from ..db import AsyncSessionLocal
+from ..db import AsyncSessionLocal, engine
 from ..models import Broadcast, BroadcastRecipient, Channel, Contact
-from ..repositories import broadcasts, channels, conversations, messages
+from ..pipeline.flow_engine import render, start_broadcast_state
+from ..repositories import broadcasts, channels, conversations, entitlements, messages, tenants
 from . import warmup
+from .inbound import _guess_mime
 
 log = logging.getLogger("engine.broadcast")
 
@@ -39,12 +44,14 @@ log = logging.getLogger("engine.broadcast")
 async def run_broadcast(broadcast_id: uuid.UUID, tenant_id: uuid.UUID | None = None) -> dict:
     """Bangun recipients dari audience (partisi opt_in), set status running."""
     async with AsyncSessionLocal() as session, session.begin():
-        b = await broadcasts.get(session, broadcast_id)
+        b = await broadcasts.get(session, broadcast_id, lock=True)
         # Tenant scope (defense-in-depth): mismatch = tidak ada.
         if b is None or (tenant_id is not None and b.tenant_id != tenant_id):
             raise ValueError(f"broadcast {broadcast_id} tidak ada")
         if b.status not in ("draft", "scheduled"):
             return {"status": b.status, "skipped": True}
+        if await tenants.is_suspended(session, b.tenant_id):
+            raise ValueError("Akun ditangguhkan, broadcast tidak dikirim")
 
         # Blast HANYA WhatsApp. Messenger/Instagram: kebijakan Meta hanya izinkan
         # free-form dalam window 24 jam (no cold blast) + MessengerSender pakai
@@ -57,7 +64,31 @@ async def run_broadcast(broadcast_id: uuid.UUID, tenant_id: uuid.UUID | None = N
                 "tidak bisa blast (kebijakan Meta: hanya balasan dalam window 24 jam)."
             )
 
+        if channel.tenant_id != b.tenant_id or channel.status != "connected":
+            raise ValueError("Channel broadcast belum terhubung")
+        if channel.type == "wa_official" and not b.template_id:
+            raise ValueError("Broadcast WhatsApp official memerlukan template")
+        if channel.type == "wa_unofficial" and not (b.body_snapshot or "").strip():
+            raise ValueError("Isi broadcast tidak boleh kosong")
+
         contacts = await broadcasts.match_contacts(session, b.tenant_id, b.audience_filter)
+
+        # Plan check when it actually starts: a scheduled broadcast must not go out
+        # after a downgrade, nor push the tenant past its monthly recipient quota.
+        plan = await entitlements.for_tenant(session, b.tenant_id)
+        if not plan.features.get("broadcast", False):
+            raise ValueError("Fitur Broadcast tidak termasuk paket tenant ini")
+        if plan.broadcast_per_month is not None:
+            await broadcasts.lock_tenant(session, b.tenant_id)
+            audience = sum(1 for c in contacts if c.opt_in_status == "opted_in")
+            left = max(plan.broadcast_per_month - await broadcasts.month_usage(session, b.tenant_id), 0)
+            if audience > left:
+                idr = lambda n: f"{n:,}".replace(",", ".")  # noqa: E731 — 12.500 (id-ID)
+                raise ValueError(
+                    f"Kuota broadcast bulan ini tidak cukup: sisa {idr(left)} penerima, "
+                    f"broadcast ini {idr(audience)} penerima"
+                )
+
         pending = skipped = 0
         for c in contacts:
             if c.opt_in_status == "opted_in":
@@ -91,6 +122,69 @@ def _daily_cap(channel: Channel, now: datetime) -> int:
     return warmup.daily_cap(channel, now)
 
 
+def _param_value(spec: dict, contact: Contact) -> str:
+    """Isi variabel template: nilai tetap, atau dari data kontak (dengan cadangan)."""
+    source = spec.get("source", "static")
+    if source == "contact_name":
+        value = (contact.name or "").strip()
+    elif source == "contact_phone":
+        value = (contact.phone or "").strip()
+    else:
+        value = str(spec.get("value", ""))
+    # Meta menolak parameter kosong → pakai cadangan.
+    return value or str(spec.get("fallback") or "-")
+
+
+def template_components(broadcast_id, params: dict, contact: Contact) -> list[dict]:
+    """Snapshot broadcast.template_params → komponen template WA Cloud per penerima.
+
+    params = {
+      "header": {"format": "IMAGE"|"VIDEO"|"DOCUMENT"|"TEXT", "link": url, "text": [spec]},
+      "body": [spec, ...],                       # urut {{1}}, {{2}}, ...
+      "buttons": [{"index": 0, "type": "QUICK_REPLY"} | {"index": 1, "type": "URL", "param": spec}],
+    }
+    Tombol quick reply membawa payload "bc:<broadcast_id>:<index>" supaya klik bisa
+    dilacak ke broadcast + tombolnya.
+    """
+    components: list[dict] = []
+    header = params.get("header") or {}
+    fmt = str(header.get("format") or "").upper()
+    if fmt in ("IMAGE", "VIDEO", "DOCUMENT") and header.get("link"):
+        kind = fmt.lower()
+        media: dict = {"link": header["link"]}
+        if kind == "document" and header.get("filename"):
+            media["filename"] = header["filename"]
+        components.append({"type": "header", "parameters": [{"type": kind, kind: media}]})
+    elif fmt == "TEXT" and header.get("text"):
+        components.append({
+            "type": "header",
+            "parameters": [{"type": "text", "text": _param_value(s, contact)} for s in header["text"]],
+        })
+    body = params.get("body") or []
+    if body:
+        components.append({
+            "type": "body",
+            "parameters": [{"type": "text", "text": _param_value(s, contact)} for s in body],
+        })
+    for btn in params.get("buttons") or []:
+        idx = str(int(btn.get("index", 0)))
+        if btn.get("type") == "QUICK_REPLY":
+            components.append({
+                "type": "button",
+                "sub_type": "quick_reply",
+                "index": idx,
+                "parameters": [{"type": "payload", "payload": f"bc:{broadcast_id}:{idx}"}],
+            })
+        elif btn.get("type") == "URL" and btn.get("param"):
+            components.append({
+                "type": "button",
+                "sub_type": "url",
+                "index": idx,
+                "parameters": [{"type": "text", "text": _param_value(btn["param"], contact)}],
+            })
+    return components
+
+
 def _build_command(
     b: Broadcast, channel: Channel | None, contact: Contact, conv_id, idem: str
 ) -> OutboundCommand:
@@ -102,25 +196,64 @@ def _build_command(
             channel_id=b.channel_id,
             to=Party(external_id=contact.external_id or contact.phone or "", phone=contact.phone),
             type=OutboundType.template,
-            template=Template(name=b.template_id, lang="id", components=[]),
+            template=Template(
+                name=b.template_id,
+                lang=b.template_lang or "id",
+                components=template_components(b.id, b.template_params or {}, contact),
+            ),
             conversation_id=conv_id,
         )
+    media_url = _media_url(b)
+    body = personal_body(b, contact)
     return OutboundCommand(
         event_id=uuid.uuid4().hex,
         idempotency_key=idem,
         channel_id=b.channel_id,
         to=Party(external_id=contact.external_id or contact.phone or "", phone=contact.phone),
-        type=OutboundType.text,
-        body=b.body_snapshot or "",
+        type=OutboundType.media if media_url else OutboundType.text,
+        body=(body or None) if media_url else body,
+        media=Media(url=media_url, mime=_guess_mime(media_url)) if media_url else None,
         conversation_id=conv_id,
     )
+
+
+def _media_url(b: Broadcast) -> str | None:
+    """Optional image for text broadcasts (WA unofficial), absolute for the gateway."""
+    url = str((b.template_params or {}).get("media_url") or "").strip()
+    if not url:
+        return None
+    return urljoin(APP_BASE_URL + "/", url)
+
+
+def personal_body(b: Broadcast, contact: Contact) -> str:
+    """Text broadcast with {{nama}} filled per recipient (flow broadcasts)."""
+    body = b.body_snapshot or ""
+    if not b.flow_id or b.template_id:
+        return body
+    return render(body, {"nama": (contact.name or "").strip() or "Kak"})
 
 
 async def dispatch(
     broadcast_id: uuid.UUID, throttle_s: float | None = None, batch: int = BROADCAST_BATCH
 ) -> dict:
+    # HTTP background tasks and the polling worker may pick the same broadcast.
+    # Hold a session advisory lock across transaction boundaries and throttling.
+    key = broadcast_id.int % (1 << 63)
+    async with engine.connect() as connection:
+        acquired = await connection.scalar(text("SELECT pg_try_advisory_lock(:key)"), {"key": key})
+        if not acquired:
+            return {"skipped": True}
+        try:
+            return await _dispatch_locked(broadcast_id, throttle_s, batch)
+        finally:
+            await connection.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": key})
+
+
+async def _dispatch_locked(
+    broadcast_id: uuid.UUID, throttle_s: float | None = None, batch: int = BROADCAST_BATCH
+) -> dict:
     """Kirim semua penerima pending (throttle). Update status + stats. Idempoten per penerima."""
-    sent = failed = 0
+    sent = failed = skipped_optout = 0
     async with AsyncSessionLocal() as session:
         async with session.begin():
             b = await broadcasts.get(session, broadcast_id)
@@ -166,23 +299,42 @@ async def dispatch(
                 idem = f"bcast:{broadcast_id}:{r.contact_id}"
                 try:
                     async with session.begin():
+                        # Consent may have changed after the audience was built.
+                        await session.refresh(r.contact)
+                        if r.contact.opt_in_status != "opted_in":
+                            r.status = "skipped_optout"
+                            skipped_optout += 1
+                            continue
+                        if channel is None:
+                            raise ValueError("Channel tidak ditemukan")
+                        await session.refresh(channel)
+                        # Suspended tenant or lost connection: stop here, continue later.
+                        if channel.status != "connected" or await tenants.is_suspended(session, b.tenant_id):
+                            paused = True
+                            break
                         conv = await conversations.get_or_create_active(
                             session, b.tenant_id, b.channel_id, r.contact_id
                         )
+                        body = personal_body(b, r.contact)
+                        media_url = _media_url(b) if mtype == "text" else None
                         msg = await messages.add_outbound(
                             session,
                             tenant_id=b.tenant_id,
                             conversation_id=conv.id,
                             channel_id=b.channel_id,
                             sender="system",
-                            body=b.body_snapshot or "",
+                            body=body,
                             idempotency_key=idem,
-                            msg_type=mtype,
+                            msg_type="image" if media_url else mtype,
+                            media={"url": media_url} if media_url else None,
                         )
                         r.status = "sent"
                         r.message_id = msg.id
                         conv.last_message_at = datetime.now(timezone.utc)
-                        conv.last_message_preview = (b.body_snapshot or "[template]")[:120]
+                        conv.last_message_preview = (body or ("[foto]" if media_url else "[template]"))[:120]
+                        if b.flow_id and b.flow_node_id:
+                            # Reply / button tap continues the flow from this step.
+                            await start_broadcast_state(session, conv, b, r.contact)
                         cmd = _build_command(b, channel, r.contact, conv.id, idem)
                     await publish_outbound(cmd.model_dump_json(by_alias=True))
                     sent += 1
@@ -224,7 +376,7 @@ async def dispatch(
             "total": prev.get("total", sent + failed),
             "sent": prev.get("sent", 0) + sent,
             "failed": prev.get("failed", 0) + failed,
-            "skipped_optout": prev.get("skipped_optout", 0),
+            "skipped_optout": prev.get("skipped_optout", 0) + skipped_optout,
         }
         status = "running" if paused else "done"
         async with session.begin():
