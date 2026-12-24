@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "./db";
 import { conversations, messages } from "./db/schema";
 import { canViewAllConversations } from "./rbac";
@@ -55,14 +55,16 @@ export async function getThread(session: Session, conversationId: string) {
   const conv = await getConversation(session, conversationId);
   if (!conv) return [];
   try {
-    return await db.query.messages.findMany({
+    // 200 pesan TERBARU, ditampilkan dari lama ke baru.
+    const latest = await db.query.messages.findMany({
       where: and(
         eq(messages.conversationId, conversationId),
         eq(messages.tenantId, session.tenantId),
       ),
-      orderBy: [asc(messages.createdAt)],
+      orderBy: [desc(messages.createdAt)],
       limit: 200,
     });
+    return latest.reverse();
   } catch {
     return [];
   }

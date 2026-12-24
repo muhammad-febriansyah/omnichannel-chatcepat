@@ -57,14 +57,14 @@ export function Navbar({ logoUrl, siteName }: { logoUrl?: string | null; siteNam
         </MobileNavHeader>
         <MobileNavMenu isOpen={open} onClose={() => setOpen(false)}>
           {NAV_ITEMS.map((it) => (
-            <a
+            <Link
               key={it.link}
               href={it.link}
               onClick={() => setOpen(false)}
               className="w-full rounded-lg px-2 py-2.5 text-sm font-medium text-foreground hover:bg-muted"
             >
               {it.name}
-            </a>
+            </Link>
           ))}
           <div className="flex w-full gap-3 pt-2">
             <Link

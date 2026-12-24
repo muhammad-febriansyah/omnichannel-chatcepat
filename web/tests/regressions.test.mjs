@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -696,4 +697,40 @@ test("public branding falls back to static assets fast when the database hangs",
   const ws = await getPublicWebSettings();
   assert.equal(ws.logoUrl, "/uploads/a.png");
   assert.equal(ws.faviconUrl, "/uploads/a.png");
+});
+
+test("deleteUpload only removes files in the owner's folder", async (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), "uploads-"));
+  const before = process.env.UPLOAD_DIR;
+  process.env.UPLOAD_DIR = dir;
+  t.after(() => {
+    if (before === undefined) delete process.env.UPLOAD_DIR;
+    else process.env.UPLOAD_DIR = before;
+    rmSync(dir, { recursive: true });
+  });
+  for (const f of ["a/products/own.png", "b/logo.png", "ab/logo.png"]) {
+    mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+    writeFileSync(path.join(dir, f), "x");
+  }
+  const { deleteUpload } = loadTS("lib/uploads.ts");
+  for (const url of ["/uploads/b/logo.png", "/uploads/ab/logo.png", "/uploads/a/../b/logo.png"]) await deleteUpload(url, "a");
+  assert.ok(existsSync(path.join(dir, "b/logo.png")) && existsSync(path.join(dir, "ab/logo.png")));
+  await deleteUpload("/uploads/a/products/own.png", "a");
+  assert.ok(!existsSync(path.join(dir, "a/products/own.png")));
+});
+
+test("inbox thread loads the newest 200 messages, oldest first", async () => {
+  const all = Array.from({ length: 250 }, (_, i) => ({ createdAt: i }));
+  const { getThread } = loadTS("lib/queries.ts", {
+    "drizzle-orm": { and: () => null, eq: () => null, asc: () => "asc", desc: () => "desc" },
+    "./db/schema": { conversations: {}, messages: {} },
+    "./db": { db: { query: {
+      conversations: { findFirst: async () => ({ id: "c" }) },
+      messages: { findMany: async ({ orderBy, limit }) => (orderBy[0] === "desc" ? all.toReversed() : all).slice(0, limit) },
+    } } },
+  });
+  const thread = await getThread({ tenantId: "t", role: "client" }, "c");
+  assert.equal(thread.length, 200);
+  assert.equal(thread[0].createdAt, 50);
+  assert.equal(thread.at(-1).createdAt, 249);
 });

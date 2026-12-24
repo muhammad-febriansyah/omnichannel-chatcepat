@@ -38,13 +38,14 @@ export async function saveImage(file: File, segment: string): Promise<string> {
   return `/uploads/${segment}/${name}`;
 }
 
-// Hapus file upload lokal dari URL /uploads/<...>. Aman: hanya di dalam UPLOAD_DIR.
-// Diam kalau bukan URL lokal / file sudah hilang.
-export async function deleteUpload(url: string | null | undefined): Promise<void> {
+// Hapus file upload lokal dari URL /uploads/<...>. URL-nya berasal dari input user, jadi
+// hanya file di folder `owner` (tenant id, atau "_platform") yang boleh dihapus.
+// Diam kalau bukan URL lokal / milik folder lain / file sudah hilang.
+export async function deleteUpload(url: string | null | undefined, owner: string): Promise<void> {
   if (!url || !url.startsWith("/uploads/")) return;
   const parts = url.slice("/uploads/".length).split("/").filter(Boolean);
   const full = resolveUpload(parts);
-  if (!full) return;
+  if (!full || !full.startsWith(path.resolve(UPLOAD_DIR, owner) + path.sep)) return;
   try {
     await unlink(full);
   } catch {

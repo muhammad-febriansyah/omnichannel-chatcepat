@@ -371,7 +371,7 @@ export async function updateProfile(input: {
   await db.update(users).set(patch).where(eq(users.id, session.id));
 
   // Hapus file foto lama (hanya aset lokal /uploads) setelah DB sukses.
-  if (avatarChanged && current.avatarUrl) await deleteUpload(current.avatarUrl);
+  if (avatarChanged && current.avatarUrl) await deleteUpload(current.avatarUrl, session.tenantId ?? "_platform");
 
   await reissueSession(session, {
     name,
@@ -1811,6 +1811,7 @@ export async function updateProduct(id: string, input: ProductInput) {
   requireAbility(session, "product.manage");
   if (!session.tenantId) throw userError("Tenant tidak ditemukan");
   await requireFeature(session, "catalog", "Katalog Produk");
+  const tenantId = session.tenantId;
   const data = normalizeProduct(input);
 
   // Hapus file foto lama yang dibuang user (hemat storage; abaikan kalau gagal).
@@ -1820,7 +1821,7 @@ export async function updateProduct(id: string, input: ProductInput) {
     .where(and(eq(products.id, id), eq(products.tenantId, session.tenantId)));
   if (current) {
     const removed = (current.photos ?? []).filter((p) => !data.photos.includes(p));
-    await Promise.all(removed.map((url) => deleteUpload(url)));
+    await Promise.all(removed.map((url) => deleteUpload(url, tenantId)));
   }
 
   await db
@@ -1835,10 +1836,11 @@ export async function deleteProduct(id: string) {
   const session = await requireSession();
   requireAbility(session, "product.manage");
   if (!session.tenantId) throw userError("Tenant tidak ditemukan");
+  const tenantId = session.tenantId;
   const [row] = await db
     .delete(products)
-    .where(and(eq(products.id, id), eq(products.tenantId, session.tenantId)))
+    .where(and(eq(products.id, id), eq(products.tenantId, tenantId)))
     .returning({ photos: products.photos });
-  if (row) await Promise.all((row.photos ?? []).map((url) => deleteUpload(url)));
+  if (row) await Promise.all((row.photos ?? []).map((url) => deleteUpload(url, tenantId)));
   revalidatePath("/products");
 }
