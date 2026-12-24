@@ -12,6 +12,7 @@ export const billing: Record<string, string> = {
   "Automation · {a}/{b} langkah flow": "Automation · {a}/{b} flow steps",
   "Paket aktif, saldo token AI, top-up, dan riwayat pembayaran.": "Active plan, AI token balance, top-ups, and payment history.",
   "Paket aktif": "Active plan",
+  "Perpanjang paket yang sama: sisa hari ditambahkan utuh. Ganti paket: sisa hari dihitung ulang sesuai harga paket baru.": "Renewing the same plan adds all remaining days. Changing plans converts the remaining days at the new plan's price.",
   "Masa trial berakhir — fitur kembali ke Basic. Pilih paket di bawah untuk lanjut.": "Your trial has ended — features are back to Basic. Choose a plan below to continue.",
   "Langganan berakhir — fitur kembali ke Basic.": "Subscription ended — features are back to Basic.",
   "Trial gratis sampai {d}": "Free trial until {d}",

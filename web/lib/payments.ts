@@ -1,13 +1,39 @@
 import "server-only";
-import { and, desc, eq, gte, isNotNull } from "drizzle-orm";
+import { and, desc, eq, gte, isNotNull, ne } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { aiCreditBuckets, orders, tenants } from "@/lib/db/schema";
+import { aiCreditBuckets, orders, plans, tenants } from "@/lib/db/schema";
 import { checkTransaction } from "@/lib/duitku";
 import { allowAttempt } from "@/lib/rate-limit";
 import { recordReferralCommission } from "@/lib/referral";
-import { subscriptionExpiry } from "@/lib/subscription";
+import { periodDays, subscriptionExpiry } from "@/lib/subscription";
 
 export type SettleResult = "paid" | "pending" | "failed" | "not_found" | "mismatch" | "unavailable";
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * How much of the remaining time survives a change of plan: old price per day / new price
+ * per day. Without this a cheap year of Basic plus one month of Pro would be a year of Pro.
+ * Renewing, or going monthly ↔ yearly within a tier, keeps every day.
+ */
+async function switchRate(
+  tx: Tx,
+  tenant: { id: string; plan: string; planId: string | null },
+  order: { id: string; tier: string; planId: string | null; period: string; amountIdr: number },
+): Promise<number> {
+  if (tenant.plan === order.tier && (!tenant.planId || tenant.planId === order.planId)) return 1;
+  // What the tenant really paid, not today's list price.
+  // shortcut: all remaining days count at the last order's price, split per order if tenants stack monthly on yearly.
+  let [old] = await tx.select({ price: orders.amountIdr, period: orders.period }).from(orders)
+    .where(and(eq(orders.tenantId, tenant.id), eq(orders.kind, "plan"), eq(orders.status, "paid"), eq(orders.tier, tenant.plan as typeof orders.$inferSelect.tier), ne(orders.id, order.id)))
+    .orderBy(desc(orders.paidAt)).limit(1);
+  if (!old && tenant.planId) {
+    [old] = await tx.select({ price: plans.priceIdr, period: plans.period }).from(plans).where(eq(plans.id, tenant.planId));
+  }
+  if (!old || old.price <= 0) return 1; // set by an admin, no known price: keep the days
+  if (tenant.plan === order.tier && old.period !== order.period) return 1;
+  return old.price / periodDays(old.period) / (order.amountIdr / periodDays(order.period));
+}
 
 /**
  * Bring one order in line with what Duitku says about it, and activate what was bought.
@@ -57,7 +83,7 @@ export async function settleOrder(merchantOrderId: string, callback: Record<stri
     }
 
     // Different orders for one tenant must not overwrite each other's extension.
-    const [tenant] = await tx.select({ planExpiresAt: tenants.planExpiresAt, settings: tenants.settings }).from(tenants)
+    const [tenant] = await tx.select({ id: tenants.id, plan: tenants.plan, planId: tenants.planId, planExpiresAt: tenants.planExpiresAt, settings: tenants.settings }).from(tenants)
       .where(eq(tenants.id, order.tenantId)).for("update");
     await tx.update(tenants).set({
       plan: order.tier,
@@ -67,6 +93,7 @@ export async function settleOrder(merchantOrderId: string, callback: Record<stri
         (tenant.settings as { trial?: unknown } | null)?.trial === true ? null : tenant.planExpiresAt,
         order.period,
         now.getTime(),
+        await switchRate(tx, tenant, order),
       ),
       settings: { ...((tenant.settings as Record<string, unknown> | null) ?? {}), trial: false },
       updatedAt: now.toISOString(),

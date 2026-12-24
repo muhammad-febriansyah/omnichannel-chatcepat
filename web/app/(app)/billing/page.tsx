@@ -212,6 +212,11 @@ export default async function BillingPage() {
           <Crown className="size-4 text-primary" />
           <h2 className="text-sm font-semibold">{t("Pilih paket")}</h2>
         </div>
+        {session.planExpiresAt && !session.planExpired && !session.planTrial && (
+          <p className="mb-4 text-sm text-muted-foreground">
+            {t("Perpanjang paket yang sama: sisa hari ditambahkan utuh. Ganti paket: sisa hari dihitung ulang sesuai harga paket baru.")}
+          </p>
+        )}
         {plans.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border bg-card py-16 text-center text-sm text-muted-foreground">{t("Belum ada paket tersedia. Hubungi admin.")}</div>
         ) : (

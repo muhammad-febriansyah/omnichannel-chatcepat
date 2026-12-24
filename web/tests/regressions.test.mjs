@@ -160,6 +160,7 @@ test("parallel callbacks activate annual plan once and preserve both renewals", 
   const admin = postgres(process.env.SOCIAL_TEST_DATABASE_URL, { max: 1, onnotice: () => {} });
   await admin.unsafe(`CREATE SCHEMA ${schema}`);
   const client = postgres(process.env.SOCIAL_TEST_DATABASE_URL, { connection: { search_path: schema }, max: 6 });
+  const plans = pgTable("plans", { id: uuid().primaryKey(), priceIdr: integer("price_idr"), period: text() });
   const tenants = pgTable("tenants", { id: uuid().primaryKey(), plan: text(), planId: uuid("plan_id"), settings: jsonb(), planExpiresAt: timestamp("plan_expires_at", { withTimezone: true, mode: "string" }), updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }) });
   const orders = pgTable("orders", {
     id: uuid().primaryKey(), tenantId: uuid("tenant_id"), status: text(), amountIdr: integer("amount_idr"), merchantOrderId: text("merchant_order_id"),
@@ -167,10 +168,11 @@ test("parallel callbacks activate annual plan once and preserve both renewals", 
   });
   try {
     await client.unsafe("CREATE TABLE tenants (id uuid PRIMARY KEY, plan text, plan_id uuid, settings jsonb, plan_expires_at timestamptz, updated_at timestamptz)");
+    await client.unsafe("CREATE TABLE plans (id uuid PRIMARY KEY, price_idr int, period text)");
     await client.unsafe("CREATE TABLE orders (id uuid PRIMARY KEY, tenant_id uuid REFERENCES tenants(id), status text, amount_idr integer, merchant_order_id text UNIQUE, duitku_reference text, tier text, period text, plan_name text, plan_id uuid, kind text, ai_tokens int, ai_valid_days int, payment_method text, paid_at timestamptz, raw jsonb, updated_at timestamptz)");
     const tenantID = randomUUID();
     const startingExpiry = "2030-01-01T00:00:00.000Z";
-    await client`INSERT INTO tenants (id, plan, plan_expires_at) VALUES (${tenantID}, 'basic', ${startingExpiry})`;
+    await client`INSERT INTO tenants (id, plan, plan_expires_at) VALUES (${tenantID}, 'pro', ${startingExpiry})`;
     for (const id of ["annual", "renewal", "unpaid", "cheap", "down"]) {
       await client`INSERT INTO orders (id, tenant_id, status, amount_idr, merchant_order_id, tier, period) VALUES (${randomUUID()}, ${tenantID}, 'pending', 100, ${id}, 'pro', ${id === "annual" ? "year" : "month"})`;
     }
@@ -178,7 +180,7 @@ test("parallel callbacks activate annual plan once and preserve both renewals", 
     const paidAtDuitku = new Set(["annual", "renewal", "cheap"]);
     const { POST } = loadTS("app/api/duitku/callback/route.ts", {
       "next/server": { NextResponse: Response }, "@/lib/db": { db: drizzle(client) },
-      "@/lib/db/schema": { orders, tenants }, "@/lib/duitku": {
+      "@/lib/db/schema": { orders, tenants, plans }, "@/lib/duitku": {
         verifyCallbackSignature: () => true,
         checkTransaction: async (id) => (id === "down" ? null : { code: paidAtDuitku.has(id) ? "00" : "01", amount: id === "cheap" ? 1 : 100, reference: "" }),
       },
@@ -196,6 +198,27 @@ test("parallel callbacks activate annual plan once and preserve both renewals", 
     assert.equal((await POST(request("cheap"))).status, 400);
     const rows = await client`SELECT merchant_order_id AS id, status FROM orders WHERE status <> 'paid' ORDER BY 1`;
     assert.deepEqual(rows.map((r) => [r.id, r.status]), [["cheap", "pending"], ["down", "pending"], ["unpaid", "pending"]]);
+    // Changing plans converts the remaining days by price; the pricier plan gets fewer.
+    const daysAfter = async (from, to) => {
+      const [tenant, planA, planB, id] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+      await client`INSERT INTO plans VALUES (${planA}, ${from.price}, ${from.period})`;
+      await client`INSERT INTO tenants (id, plan, plan_id, plan_expires_at) VALUES (${tenant}, ${from.tier}, ${planA}, now() + interval '300 days')`;
+      if (from.paid) await client`INSERT INTO orders (id, tenant_id, status, kind, amount_idr, merchant_order_id, tier, period, paid_at) VALUES (${randomUUID()}, ${tenant}, 'paid', 'plan', ${from.paid}, ${randomUUID()}, ${from.tier}, ${from.period}, now())`;
+      await client`INSERT INTO orders (id, tenant_id, status, kind, amount_idr, merchant_order_id, tier, period, plan_id) VALUES (${id}, ${tenant}, 'pending', 'plan', 100, ${id}, ${to.tier}, ${to.period}, ${to.same ? planA : planB})`;
+      paidAtDuitku.add(id);
+      assert.equal((await POST(request(id))).status, 200);
+      const [t] = await client`SELECT plan_expires_at FROM tenants WHERE id=${tenant}`;
+      return Math.round((new Date(t.plan_expires_at).getTime() - Date.now()) / 86400000);
+    };
+    const month = (tier, price, extra) => ({ tier, price, period: "month", ...extra });
+    assert.equal(await daysAfter(month("basic", 50), month("pro")), 150 + 30, "upgrade at double the price");
+    assert.equal(await daysAfter(month("business", 200), month("pro")), 600 + 30, "downgrade at half the price");
+    assert.equal(await daysAfter(month("basic", 50, { paid: 25 }), month("pro")), 75 + 30, "the price paid, not the list price");
+    assert.equal(await daysAfter(month("pro", 50), month("pro", 0, { same: true })), 300 + 30, "renewal");
+    assert.equal(await daysAfter({ tier: "pro", price: 600, period: "year" }, month("pro")), 300 + 30, "yearly to monthly, same tier");
+    assert.equal(await daysAfter(month("pro", 25), month("pro")), 75 + 30, "another plan in the same tier");
+    assert.equal(await daysAfter(month("enterprise", 0), month("pro")), 300 + 30, "no known price keeps the days");
+
     paidAtDuitku.add("unpaid"); // the customer pays later: the same order still activates
     assert.equal((await POST(request("unpaid"))).status, 200);
   } finally {
