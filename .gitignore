@@ -40,3 +40,6 @@ contact-form-new.png
 .rtk/
 .playwright-cli/
 .playwright-mcp/
+
+# database backups from deploy/deploy.sh (customer data)
+backups/
