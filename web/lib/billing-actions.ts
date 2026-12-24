@@ -8,7 +8,8 @@ import { db } from "./db";
 import { aiCreditPacks, plans, orders, tenants } from "./db/schema";
 import { requireSession } from "./session";
 import { requireAbility } from "./rbac";
-import { createInvoice } from "./duitku";
+import { createInvoice, type CreateInvoiceInput } from "./duitku";
+import { allowAttempt } from "./rate-limit";
 import { writeAudit } from "./audit";
 import { CHANNEL_KINDS, PLAN_FEATURES, type PlanFeature, type PlanLimitsConfig } from "./plan-config";
 
@@ -104,6 +105,30 @@ export async function setPlanActive(id: string, active: boolean) {
   revalidatePath("/");
 }
 
+function assertCheckoutAllowed(tenantId: string, priceIdr: number) {
+  if (priceIdr <= 0) throw userError("Paket ini belum punya harga. Hubungi admin untuk berlangganan.");
+  if (!allowAttempt(`checkout:${tenantId}`, 10, 3_600_000)) {
+    throw userError("Terlalu banyak percobaan pembayaran. Coba lagi dalam satu jam.");
+  }
+}
+
+// Invoice untuk order yang baru dibuat → redirect ke halaman bayar. Gagal = order ditutup.
+async function payOrder(orderId: string, invoice: Omit<CreateInvoiceInput, "callbackUrl" | "returnUrl">): Promise<never> {
+  const base = process.env.APP_BASE_URL ?? "http://localhost:3000";
+  let inv;
+  try {
+    inv = await createInvoice({ ...invoice, callbackUrl: `${base}/api/duitku/callback`, returnUrl: `${base}/checkout/return` });
+  } catch (e) {
+    await db.update(orders).set({ status: "failed", updatedAt: new Date().toISOString() }).where(eq(orders.id, orderId));
+    throw e;
+  }
+  await db
+    .update(orders)
+    .set({ duitkuReference: inv.reference, paymentUrl: inv.paymentUrl, updatedAt: new Date().toISOString() })
+    .where(eq(orders.id, orderId));
+  redirect(inv.paymentUrl);
+}
+
 // --- Checkout: buat order + invoice Duitku, lalu redirect ke halaman bayar. ---
 // RBAC billing.tenant (admin). Order tenant-scoped, nilai paket di-snapshot.
 export async function startCheckout(planId: string) {
@@ -113,8 +138,8 @@ export async function startCheckout(planId: string) {
 
   const plan = await db.query.plans.findFirst({ where: and(eq(plans.id, planId), eq(plans.isActive, true)) });
   if (!plan) throw userError("Paket tidak ditemukan / tidak aktif");
+  assertCheckoutAllowed(session.tenantId, plan.priceIdr);
 
-  const base = process.env.APP_BASE_URL ?? "http://localhost:3000";
   // ID order unik & tak tertebak (hindari koleksi/enumerasi) — crypto, bukan Math.random.
   const merchantOrderId = `CC-${crypto.randomUUID().replace(/-/g, "").slice(0, 18).toUpperCase()}`;
 
@@ -134,22 +159,13 @@ export async function startCheckout(planId: string) {
     })
     .returning({ id: orders.id });
 
-  const inv = await createInvoice({
+  await payOrder(order.id, {
     merchantOrderId,
     amount: plan.priceIdr,
     productDetails: `ChatCepat ${plan.name} (${plan.period === "year" ? "tahunan" : "bulanan"})`,
     email: session.email,
     customerName: session.name,
-    callbackUrl: `${base}/api/duitku/callback`,
-    returnUrl: `${base}/checkout/return`,
   });
-
-  await db
-    .update(orders)
-    .set({ duitkuReference: inv.reference, paymentUrl: inv.paymentUrl, updatedAt: new Date().toISOString() })
-    .where(eq(orders.id, order.id));
-
-  redirect(inv.paymentUrl);
 }
 
 // --- Top-up token AI: order kind 'ai_topup' (nilai paket di-snapshot ke order). ---
@@ -159,10 +175,9 @@ export async function startTopup(packId: string) {
   if (!session.tenantId) throw userError("Tenant tidak ditemukan");
   const pack = await db.query.aiCreditPacks.findFirst({ where: and(eq(aiCreditPacks.id, packId), eq(aiCreditPacks.isActive, true)) });
   if (!pack) throw userError("Paket top-up tidak ditemukan / tidak dijual");
-  if (pack.priceIdr <= 0) throw userError("Paket ini belum punya harga");
+  assertCheckoutAllowed(session.tenantId, pack.priceIdr);
   const tenant = await db.query.tenants.findFirst({ where: eq(tenants.id, session.tenantId), columns: { plan: true } });
 
-  const base = process.env.APP_BASE_URL ?? "http://localhost:3000";
   const merchantOrderId = `CT-${crypto.randomUUID().replace(/-/g, "").slice(0, 18).toUpperCase()}`;
   const [order] = await db
     .insert(orders)
@@ -183,20 +198,13 @@ export async function startTopup(packId: string) {
     })
     .returning({ id: orders.id });
 
-  const inv = await createInvoice({
+  await payOrder(order.id, {
     merchantOrderId,
     amount: pack.priceIdr,
     productDetails: `ChatCepat Top-up ${pack.tokens.toLocaleString("id-ID")} token AI`,
     email: session.email,
     customerName: session.name,
-    callbackUrl: `${base}/api/duitku/callback`,
-    returnUrl: `${base}/checkout/return`,
   });
-  await db
-    .update(orders)
-    .set({ duitkuReference: inv.reference, paymentUrl: inv.paymentUrl, updatedAt: new Date().toISOString() })
-    .where(eq(orders.id, order.id));
-  redirect(inv.paymentUrl);
 }
 
 // Paket aktif untuk landing/billing (urut sort_order).

@@ -11,6 +11,7 @@ import { listTopupPacks, loadAiBalance } from "@/lib/ai-balance";
 import { CHANNEL_KINDS, PLAN_FEATURES, fmtLimit, fmtTokens, resolveEntitlements, type PlanEntitlements } from "@/lib/plan-config";
 import { featureLabel } from "@/lib/ai-admin-options";
 import { PALETTE_GROUPS } from "@/components/app/flow-builder/meta";
+import { settleOpenOrder } from "@/lib/payments";
 import { PLAN_LABEL, type TenantPlan } from "@/lib/plan";
 import { rupiah } from "@/lib/format";
 import { PageHeader } from "@/components/app/page-header";
@@ -62,6 +63,7 @@ export default async function BillingPage() {
   const lang = await getLang();
   const t = makeT(lang);
   const loc = localeOf(lang);
+  await settleOpenOrder(tenantId);
   const current = await sessionEntitlements(session);
   const [plans, orders, balance, packs, channelCounts] = await Promise.all([
     listActivePlans(),

@@ -8,6 +8,7 @@ const MERCHANT = process.env.DUITKU_MERCHANT_CODE ?? "";
 const API_KEY = process.env.DUITKU_API_KEY ?? "";
 
 const md5 = (s: string) => crypto.createHash("md5").update(s).digest("hex");
+const hmac = (s: string) => crypto.createHmac("sha256", API_KEY).update(s).digest("hex");
 const sha256 = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
 
 export function duitkuConfigured(): boolean {
@@ -67,7 +68,39 @@ export async function createInvoice(input: CreateInvoiceInput): Promise<CreateIn
   return { reference: data.reference, paymentUrl: data.paymentUrl };
 }
 
-// Verifikasi signature callback Duitku (MD5). Tolak kalau merchant/sig tak cocok.
+export interface TransactionStatus {
+  code: "00" | "01" | "02"; // paid | pending | failed or expired
+  amount: number;
+  reference: string;
+}
+
+// Ask Duitku itself what happened to an order. null = no usable answer (network, unknown order).
+export async function checkTransaction(merchantOrderId: string): Promise<TransactionStatus | null> {
+  if (!duitkuConfigured()) return null;
+  // Duitku is moving from MD5 to HMAC-SHA256 signatures; accounts can be on either.
+  for (const signature of [hmac(MERCHANT + merchantOrderId), md5(MERCHANT + merchantOrderId + API_KEY)]) {
+    try {
+      const res = await fetch(`${BASE}/api/merchant/transactionStatus`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ merchantCode: MERCHANT, merchantOrderId, signature }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(6000),
+      });
+      const d = (await res.json()) as { merchantOrderId?: string; statusCode?: string; amount?: string | number; reference?: string };
+      if (res.ok && d.merchantOrderId === merchantOrderId && (d.statusCode === "00" || d.statusCode === "01" || d.statusCode === "02")) {
+        return { code: d.statusCode, amount: Number(d.amount), reference: d.reference ?? "" };
+      }
+    } catch {
+      /* try the other signature, then give up */
+    }
+  }
+  return null;
+}
+
+// Verifikasi signature callback Duitku: HMAC-SHA256 (baru) atau MD5 (lama). Tolak kalau
+// merchant/sig tak cocok. The signature does not cover resultCode, so it only proves who
+// is calling: whether the order is paid comes from checkTransaction.
 export function verifyCallbackSignature(p: {
   merchantCode: string;
   amount: string;
@@ -76,7 +109,8 @@ export function verifyCallbackSignature(p: {
 }): boolean {
   if (!duitkuConfigured()) return false;
   if (!p.merchantCode || p.merchantCode !== MERCHANT) return false;
-  const expected = md5(MERCHANT + p.amount + p.merchantOrderId + API_KEY);
-  if (!/^[a-f0-9]{32}$/i.test(p.signature)) return false;
+  if (!/^([a-f0-9]{32}|[a-f0-9]{64})$/i.test(p.signature)) return false;
+  const signed = MERCHANT + p.amount + p.merchantOrderId;
+  const expected = p.signature.length === 64 ? hmac(signed) : md5(signed + API_KEY);
   return crypto.timingSafeEqual(Buffer.from(expected, "hex"), Buffer.from(p.signature, "hex"));
 }

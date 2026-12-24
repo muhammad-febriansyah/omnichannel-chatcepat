@@ -89,7 +89,6 @@ async def send_welcome_notification(
 
 async def send_plan_expiry_notifications() -> int:
     now = datetime.now(timezone.utc)
-    target_date = (now + timedelta(days=3)).date()
     sent = 0
     async with AsyncSessionLocal() as session:
         tenants = await session.scalars(
@@ -112,7 +111,9 @@ async def send_plan_expiry_notifications() -> int:
             if user is None:
                 continue
 
-            if expiry.date() == target_date:
+            # A window, not one exact day: the reminder still goes out when the worker
+            # was down on that day. dedupe_key keeps it to one email per expiry date.
+            if now < expiry <= now + timedelta(days=3):
                 subject, content = plan_expiry_3d_email(
                     name=user.name, expires_at=expiry
                 )

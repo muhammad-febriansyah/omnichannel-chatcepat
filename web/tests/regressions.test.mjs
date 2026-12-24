@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
@@ -113,6 +113,33 @@ test("subscription duration preserves annual purchase and existing expiry", () =
   assert.equal(subscriptionExpiry("2026-02-01T00:00:00Z", "month", now), "2026-03-03T00:00:00.000Z");
 });
 
+test("payment callback accepts both Duitku signature kinds and nothing else", async () => {
+  const saved = { code: process.env.DUITKU_MERCHANT_CODE, key: process.env.DUITKU_API_KEY, fetch: globalThis.fetch };
+  process.env.DUITKU_MERCHANT_CODE = "TEST";
+  process.env.DUITKU_API_KEY = "k";
+  try {
+    const { verifyCallbackSignature, checkTransaction } = loadTS("lib/duitku.ts");
+    const verify = (signature, amount = "100") => verifyCallbackSignature({ merchantCode: "TEST", amount, merchantOrderId: "ORDER", signature });
+    const md5 = createHash("md5").update("TEST100ORDERk").digest("hex");
+    const hmac = createHmac("sha256", "k").update("TEST100ORDER").digest("hex");
+    assert.ok(verify(md5) && verify(hmac));
+    assert.ok(!verify(md5, "1") && !verify(hmac, "1") && !verify("") && !verify("0".repeat(64)));
+
+    // An account still on MD5 rejects the first request; the answer must be for this order.
+    const old = createHash("md5").update("TESTORDERk").digest("hex");
+    globalThis.fetch = async (_url, init) => {
+      const b = JSON.parse(init.body);
+      return b.signature === old ? Response.json({ merchantOrderId: "ORDER", statusCode: "00", amount: "100", reference: "R" }) : new Response("{}", { status: 401 });
+    };
+    assert.deepEqual(await checkTransaction("ORDER"), { code: "00", amount: 100, reference: "R" });
+    assert.equal(await checkTransaction("OTHER"), null);
+  } finally {
+    globalThis.fetch = saved.fetch;
+    if (saved.code === undefined) delete process.env.DUITKU_MERCHANT_CODE; else process.env.DUITKU_MERCHANT_CODE = saved.code;
+    if (saved.key === undefined) delete process.env.DUITKU_API_KEY; else process.env.DUITKU_API_KEY = saved.key;
+  }
+});
+
 test("payment signature fails closed without configured key", () => {
   const prevCode = process.env.DUITKU_MERCHANT_CODE;
   const prevKey = process.env.DUITKU_API_KEY;
@@ -144,13 +171,17 @@ test("parallel callbacks activate annual plan once and preserve both renewals", 
     const tenantID = randomUUID();
     const startingExpiry = "2030-01-01T00:00:00.000Z";
     await client`INSERT INTO tenants (id, plan, plan_expires_at) VALUES (${tenantID}, 'basic', ${startingExpiry})`;
-    for (const id of ["annual", "renewal"]) {
+    for (const id of ["annual", "renewal", "unpaid", "cheap", "down"]) {
       await client`INSERT INTO orders (id, tenant_id, status, amount_idr, merchant_order_id, tier, period) VALUES (${randomUUID()}, ${tenantID}, 'pending', 100, ${id}, 'pro', ${id === "annual" ? "year" : "month"})`;
     }
     const commissions = [];
+    const paidAtDuitku = new Set(["annual", "renewal", "cheap"]);
     const { POST } = loadTS("app/api/duitku/callback/route.ts", {
       "next/server": { NextResponse: Response }, "@/lib/db": { db: drizzle(client) },
-      "@/lib/db/schema": { orders, tenants }, "@/lib/duitku": { verifyCallbackSignature: () => true },
+      "@/lib/db/schema": { orders, tenants }, "@/lib/duitku": {
+        verifyCallbackSignature: () => true,
+        checkTransaction: async (id) => (id === "down" ? null : { code: paidAtDuitku.has(id) ? "00" : "01", amount: id === "cheap" ? 1 : 100, reference: "" }),
+      },
       "@/lib/referral": { recordReferralCommission: async (_tx, order) => { commissions.push(order.id); } },
     });
     const request = (id) => new Request("http://localhost/callback", { method: "POST", body: new URLSearchParams({ merchantOrderId: id, amount: "100", resultCode: "00" }) });
@@ -159,6 +190,14 @@ test("parallel callbacks activate annual plan once and preserve both renewals", 
     const [tenant] = await client`SELECT plan_expires_at FROM tenants WHERE id=${tenantID}`;
     assert.equal(new Date(tenant.plan_expires_at).getTime(), Date.parse(startingExpiry) + 395 * 86400000);
     assert.equal(commissions.length, 2, "one commission call per paid order");
+    // A correctly signed "paid" callback is not enough: Duitku itself must confirm it.
+    assert.equal((await POST(request("unpaid"))).status, 503);
+    assert.equal((await POST(request("down"))).status, 503);
+    assert.equal((await POST(request("cheap"))).status, 400);
+    const rows = await client`SELECT merchant_order_id AS id, status FROM orders WHERE status <> 'paid' ORDER BY 1`;
+    assert.deepEqual(rows.map((r) => [r.id, r.status]), [["cheap", "pending"], ["down", "pending"], ["unpaid", "pending"]]);
+    paidAtDuitku.add("unpaid"); // the customer pays later: the same order still activates
+    assert.equal((await POST(request("unpaid"))).status, 200);
   } finally {
     await client.end();
     await admin.unsafe(`DROP SCHEMA ${schema} CASCADE`);
@@ -596,7 +635,7 @@ test("self-signup creates a 14-day Pro trial that payment clears", () => {
   assert.match(reg, /TRIAL_DAYS \* 86_400_000/);
   assert.match(reg, /settings: \{ trial: true \}/);
   assert.match(src, /const TRIAL_DAYS = 14;/);
-  const cb = readFileSync(path.resolve(root, "app/api/duitku/callback/route.ts"), "utf8");
+  const cb = readFileSync(path.resolve(root, "lib/payments.ts"), "utf8");
   assert.match(cb, /trial: false/, "paying ends the trial");
 });
 

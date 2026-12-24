@@ -3,6 +3,7 @@ import { CheckCircle2, Clock, XCircle } from "lucide-react";
 import { requireSession } from "@/lib/session";
 import { db } from "@/lib/db";
 import { orders } from "@/lib/db/schema";
+import { settleOpenOrder } from "@/lib/payments";
 import { rupiah } from "@/lib/format";
 import { ActionLink } from "@/components/app/action-link";
 import { getT } from "@/lib/i18n/server";
@@ -23,12 +24,18 @@ export default async function CheckoutReturnPage({
   const t = await getT();
   const { merchantOrderId } = await searchParams;
 
-  const order =
+  const find = async () =>
     merchantOrderId && session.tenantId
       ? await db.query.orders.findFirst({
           where: and(eq(orders.merchantOrderId, merchantOrderId), eq(orders.tenantId, session.tenantId)),
         })
       : null;
+  let order = await find();
+  // Back from Duitku: ask for the result now instead of waiting for the callback.
+  if (order?.status === "pending") {
+    await settleOpenOrder(order.tenantId, order.merchantOrderId);
+    order = await find();
+  }
 
   const meta = STATUS[order?.status ?? "pending"] ?? STATUS.pending;
   const Icon = meta.icon;

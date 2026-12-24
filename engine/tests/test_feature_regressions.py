@@ -291,3 +291,35 @@ async def test_duplicate_channel_migration_keeps_the_connected_one(service_db):
         kept, detached = await session.get(Channel, second), await session.get(Channel, first)
         assert (kept.external_id, kept.status) == ("page-1", "connected")
         assert (detached.external_id, detached.meta) == (None, {"duplicate_external_id": "page-1"})
+
+
+async def test_expiry_emails_are_sent_once_even_when_a_day_was_missed(service_db, monkeypatch):
+    from datetime import timedelta
+
+    from app.models import EmailNotification
+    from app.services import notifications
+
+    factory, _ = service_db
+    mails = []
+
+    async def send_email(*, recipient, subject, content):
+        mails.append((recipient, subject))
+
+    monkeypatch.setattr(notifications, "AsyncSessionLocal", factory)
+    monkeypatch.setattr(notifications, "send_email", send_email)
+    now = datetime.now(timezone.utc)
+    async with factory() as session, session.begin():
+        await (await session.connection()).run_sync(
+            lambda c: Base.metadata.create_all(c, tables=[EmailNotification.__table__])
+        )
+        for name, left in (("soon", timedelta(hours=30)), ("later", timedelta(days=9)), ("over", timedelta(days=-1))):
+            tenant = Tenant(name=name, slug=uuid.uuid4().hex, plan_expires_at=now + left)
+            session.add(tenant)
+            await session.flush()
+            session.add(User(tenant_id=tenant.id, name=name, email=f"{name}@example.test", password_hash="x", role="client", status="active"))
+    assert await notifications.send_plan_expiry_notifications() == 2
+    assert await notifications.send_plan_expiry_notifications() == 0
+    assert sorted(mails) == [
+        ("over@example.test", "Paket ChatCepat Anda telah habis"),
+        ("soon@example.test", "Paket ChatCepat Anda akan segera habis"),
+    ]

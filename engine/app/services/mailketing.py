@@ -5,7 +5,7 @@ from __future__ import annotations
 import html
 import logging
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 import httpx
 
@@ -20,6 +20,7 @@ from ..config import (
 
 log = logging.getLogger("engine.mailketing")
 
+WIB = timezone(timedelta(hours=7))
 ID_MONTHS = (
     "Januari",
     "Februari",
@@ -45,6 +46,7 @@ def configured() -> bool:
 
 
 def _date_id(value: datetime) -> str:
+    value = value.astimezone(WIB)
     return f"{value.day} {ID_MONTHS[value.month - 1]} {value.year}"
 
 
@@ -186,7 +188,7 @@ def plan_expiry_3d_email(*, name: str, expires_at: datetime) -> tuple[str, str]:
             title="Paket Anda akan segera habis",
             greeting=name,
             paragraphs=(
-                "Paket ChatCepat Anda akan berakhir dalam 3 hari.",
+                f"Paket ChatCepat Anda akan berakhir pada {expiry}.",
                 "Perpanjang sekarang agar akses fitur dan pengelolaan channel tetap berjalan tanpa jeda.",
             ),
             detail_label="Tanggal berakhir",
