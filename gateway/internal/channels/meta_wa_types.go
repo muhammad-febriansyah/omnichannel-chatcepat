@@ -41,6 +41,7 @@ type waCloudMessage struct {
 	Image    waMediaRef `json:"image"`
 	Sticker  waMediaRef `json:"sticker"`
 	Video    waMediaRef `json:"video"`
+	Audio    waMediaRef `json:"audio"`
 	Document waMediaRef `json:"document"`
 	Location struct {
 		Latitude  float64 `json:"latitude"`
@@ -52,14 +53,15 @@ type waCloudMessage struct {
 
 type waMediaRef struct {
 	ID       string `json:"id"`
+	Mime     string `json:"mime_type"`
 	Caption  string `json:"caption"`
 	Filename string `json:"filename"`
 }
 
 // normalizeWaMessage maps a WA Cloud message to (type, body, payload, ok). Button taps keep
 // the visible label as body (so keyword flows still match) and the id/payload separately.
-// Media is not downloaded yet: it arrives as a readable placeholder plus caption instead of
-// being dropped silently.
+// Media arrives as a readable placeholder plus caption; MetaMedia.Attach replaces it with
+// the real file when that can be stored.
 func normalizeWaMessage(m waCloudMessage) (contracts.InboundMessageType, string, string, bool) {
 	withCaption := func(label, caption string) string {
 		if caption != "" {
@@ -169,4 +171,15 @@ func waInteractive(body string, buttons contracts.OutboundCommandButtons) (map[s
 			"sections": []map[string]any{{"title": "Pilihan", "rows": rows}},
 		},
 	}, nil
+}
+
+// waInboundMedia returns the message's downloadable attachment, nil if it has none.
+func waInboundMedia(m waCloudMessage) *inboundMedia {
+	ref, ok := map[string]waMediaRef{
+		"image": m.Image, "sticker": m.Sticker, "video": m.Video, "audio": m.Audio, "document": m.Document,
+	}[m.Type]
+	if !ok || ref.ID == "" {
+		return nil
+	}
+	return &inboundMedia{id: ref.ID, mime: ref.Mime, filename: ref.Filename, caption: ref.Caption}
 }

@@ -29,10 +29,22 @@ jobs:
     if: needs.changes.outputs.gateway == 'true'
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: gateway } }
+    services: &services
+      postgres:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_USER: test, POSTGRES_PASSWORD: test, POSTGRES_DB: test }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U test" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    env: &test-env # isolated databases, so the integration tests are not skipped
+      SOCIAL_TEST_DATABASE_URL: postgres://test:test@localhost:5432/test?sslmode=disable
+      REDIS_URL: redis://localhost:6379/0
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
-        with: { go-version: '1.22' }
+        with: { go-version-file: gateway/go.mod }
       - run: go build ./...
       - run: go test ./...
 
@@ -41,6 +53,8 @@ jobs:
     if: needs.changes.outputs.engine == 'true'
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: engine } }
+    services: *services
+    env: *test-env
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -54,13 +68,17 @@ jobs:
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: web } }
+    services: *services
+    env: *test-env
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '20' }
+        with: { node-version: '24' }
       - run: npm ci
       - run: npm run lint
       - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run build
 
   # Gagal kalau PR ubah schema tapi lupa `make contracts`.
   contracts:

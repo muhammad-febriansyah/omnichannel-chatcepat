@@ -85,11 +85,17 @@ func main() {
 		log.Printf("whatsmeow init gagal (%v) → WA unofficial nonaktif", err)
 		wa = nil
 	}
+	// Internal web endpoints: durable channel status + storage for incoming attachments.
+	sink := channels.NewWebStatusSink(env("WEB_INTERNAL_URL", ""), env("SERVICE_TOKEN", ""))
+	var media *channels.MetaMedia
+	if sink != nil {
+		media = channels.NewMetaMedia(sink)
+	}
 	if wa != nil {
 		// Persist status ban/logout durable ke channels.status (tabel milik web) —
 		// via endpoint internal web, auth SERVICE_TOKEN yang sama dengan web↔engine.
 		// Kosong → deteksi ban tetap jalan (lepas sesi + realtime), cuma tak persist.
-		if sink := channels.NewWebStatusSink(env("WEB_INTERNAL_URL", ""), env("SERVICE_TOKEN", "")); sink != nil {
+		if sink != nil {
 			wa.SetStatusSink(sink)
 			wa.SetMediaSink(sink) // foto/video/audio/dokumen masuk → /uploads (inbox)
 		}
@@ -116,7 +122,11 @@ func main() {
 
 	// Outbound worker: consume message.outbound → kirim → publish status.
 	ow := &worker.Outbound{Bus: b, Registry: registry, Store: store, Consumer: "gateway-1"}
-	go ow.Run(ctx)
+	outboundDone := make(chan struct{})
+	go func() {
+		defer close(outboundDone)
+		ow.Run(ctx)
+	}()
 
 	// HTTP: webhook + WS.
 	// Same secret as web/lib/realtime-token.ts (falls back to SERVICE_TOKEN).
@@ -131,9 +141,12 @@ func main() {
 		MetaVerifyTok: env("META_VERIFY_TOKEN", ""),
 		SocialAPI:     social.NewAPI(socialService, socialCfg),
 		Profiles:      channels.NewProfileFetcher(),
+		Media:         media,
+		ServiceToken:  env("SERVICE_TOKEN", ""),
+		DevAPI:        env("APP_ENV", "") == "development",
 	}
 
-	httpSrv := &http.Server{Addr: ":8080", Handler: srv.Routes()}
+	httpSrv := &http.Server{Addr: ":8080", Handler: srv.Routes(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		log.Printf("gateway listening on :8080")
 		if err := httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
@@ -142,7 +155,12 @@ func main() {
 	}()
 
 	<-ctx.Done()
-	shutCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	shutCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second) // Docker kills after 10 s
 	defer cancel()
 	_ = httpSrv.Shutdown(shutCtx)
+	// Let sends that already started finish; the rest stays queued for the next start.
+	select {
+	case <-outboundDone:
+	case <-shutCtx.Done():
+	}
 }

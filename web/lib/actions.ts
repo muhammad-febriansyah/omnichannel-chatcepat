@@ -5,7 +5,7 @@ import { revalidatePath, updateTag as refreshCacheTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { db } from "./db";
 import { broadcasts, channels, contacts, flows, passwordResetTokens, platformSettings, products, referrals, tags, templates, tenants, users } from "./db/schema";
@@ -20,7 +20,8 @@ import {
   hasFeature,
   requireFeature,
 } from "./entitlements";
-import { requireSession, type Session } from "./session";
+import { passwordVersion, requireSession, type Session } from "./session";
+import { allowAttempt, allowIp, clearAttempts, clientIp } from "./rate-limit";
 import { findTemplate } from "./flow-templates";
 import { CHAT_MIME } from "./chat-attachments";
 import { normalizePhone } from "./phone";
@@ -86,17 +87,31 @@ async function queueWelcomeEmail(input: {
 }
 
 // --- Auth ---
+const MINUTE = 60_000;
+const TOO_MANY = "Terlalu banyak percobaan. Coba lagi beberapa menit lagi.";
+// bcrypt hash of a random string: unknown emails take as long to check as real ones.
+const DUMMY_HASH = bcrypt.hashSync(randomBytes(16).toString("hex"), 10);
+
 // Catatan: Next.js menyensor pesan Error yang di-throw dari Server Action di
 // production (digest only). Kembalikan { error } agar pesan sampai ke form.
 export async function login(email: string, password: string): Promise<{ error: string }> {
-  const user = await db.query.users.findFirst({
-    where: eq(users.email, email.trim().toLowerCase()),
-  });
-  if (!user || !user.passwordHash || user.status !== "active") {
+  const normalizedEmail = email.trim().toLowerCase();
+  // Per email + IP, so a stranger elsewhere can't lock the owner out with a few tries;
+  // the wider per-email limit slows guessing from many addresses.
+  const attemptKey = `login:${normalizedEmail}:${(await clientIp()) ?? "-"}`;
+  if (
+    !(await allowIp("login", 100, 15 * MINUTE)) ||
+    !allowAttempt(attemptKey, 10, 15 * MINUTE) ||
+    !allowAttempt(`login:${normalizedEmail}`, 100, 15 * MINUTE)
+  ) {
+    return { error: TOO_MANY };
+  }
+  const user = await db.query.users.findFirst({ where: eq(users.email, normalizedEmail) });
+  const okPw = await bcrypt.compare(password, user?.passwordHash || DUMMY_HASH);
+  if (!okPw || !user || user.status !== "active") {
     return { error: "Email atau password salah" };
   }
-  const okPw = await bcrypt.compare(password, user.passwordHash);
-  if (!okPw) return { error: "Email atau password salah" };
+  clearAttempts(attemptKey);
 
   const token = await signSession({
     sub: user.id,
@@ -105,6 +120,7 @@ export async function login(email: string, password: string): Promise<{ error: s
     name: user.name,
     email: user.email,
     avatarUrl: user.avatarUrl,
+    pv: passwordVersion(user.passwordHash),
   });
   const store = await cookies();
   store.set(SESSION_COOKIE, token, authCookieOptions(COOKIE_MAX_AGE));
@@ -115,6 +131,9 @@ export async function login(email: string, password: string): Promise<{ error: s
 export async function requestPasswordReset(email: string): Promise<{ ok: true; resetToken?: string }> {
   const normalizedEmail = email.trim().toLowerCase();
   if (!EMAIL_RE.test(normalizedEmail)) return { ok: true };
+  if (!(await allowIp("reset", 20, 60 * MINUTE))) throw userError(TOO_MANY);
+  // Same answer as a normal request, so this doesn't reveal which emails exist.
+  if (!allowAttempt(`reset:${normalizedEmail}`, 3, 60 * MINUTE)) return { ok: true };
 
   const user = await db.query.users.findFirst({ where: eq(users.email, normalizedEmail) });
   if (!user || user.status !== "active") return { ok: true };
@@ -148,7 +167,7 @@ export async function resetPassword(token: string, password: string): Promise<{ 
   if (!token || token.length !== 64 || !/^[a-f0-9]+$/i.test(token)) {
     throw userError("Link reset password tidak valid atau sudah kedaluwarsa");
   }
-  if (!password || password.length < 6) throw userError("Password minimal 6 karakter");
+  if (!password || password.length < 8) throw userError("Password minimal 8 karakter");
 
   const tokenHash = createHash("sha256").update(token).digest("hex");
   const now = new Date().toISOString();
@@ -184,7 +203,9 @@ export async function register(input: { business: string; name: string; email: s
   if (!business) throw userError("Nama bisnis wajib diisi");
   if (!name) throw userError("Nama wajib diisi");
   if (!EMAIL_RE.test(email)) throw userError("Email tidak valid");
-  if (!input.password || input.password.length < 6) throw userError("Password minimal 6 karakter");
+  if (!input.password || input.password.length < 8) throw userError("Password minimal 8 karakter");
+
+  if (!(await allowIp("register", 20, 60 * MINUTE))) throw userError(TOO_MANY);
 
   const existing = await db.query.users.findFirst({ where: eq(users.email, email) });
   if (existing) throw userError("Email sudah terdaftar");
@@ -252,6 +273,7 @@ export async function register(input: { business: string; name: string; email: s
     name: user.name,
     email: user.email,
     avatarUrl: user.avatarUrl,
+    pv: passwordVersion(user.passwordHash),
   });
   const store = await cookies();
   store.set(SESSION_COOKIE, token, authCookieOptions(COOKIE_MAX_AGE));
@@ -263,6 +285,7 @@ export async function logout() {
   const store = await cookies();
   store.delete(authCookieDelete(SESSION_COOKIE));
   store.delete(authCookieDelete(ACTING_TENANT_COOKIE));
+  store.delete(authCookieDelete(IMPERSONATE_COOKIE));
   redirect("/login");
 }
 
@@ -327,7 +350,7 @@ export async function stopImpersonation() {
 // Tulis ulang cookie sesi (JWT) supaya name/avatar terbaru kebawa ke topbar tanpa re-login.
 async function reissueSession(
   session: Session,
-  patch: { name?: string; avatarUrl?: string | null },
+  patch: { name?: string; avatarUrl?: string | null; passwordHash: string },
 ) {
   const token = await signSession({
     sub: session.id,
@@ -336,6 +359,7 @@ async function reissueSession(
     name: patch.name ?? session.name,
     email: session.email,
     avatarUrl: patch.avatarUrl !== undefined ? patch.avatarUrl : session.avatarUrl,
+    pv: passwordVersion(patch.passwordHash),
   });
   const store = await cookies();
   store.set(SESSION_COOKIE, token, authCookieOptions(COOKIE_MAX_AGE));
@@ -357,14 +381,14 @@ export async function updateProfile(input: {
   const current = await db.query.users.findFirst({ where: eq(users.id, session.id) });
   if (!current) throw userError("User tidak ditemukan");
 
-  const patch: Record<string, unknown> = { name, updatedAt: new Date().toISOString() };
+  const patch: Partial<typeof users.$inferInsert> = { name, updatedAt: new Date().toISOString() };
 
   const newAvatar = input.avatarUrl === undefined ? undefined : input.avatarUrl || null;
   const avatarChanged = newAvatar !== undefined && newAvatar !== current.avatarUrl;
   if (avatarChanged) patch.avatarUrl = newAvatar;
 
   if (input.password) {
-    if (input.password.length < 6) throw userError("Password minimal 6 karakter");
+    if (input.password.length < 8) throw userError("Password minimal 8 karakter");
     patch.passwordHash = await bcrypt.hash(input.password, 10);
   }
 
@@ -376,6 +400,7 @@ export async function updateProfile(input: {
   await reissueSession(session, {
     name,
     avatarUrl: avatarChanged ? newAvatar : current.avatarUrl,
+    passwordHash: patch.passwordHash ?? current.passwordHash,
   });
 
   revalidatePath("/profile");
@@ -1372,7 +1397,7 @@ export async function createUser(input: {
   const email = input.email.trim().toLowerCase();
   if (!name) throw userError("Nama wajib diisi");
   if (!EMAIL_RE.test(email)) throw userError("Email tidak valid");
-  if (!input.password || input.password.length < 6) throw userError("Password minimal 6 karakter");
+  if (!input.password || input.password.length < 8) throw userError("Password minimal 8 karakter");
   await assertCanAddAgent(session); // lock: batas anggota tim per paket (admin bypass)
   const passwordHash = await bcrypt.hash(input.password, 10);
   try {
@@ -1403,16 +1428,18 @@ export async function updateUser(
   if (id === session.id && input.status !== "active") {
     throw userError("Tidak bisa menonaktifkan akun sendiri");
   }
-  const patch: Record<string, unknown> = {
+  const patch: Partial<typeof users.$inferInsert> = {
     name,
     status: input.status,
     updatedAt: new Date().toISOString(),
   };
   if (input.password) {
-    if (input.password.length < 6) throw userError("Password minimal 6 karakter");
+    if (input.password.length < 8) throw userError("Password minimal 8 karakter");
     patch.passwordHash = await bcrypt.hash(input.password, 10);
   }
   await db.update(users).set(patch).where(and(eq(users.id, id), eq(users.tenantId, session.tenantId)));
+  // A new password signs that user out everywhere; keep this browser signed in.
+  if (id === session.id && patch.passwordHash) await reissueSession(session, { name, passwordHash: patch.passwordHash });
   revalidatePath("/settings/users");
   redirect("/settings/users");
 }
@@ -1549,16 +1576,20 @@ export async function createOptIn(
   input: { name: string; phone: string },
 ): Promise<void> {
   const name = input.name.trim();
-  const phone = input.phone.trim();
-  if (!phone) throw userError("Nomor telepon wajib diisi");
-  if (!/^[0-9+\-\s]{6,32}$/.test(phone)) throw userError("Nomor telepon tidak valid");
+  const raw = input.phone.trim();
+  if (!raw) throw userError("Nomor telepon wajib diisi");
+  const phone = normalizePhone(raw);
+  if (!/^[0-9+\-\s]{6,32}$/.test(raw) || !/^\d{8,15}$/.test(phone)) throw userError("Nomor telepon tidak valid");
+  if (!(await allowIp("optin", 60, 60 * MINUTE))) throw userError(TOO_MANY);
 
   const tenant = await db.query.tenants.findFirst({ where: eq(tenants.slug, slug) });
   if (!tenant || tenant.status !== "active") throw userError("Workspace tidak ditemukan");
 
-  const existing = await db.query.contacts.findFirst({
-    where: and(eq(contacts.tenantId, tenant.id), eq(contacts.phone, phone)),
+  // WhatsApp Official stores numbers with "+", and older opt-ins were saved as typed.
+  const matches = await db.query.contacts.findMany({
+    where: and(eq(contacts.tenantId, tenant.id), inArray(contacts.phone, [phone, `+${phone}`, raw])),
   });
+  const existing = matches.find((c) => c.optInStatus === "opted_out") ?? matches.find((c) => c.phone === phone) ?? matches[0];
   const now = new Date().toISOString();
   if (existing) {
     // This form is public and anyone can type any number, so it must never undo a

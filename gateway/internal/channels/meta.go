@@ -49,6 +49,7 @@ type ParsedInbound struct {
 	PhoneNumberID string // value.metadata.phone_number_id → cocokkan ke channels.external_id
 	ExternalID    string // id akun (phone_number_id / page_id / ig_id) → channels.external_id
 	Inbound       contracts.InboundMessage
+	media         *inboundMedia // attachment still to be stored (MetaMedia.Attach)
 }
 
 // ParseWhatsAppCloud menormalisasi payload webhook WA Cloud → daftar pesan masuk.
@@ -108,7 +109,7 @@ func ParseWhatsAppCloud(body []byte) ([]ParsedInbound, error) {
 					ReplyTo:   contracts.InboundMessageReplyTo(optStr(m.Context.ID)),
 					Timestamp: waTimestamp(m.Timestamp),
 				}
-				out = append(out, ParsedInbound{PhoneNumberID: v.Metadata.PhoneNumberID, Inbound: inb})
+				out = append(out, ParsedInbound{PhoneNumberID: v.Metadata.PhoneNumberID, Inbound: inb, media: waInboundMedia(m)})
 			}
 		}
 	}
@@ -167,7 +168,7 @@ func ParseWhatsAppStatuses(body []byte) ([]contracts.MessageStatus, error) {
 
 // ParseMessenger menormalisasi webhook Messenger/Instagram → daftar pesan masuk.
 // object "page" → facebook, "instagram" → instagram. ExternalID = entry.id (page/ig id),
-// dicocokkan ke channels.external_id. Lewati echo (pesan keluar kita sendiri) & non-teks.
+// dicocokkan ke channels.external_id. Lewati echo (pesan keluar kita sendiri).
 func ParseMessenger(body []byte) ([]ParsedInbound, error) {
 	var payload struct {
 		Object string `json:"object"`
@@ -179,9 +180,10 @@ func ParseMessenger(body []byte) ([]ParsedInbound, error) {
 				} `json:"sender"`
 				Timestamp flexInt64 `json:"timestamp"`
 				Message   struct {
-					Mid    string `json:"mid"`
-					Text   string `json:"text"`
-					IsEcho bool   `json:"is_echo"`
+					Mid         string                `json:"mid"`
+					Text        string                `json:"text"`
+					IsEcho      bool                  `json:"is_echo"`
+					Attachments []messengerAttachment `json:"attachments"`
 				} `json:"message"`
 			} `json:"messaging"`
 			Changes []metaChange `json:"changes"`
@@ -199,10 +201,10 @@ func ParseMessenger(body []byte) ([]ParsedInbound, error) {
 	var out []ParsedInbound
 	for _, e := range payload.Entry {
 		for _, msg := range e.Messaging {
-			if msg.Message.IsEcho || msg.Message.Text == "" {
-				continue // echo / delivery / read / non-teks → lewati
+			text, media := messengerContent(msg.Message.Text, msg.Message.Attachments)
+			if msg.Message.IsEcho || text == "" {
+				continue // echo / delivery / read → lewati
 			}
-			text := msg.Message.Text
 			ts := time.Now().UTC()
 			if msg.Timestamp > 0 {
 				ts = time.UnixMilli(int64(msg.Timestamp)).UTC()
@@ -215,11 +217,11 @@ func ParseMessenger(body []byte) ([]ParsedInbound, error) {
 				Body:              &text,
 				Timestamp:         ts,
 			}
-			out = append(out, ParsedInbound{ExternalID: e.ID, Inbound: inb})
+			out = append(out, ParsedInbound{ExternalID: e.ID, Inbound: inb, media: media})
 		}
 		for _, ch := range e.Changes {
-			if inb, ok := changeMessageInbound(ct, e.ID, ch); ok {
-				out = append(out, ParsedInbound{ExternalID: e.ID, Inbound: inb})
+			if inb, media, ok := changeMessageInbound(ct, e.ID, ch); ok {
+				out = append(out, ParsedInbound{ExternalID: e.ID, Inbound: inb, media: media})
 				continue
 			}
 			if inb, ok := commentInbound(ct, e.ID, ch); ok {
@@ -241,23 +243,24 @@ func rawText(raw json.RawMessage) string {
 
 // changeMessageInbound: a DM delivered as entry.changes[] with field "messages"
 // (Instagram API with Instagram Login) instead of entry.messaging[].
-func changeMessageInbound(ct contracts.ChannelType, accountID string, ch metaChange) (contracts.InboundMessage, bool) {
+func changeMessageInbound(ct contracts.ChannelType, accountID string, ch metaChange) (contracts.InboundMessage, *inboundMedia, bool) {
 	if ch.Field != "messages" || len(ch.Value.Message) == 0 || ch.Value.Message[0] != '{' {
-		return contracts.InboundMessage{}, false
+		return contracts.InboundMessage{}, nil, false
 	}
 	var m struct {
-		Mid    string `json:"mid"`
-		Text   string `json:"text"`
-		IsEcho bool   `json:"is_echo"`
+		Mid         string                `json:"mid"`
+		Text        string                `json:"text"`
+		IsEcho      bool                  `json:"is_echo"`
+		Attachments []messengerAttachment `json:"attachments"`
 	}
 	if json.Unmarshal(ch.Value.Message, &m) != nil {
-		return contracts.InboundMessage{}, false
+		return contracts.InboundMessage{}, nil, false
 	}
 	from := ch.Value.Sender.ID
-	if m.IsEcho || m.Mid == "" || strings.TrimSpace(m.Text) == "" || from == "" || from == accountID {
-		return contracts.InboundMessage{}, false
+	text, media := messengerContent(strings.TrimSpace(m.Text), m.Attachments)
+	if m.IsEcho || m.Mid == "" || text == "" || from == "" || from == accountID {
+		return contracts.InboundMessage{}, nil, false
 	}
-	text := m.Text
 	return contracts.InboundMessage{
 		ChannelType:       ct,
 		ProviderMessageId: m.Mid,
@@ -265,7 +268,7 @@ func changeMessageInbound(ct contracts.ChannelType, accountID string, ch metaCha
 		Type:              contracts.InboundMessageTypeText,
 		Body:              &text,
 		Timestamp:         time.Now().UTC(),
-	}, true
+	}, media, true
 }
 
 // flexInt64 accepts a number or a numeric string. Meta's dashboard "Test" payloads
@@ -482,7 +485,7 @@ func (m *MetaSender) Send(ctx context.Context, cmd contracts.OutboundCommand, cr
 
 	resp, err := m.http.Do(req)
 	if err != nil {
-		return "", err
+		return "", sendError(err)
 	}
 	defer resp.Body.Close()
 
@@ -492,13 +495,14 @@ func (m *MetaSender) Send(ctx context.Context, cmd contracts.OutboundCommand, cr
 		} `json:"messages"`
 		Error struct {
 			Message string `json:"message"`
+			Code    int    `json:"code"`
 		} `json:"error"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		return "", err
 	}
 	if resp.StatusCode >= 300 || len(out.Messages) == 0 {
-		return "", fmt.Errorf("meta send gagal: %s", out.Error.Message)
+		return "", rejected(fmt.Errorf("meta send gagal: %s", out.Error.Message), resp.StatusCode, out.Error.Code)
 	}
 	return out.Messages[0].ID, nil
 }
@@ -650,7 +654,7 @@ func (m *MessengerSender) post(ctx context.Context, pageID, token string, recipi
 
 	resp, err := m.http.Do(req)
 	if err != nil {
-		return "", err
+		return "", sendError(err)
 	}
 	defer resp.Body.Close()
 
@@ -658,13 +662,14 @@ func (m *MessengerSender) post(ctx context.Context, pageID, token string, recipi
 		MessageID string `json:"message_id"`
 		Error     struct {
 			Message string `json:"message"`
+			Code    int    `json:"code"`
 		} `json:"error"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		return "", err
 	}
 	if resp.StatusCode >= 300 || out.MessageID == "" {
-		return "", fmt.Errorf("messenger send gagal: %s", out.Error.Message)
+		return "", rejected(fmt.Errorf("messenger send gagal: %s", out.Error.Message), resp.StatusCode, out.Error.Code)
 	}
 	return out.MessageID, nil
 }
@@ -686,20 +691,21 @@ func (m *MessengerSender) replyComment(ctx context.Context, commentID, body, tok
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := m.http.Do(req)
 	if err != nil {
-		return "", err
+		return "", sendError(err)
 	}
 	defer resp.Body.Close()
 	var out struct {
 		ID    string `json:"id"`
 		Error struct {
 			Message string `json:"message"`
+			Code    int    `json:"code"`
 		} `json:"error"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		return "", err
 	}
 	if resp.StatusCode >= 300 || out.ID == "" {
-		return "", fmt.Errorf("balas komentar gagal: %s", out.Error.Message)
+		return "", rejected(fmt.Errorf("balas komentar gagal: %s", out.Error.Message), resp.StatusCode, out.Error.Code)
 	}
 	return out.ID, nil
 }

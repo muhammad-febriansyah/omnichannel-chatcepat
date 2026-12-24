@@ -10,7 +10,8 @@ services:
     env_file: .env
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-chatcepat}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-chatcepat}
+      # No default: must be the password the database was created with (see DATABASE_URL).
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env, sama dengan di DATABASE_URL}
       POSTGRES_DB: ${POSTGRES_DB:-chatcepat}
     ports: ["127.0.0.1:5432:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
@@ -23,6 +24,11 @@ services:
 
   redis:
     image: redis:7-alpine
+    # Optional: set REDIS_PASSWORD and put the same one in REDIS_URL (redis://:PASSWORD@redis:6379/0).
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:-}
+    command: ["sh", "-c", "exec docker-entrypoint.sh redis-server $${REDIS_PASSWORD:+--requirepass $$REDIS_PASSWORD}"]
     ports: ["127.0.0.1:6379:6379"]
     restart: unless-stopped
     healthcheck:

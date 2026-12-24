@@ -10,6 +10,7 @@ lanjut saat kontak membalas (teks → next) atau klik tombol template (→ caban
 
 from __future__ import annotations
 
+import logging
 import random
 import re
 from dataclasses import dataclass, field
@@ -25,8 +26,11 @@ from ..models import Channel, Contact, Conversation, Tag
 from ..repositories import broadcasts, entitlements, flows, messages, products, states
 from .reply import Reply
 
+log = logging.getLogger("engine.flow")
+
 _VAR = re.compile(r"\{\{\s*([a-zA-Z0-9_]+)\s*\}\}")
 _MAX_STEPS = 100
+_SENDING = {"send_text", "send_media", "send_catalog", "reply_comment", "private_reply", "ai_agent"}
 # Maks produk dikirim satu node send_catalog (hindari spam → rawan banned).
 _CATALOG_MAX = 10
 
@@ -157,12 +161,20 @@ async def _walk(
     """Jalankan node mulai node_id. Return (wait_node_id|None, ended)."""
     nodes = _nodes(flow)
     steps = 0
+    sent_from: set[str] = set()
     while node_id is not None and steps < _MAX_STEPS:
         steps += 1
         node = nodes.get(node_id)
         if node is None:
             return None, True
         ntype = node.get("type")
+        # The same message step twice without waiting for the contact = an endless loop
+        # in the flow. Stop instead of sending the same text up to _MAX_STEPS times.
+        if ntype in _SENDING:
+            if node_id in sent_from:
+                log.warning("flow %s berputar di node %s, dihentikan", getattr(flow, "id", None), node_id)
+                return None, True
+            sent_from.add(node_id)
 
         if ntype == "trigger":
             node_id = node.get("next")

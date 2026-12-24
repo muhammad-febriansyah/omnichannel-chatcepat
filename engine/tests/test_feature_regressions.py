@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.models import Base, Broadcast, Channel, Contact, Conversation, Flow, Message, Tenant, User
 from app.contracts.events import InboundMessage
+from app.repositories import broadcasts as broadcasts_repo
 from app.services import broadcast, conversation, inbound, status
 
 
@@ -27,7 +28,7 @@ async def service_db(monkeypatch):
     async with admin.begin() as connection:
         await connection.execute(sa.text(f"CREATE SCHEMA {schema}"))
     engine = create_async_engine(dsn, connect_args={"server_settings": {"search_path": schema}})
-    names = {"plans", "tenants", "users", "channels", "contacts", "conversations", "messages", "flows", "conversation_states", "broadcasts", "broadcast_recipients"}
+    names = {"plans", "tenants", "users", "ai_agents", "tags", "channels", "contacts", "conversations", "messages", "flows", "conversation_states", "broadcasts", "broadcast_recipients"}
     tables = [table for table in Base.metadata.tables.values() if table.name in names]
     async with engine.begin() as connection:
         def create_schema(sync):
@@ -205,3 +206,88 @@ def test_flow_message_variants_pick_one():
     assert seen == {"Halo kak!", "Hai kak 👋", "Halo, ada yang bisa dibantu?"}
     assert pick_text({"text": "Satu"}) == "Satu"
     assert pick_text({"text": "", "variants": []}) == ""
+
+
+async def suspend(factory, tid):
+    async with factory() as session, session.begin():
+        await session.execute(sa.update(Tenant).where(Tenant.id == tid).values(status="suspended"))
+
+
+async def test_suspended_tenant_keeps_messages_but_sends_nothing(service_db):
+    factory, sent = service_db
+    tid, cid = await seed(factory)
+    async with factory() as session, session.begin():
+        session.add(Contact(tenant_id=tid, phone="62811111111", opt_in_status="opted_in"))
+        running = Broadcast(tenant_id=tid, channel_id=cid, name="A", body_snapshot="Info")
+        draft = Broadcast(tenant_id=tid, channel_id=cid, name="B", body_snapshot="Info")
+        session.add_all([running, draft])
+        await session.flush()
+        running_id, draft_id = running.id, draft.id
+    await broadcast.run_broadcast(running_id, tid)
+    await suspend(factory, tid)
+
+    await inbound.handle(incoming(cid))
+    result = await broadcast.dispatch(running_id, throttle_s=0)
+    with pytest.raises(ValueError, match="ditangguhkan"):
+        await broadcast.run_broadcast(draft_id, tid)
+
+    assert result["paused"] is True
+    assert sent.await_count == 0
+    async with factory() as session:
+        assert await session.scalar(sa.select(sa.func.count()).select_from(Message)) == 1
+        assert await broadcasts_repo.running_broadcasts(session) == []
+
+
+async def test_compose_refuses_opted_out_contact(service_db):
+    factory, sent = service_db
+    tid, cid = await seed(factory)
+    async with factory() as session, session.begin():
+        session.add(Contact(tenant_id=tid, phone="628123456789", opt_in_status="opted_out"))
+    with pytest.raises(ValueError, match="opt-out"):
+        await conversation.start_conversation(tid, cid, "08123456789", body="halo")
+    assert sent.await_count == 0
+
+
+async def test_flow_loop_without_wait_sends_each_step_once(service_db):
+    factory, sent = service_db
+    tid, cid = await seed(factory)
+    async with factory() as session, session.begin():
+        session.add(Flow(tenant_id=tid, name="Loop", trigger="fallback", status="active", definition={"nodes": [
+            {"id": "start", "type": "trigger", "trigger": {"kind": "fallback"}, "next": "a"},
+            {"id": "a", "type": "send_text", "text": "A", "next": "b"},
+            {"id": "b", "type": "send_text", "text": "B", "next": "a"},
+        ]}))
+    await inbound.handle(incoming(cid))
+    assert sent.await_count == 2
+
+
+async def test_same_contact_created_twice_at_once(service_db):
+    factory, _ = service_db
+    tid, cid = await seed(factory)
+    async with factory() as session, session.begin():
+        await session.execute(sa.text("CREATE UNIQUE INDEX uq_c ON contacts (tenant_id, phone)"))
+    await asyncio.gather(*(inbound.handle(incoming(cid)) for _ in range(5)), return_exceptions=True)
+    async with factory() as session:
+        assert await session.scalar(sa.select(sa.func.count()).select_from(Contact)) == 1
+
+
+async def test_duplicate_channel_migration_keeps_the_connected_one(service_db):
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).parents[1] / "migrations/versions/0032_unique_channel_account.py"
+    spec = importlib.util.spec_from_file_location("m0032", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+
+    factory, _ = service_db
+    tid, first = await seed(factory, "facebook")
+    other_tid, second = await seed(factory, "facebook")
+    async with factory() as session, session.begin():
+        await session.execute(sa.update(Channel).values(external_id="page-1"))
+        await session.execute(sa.update(Channel).where(Channel.id == first).values(status="disconnected"))
+        await session.execute(sa.text(migration.DETACH_DUPLICATES))
+    async with factory() as session:
+        kept, detached = await session.get(Channel, second), await session.get(Channel, first)
+        assert (kept.external_id, kept.status) == ("page-1", "connected")
+        assert (detached.external_id, detached.meta) == (None, {"duplicate_external_id": "page-1"})

@@ -3,6 +3,7 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"log"
 	"sync"
 	"time"
@@ -20,12 +21,22 @@ type Outbound struct {
 }
 
 const (
-	// Retry hanya untuk error transient (jaringan/timeout/5xx/429) — lihat
+	// Retry hanya untuk error transient (gagal tersambung/batas laju) — lihat
 	// channels.IsTransient. Dibatasi agar worker tak tertahan lama; total tunggu
 	// worst-case ≈ 0.5+1+2 = 3.5s sebelum menyerah → status failed.
 	maxSendAttempts = 4
 	baseSendBackoff = 500 * time.Millisecond
 	maxSendBackoff  = 4 * time.Second
+)
+
+// maxRecoverAge: messages left from an earlier run that are older than this are reported
+// as failed instead of sent. A bot reply hours late looks broken, and a long outage must
+// not end in a burst of stale messages. (A big broadcast can queue for over an hour.)
+const maxRecoverAge = 2 * time.Hour
+
+var (
+	errTooLate        = errors.New("tidak terkirim: terlalu lama tertahan karena gateway berhenti")
+	errUnknownOutcome = errors.New("gateway berhenti saat mengirim, pesan mungkin sudah terkirim; cek sebelum mengirim ulang")
 )
 
 // RunOnce memproses satu batch outbound. Return jumlah pesan yang diproses.
@@ -57,6 +68,16 @@ func (w *Outbound) process(ctx context.Context, m bus.OutMsg) {
 		Timestamp:      time.Now().UTC(),
 	}
 
+	// Left over from before a restart: too late to be useful, or maybe already delivered.
+	if m.Recovered && time.Since(m.QueuedAt()) > maxRecoverAge {
+		w.fail(ctx, st, errTooLate)
+		return
+	}
+	if first, err := w.Bus.MarkSending(ctx, m.ID); err == nil && !first {
+		w.fail(ctx, st, errUnknownOutcome)
+		return
+	}
+
 	info, err := w.Store.Lookup(ctx, cmd.ChannelId)
 	if err != nil {
 		w.fail(ctx, st, err)
@@ -82,7 +103,7 @@ func (w *Outbound) process(ctx context.Context, m bus.OutMsg) {
 }
 
 // sendWithRetry memanggil adapter.Send dengan retry+backoff eksponensial, tapi
-// HANYA untuk error transient (channels.IsTransient: jaringan/timeout/5xx/429).
+// HANYA untuk error transient (channels.IsTransient: gagal tersambung/batas laju).
 // Error permanen (4xx/payload invalid) atau adapter yang tak menandai transient
 // (mis. whatsmeow, rawan dobel-kirim) langsung dikembalikan tanpa retry.
 func (w *Outbound) sendWithRetry(ctx context.Context, adapter channels.Adapter, cmd contracts.OutboundCommand, creds channels.Credentials) (string, error) {
@@ -127,6 +148,7 @@ func (w *Outbound) Run(ctx context.Context) {
 	}
 	l := newLanes(ctx, w.handle)
 	defer l.wait()
+	w.recoverPending(ctx, l)
 	for {
 		select {
 		case <-ctx.Done():
@@ -145,6 +167,25 @@ func (w *Outbound) Run(ctx context.Context) {
 			}
 			continue
 		}
+		l.dispatch(msgs[0])
+	}
+}
+
+// recoverPending re-queues messages an earlier run read but never finished.
+func (w *Outbound) recoverPending(ctx context.Context, l *lanes) {
+	cursor := "0"
+	for l.reserve(ctx) {
+		msgs, err := w.Bus.PendingOutbound(ctx, w.Consumer, cursor, 1)
+		if err != nil || len(msgs) == 0 {
+			l.release()
+			if err == nil || ctx.Err() != nil {
+				return
+			}
+			log.Printf("outbound worker: baca pesan tertunda: %v", err)
+			time.Sleep(time.Second)
+			continue
+		}
+		cursor = msgs[0].ID
 		l.dispatch(msgs[0])
 	}
 }
@@ -215,7 +256,11 @@ func (l *lanes) run(key string, ch chan bus.OutMsg) {
 		case <-l.ctx.Done():
 			return
 		case m := <-ch:
-			l.handle(l.ctx, m)
+			if l.ctx.Err() != nil {
+				return // shutting down: stays pending, the next start sends it
+			}
+			// A send that has started finishes even when shutdown begins.
+			l.handle(context.WithoutCancel(l.ctx), m)
 			l.release()
 			if !idle.Stop() {
 				select {

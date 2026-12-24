@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { SESSION_COOKIE, verifySession } from "@/lib/auth";
+import { SESSION_COOKIE, authCookieOptions, verifySession } from "@/lib/auth";
 import { can, type Ability, type Role } from "@/lib/rbac";
 
 // Path → ability. Urut dari prefix terpanjang (spesifik dulu).
@@ -75,6 +75,11 @@ async function gate(req: NextRequest): Promise<NextResponse> {
 
   if (!valid && !isAuthPage) {
     return NextResponse.redirect(new URL("/login", req.url));
+  }
+  if (valid && isAuthPage && req.nextUrl.searchParams.has("expired")) {
+    const res = NextResponse.next();
+    res.cookies.set(SESSION_COOKIE, "", authCookieOptions(0));
+    return res;
   }
   if (valid && isAuthPage) {
     return NextResponse.redirect(new URL(landingFor(valid.role), req.url));

@@ -5,7 +5,7 @@ services:
       POSTGRES_USER: chatcepat
       POSTGRES_PASSWORD: chatcepat
       POSTGRES_DB: chatcepat
-    ports: ["5432:5432"]
+    ports: ["127.0.0.1:5432:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U chatcepat"]
@@ -15,7 +15,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    ports: ["6379:6379"]
+    ports: ["127.0.0.1:6379:6379"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -28,7 +28,7 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]
     volumes: ["./engine:/app"]
     command: >
       sh -c "alembic upgrade head &&
@@ -84,7 +84,7 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
-    ports: ["8080:8080"]
+    ports: ["127.0.0.1:8080:8080"]
     volumes:
       - "./storage/browser:/app/storage/browser"
 
@@ -138,6 +138,7 @@ services:
     depends_on: [engine]
     ports: ["3000:3000"]
     volumes: ["./web:/app", "/app/node_modules", "uploads:/data/uploads"]
+    entrypoint: [] # dev: skip the production entrypoint (source is bind-mounted)
     command: "npm run dev"
 
 volumes:

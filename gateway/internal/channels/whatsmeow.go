@@ -7,10 +7,13 @@ import (
 	"io"
 	"log"
 	"math/rand"
+	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"go.mau.fi/whatsmeow"
@@ -965,11 +968,34 @@ func buildMediaMessage(ctx context.Context, cli *whatsmeow.Client, m *contracts.
 	}}, nil
 }
 
+// publicOnlyClient refuses private and local addresses: media URLs come from tenants
+// (flows, broadcasts) and must not reach our own servers. Checked at connect time, so
+// redirects and DNS tricks are covered too.
+var publicOnlyClient = &http.Client{Transport: &http.Transport{DialContext: (&net.Dialer{
+	Timeout: 10 * time.Second,
+	Control: func(_, address string, _ syscall.RawConn) error {
+		ap, err := netip.ParseAddrPort(address)
+		if err != nil {
+			return err
+		}
+		if ip := ap.Addr().Unmap(); !ip.IsGlobalUnicast() || ip.IsPrivate() || cgnat.Contains(ip) {
+			return fmt.Errorf("alamat internal tidak diizinkan")
+		}
+		return nil
+	},
+}).DialContext}}
+
+var cgnat = netip.MustParsePrefix("100.64.0.0/10")
+
 // fetchMedia downloads an attachment. Files live on the web app; inside Docker the
 // public APP_BASE_URL may not resolve, so it is rewritten to WEB_INTERNAL_URL.
 func fetchMedia(ctx context.Context, rawURL string) ([]byte, error) {
-	if pub, internal := strings.TrimRight(os.Getenv("APP_BASE_URL"), "/"), strings.TrimRight(os.Getenv("WEB_INTERNAL_URL"), "/"); pub != "" && internal != "" && strings.HasPrefix(rawURL, pub+"/") {
-		rawURL = internal + strings.TrimPrefix(rawURL, pub)
+	client := publicOnlyClient
+	if pub, internal := strings.TrimRight(os.Getenv("APP_BASE_URL"), "/"), strings.TrimRight(os.Getenv("WEB_INTERNAL_URL"), "/"); pub != "" && strings.HasPrefix(rawURL, pub+"/") {
+		client = http.DefaultClient // our own web app, reachable on a private address
+		if internal != "" {
+			rawURL = internal + strings.TrimPrefix(rawURL, pub)
+		}
 	}
 	cctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
@@ -977,7 +1003,7 @@ func fetchMedia(ctx context.Context, rawURL string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("unduh lampiran: %w", err)
 	}

@@ -78,13 +78,14 @@ test("WA templates are read from each WABA via Graph and tagged per channel", as
 });
 
 test("session honors current user role, disabled users, and suspended tenants", async () => {
-  let user = { id: "user", tenantId: "tenant", role: "client", status: "active", name: "Current", email: "current@example.test" };
+  const pv = createHash("sha256").update("hash-1").digest("hex").slice(0, 16);
+  let user = { id: "user", tenantId: "tenant", role: "client", status: "active", name: "Current", email: "current@example.test", passwordHash: "hash-1" };
   let tenant = { id: "tenant", status: "active", name: "Tenant", plan: "basic" };
   const mocks = {
     react: { cache: (fn) => fn },
     "next/headers": { cookies: async () => ({ get: () => ({ value: "old-cookie" }) }) },
     "next/navigation": { redirect: () => { throw new Error("redirect"); } },
-    "./auth": { verifySession: async () => ({ sub: "user", role: "admin", tenantId: null, name: "Stale" }) },
+    "./auth": { verifySession: async () => ({ sub: "user", role: "admin", tenantId: null, name: "Stale", pv }) },
     "./db": { db: { query: { users: { findFirst: async () => user }, tenants: { findFirst: async () => tenant } } } },
     "./db/schema": { users: { id: "id" }, tenants: { id: "id", createdAt: "createdAt" } },
   };
@@ -95,7 +96,10 @@ test("session honors current user role, disabled users, and suspended tenants", 
   assert.equal(active.name, "Current");
   user = { ...user, status: "disabled" };
   assert.equal(await getSession(), null);
-  user = { ...user, status: "active" };
+  user = { ...user, status: "active", passwordHash: "hash-2" };
+  assert.equal(await getSession(), null, "a changed password ends older sessions");
+  user = { ...user, passwordHash: "hash-1" };
+  assert.ok(await getSession());
   tenant = { ...tenant, status: "suspended" };
   assert.equal(await getSession(), null);
   user = null;
@@ -129,29 +133,32 @@ test("parallel callbacks activate annual plan once and preserve both renewals", 
   const admin = postgres(process.env.SOCIAL_TEST_DATABASE_URL, { max: 1, onnotice: () => {} });
   await admin.unsafe(`CREATE SCHEMA ${schema}`);
   const client = postgres(process.env.SOCIAL_TEST_DATABASE_URL, { connection: { search_path: schema }, max: 6 });
-  const tenants = pgTable("tenants", { id: uuid().primaryKey(), plan: text(), planExpiresAt: timestamp("plan_expires_at", { withTimezone: true, mode: "string" }), updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }) });
+  const tenants = pgTable("tenants", { id: uuid().primaryKey(), plan: text(), planId: uuid("plan_id"), settings: jsonb(), planExpiresAt: timestamp("plan_expires_at", { withTimezone: true, mode: "string" }), updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }) });
   const orders = pgTable("orders", {
     id: uuid().primaryKey(), tenantId: uuid("tenant_id"), status: text(), amountIdr: integer("amount_idr"), merchantOrderId: text("merchant_order_id"),
-    duitkuReference: text("duitku_reference"), tier: text(), period: text(), paymentMethod: text("payment_method"), paidAt: timestamp("paid_at", { withTimezone: true, mode: "string" }), raw: jsonb(), updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }),
+    duitkuReference: text("duitku_reference"), tier: text(), period: text(), planName: text("plan_name"), planId: uuid("plan_id"), kind: text(), aiTokens: integer("ai_tokens"), aiValidDays: integer("ai_valid_days"), paymentMethod: text("payment_method"), paidAt: timestamp("paid_at", { withTimezone: true, mode: "string" }), raw: jsonb(), updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }),
   });
   try {
-    await client.unsafe("CREATE TABLE tenants (id uuid PRIMARY KEY, plan text, plan_expires_at timestamptz, updated_at timestamptz)");
-    await client.unsafe("CREATE TABLE orders (id uuid PRIMARY KEY, tenant_id uuid REFERENCES tenants(id), status text, amount_idr integer, merchant_order_id text UNIQUE, duitku_reference text, tier text, period text, payment_method text, paid_at timestamptz, raw jsonb, updated_at timestamptz)");
+    await client.unsafe("CREATE TABLE tenants (id uuid PRIMARY KEY, plan text, plan_id uuid, settings jsonb, plan_expires_at timestamptz, updated_at timestamptz)");
+    await client.unsafe("CREATE TABLE orders (id uuid PRIMARY KEY, tenant_id uuid REFERENCES tenants(id), status text, amount_idr integer, merchant_order_id text UNIQUE, duitku_reference text, tier text, period text, plan_name text, plan_id uuid, kind text, ai_tokens int, ai_valid_days int, payment_method text, paid_at timestamptz, raw jsonb, updated_at timestamptz)");
     const tenantID = randomUUID();
     const startingExpiry = "2030-01-01T00:00:00.000Z";
-    await client`INSERT INTO tenants VALUES (${tenantID}, 'basic', ${startingExpiry}, now())`;
+    await client`INSERT INTO tenants (id, plan, plan_expires_at) VALUES (${tenantID}, 'basic', ${startingExpiry})`;
     for (const id of ["annual", "renewal"]) {
       await client`INSERT INTO orders (id, tenant_id, status, amount_idr, merchant_order_id, tier, period) VALUES (${randomUUID()}, ${tenantID}, 'pending', 100, ${id}, 'pro', ${id === "annual" ? "year" : "month"})`;
     }
+    const commissions = [];
     const { POST } = loadTS("app/api/duitku/callback/route.ts", {
       "next/server": { NextResponse: Response }, "@/lib/db": { db: drizzle(client) },
       "@/lib/db/schema": { orders, tenants }, "@/lib/duitku": { verifyCallbackSignature: () => true },
+      "@/lib/referral": { recordReferralCommission: async (_tx, order) => { commissions.push(order.id); } },
     });
     const request = (id) => new Request("http://localhost/callback", { method: "POST", body: new URLSearchParams({ merchantOrderId: id, amount: "100", resultCode: "00" }) });
     const responses = await Promise.all([POST(request("annual")), POST(request("annual")), POST(request("renewal"))]);
     assert.deepEqual(responses.map((response) => response.status), [200, 200, 200]);
     const [tenant] = await client`SELECT plan_expires_at FROM tenants WHERE id=${tenantID}`;
     assert.equal(new Date(tenant.plan_expires_at).getTime(), Date.parse(startingExpiry) + 395 * 86400000);
+    assert.equal(commissions.length, 2, "one commission call per paid order");
   } finally {
     await client.end();
     await admin.unsafe(`DROP SCHEMA ${schema} CASCADE`);
@@ -733,4 +740,47 @@ test("inbox thread loads the newest 200 messages, oldest first", async () => {
   assert.equal(thread.length, 200);
   assert.equal(thread[0].createdAt, 50);
   assert.equal(thread.at(-1).createdAt, 249);
+});
+
+test("a revoked session reaches the login page instead of looping", async () => {
+  const { NextRequest } = require("next/server");
+  const { middleware } = loadTS("middleware.ts", {
+    "@/lib/auth": { SESSION_COOKIE: "s", authCookieOptions: () => ({ path: "/", maxAge: 0 }), verifySession: async () => ({ role: "client" }) },
+  });
+  const res = await middleware(new NextRequest("https://app.test/login?expired=1"));
+  assert.equal(res.headers.get("location"), null);
+  assert.match(res.headers.get("set-cookie"), /^s=;.*Max-Age=0/);
+  assert.equal((await middleware(new NextRequest("https://app.test/login"))).headers.get("location"), "https://app.test/dashboard");
+});
+
+test("rate limit counts per window and trusts only the proxy's address", async () => {
+  let forwarded = "1.1.1.1, 9.9.9.9, 127.0.0.1";
+  const { allowAttempt, clearAttempts, clientIp, allowIp } = loadTS("lib/rate-limit.ts", {
+    "next/headers": { headers: async () => new Headers(forwarded ? { "x-forwarded-for": forwarded } : {}) },
+  });
+  assert.deepEqual([1, 2, 3].map(() => allowAttempt("k", 2, 1000, 0)), [true, true, false]);
+  assert.ok(allowAttempt("k", 2, 1000, 1001), "new window");
+  clearAttempts("k");
+  assert.equal(await clientIp(), "9.9.9.9", "the visitor-supplied left part is ignored");
+  assert.ok(await allowIp("x", 1, 1000));
+  assert.ok(!(await allowIp("x", 1, 1000)));
+  forwarded = "";
+  for (let i = 0; i < 5; i++) assert.ok(await allowIp("x", 1, 1000), "no proxy header, no shared bucket");
+});
+
+test("uploads are judged by content, not by the claimed type", async (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), "uploads-"));
+  const before = process.env.UPLOAD_DIR;
+  process.env.UPLOAD_DIR = dir;
+  t.after(() => {
+    if (before === undefined) delete process.env.UPLOAD_DIR;
+    else process.env.UPLOAD_DIR = before;
+    rmSync(dir, { recursive: true });
+  });
+  const { saveImage } = loadTS("lib/uploads.ts");
+  const webp = Buffer.from("RIFF\0\0\0\0WEBPVP8 ", "latin1");
+  assert.match(await saveImage(new File([webp], "a.jpg", { type: "image/jpeg" }), "t"), /\.webp$/);
+  for (const fake of ["<svg onload=alert(1)>", "\0\0\0\x20ftypavif", ""]) {
+    await assert.rejects(saveImage(new File([Buffer.from(fake, "latin1")], "a.png", { type: "image/png" }), "t"));
+  }
 });

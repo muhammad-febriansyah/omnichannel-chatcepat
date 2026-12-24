@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -58,5 +59,21 @@ func TestTelegramWebhookRejectsForgedRequests(t *testing.T) {
 				t.Fatalf("status = %d, want %d", rec.Code, c.want)
 			}
 		})
+	}
+}
+
+func TestTelegramPlaceholder(t *testing.T) {
+	for in, want := range map[string]string{
+		`{"photo":[{"file_id":"x"}],"caption":"bukti transfer"}`: "📷 [Gambar] bukti transfer",
+		`{"voice":{"file_id":"x"}}`:                              "🎤 [Pesan suara]",
+		`{"new_chat_members":[]}`:                                "",
+	} {
+		var a telegramAttachment
+		if err := json.Unmarshal([]byte(in), &a); err != nil {
+			t.Fatal(err)
+		}
+		if got := a.placeholder(); got != want {
+			t.Errorf("%s: %q, want %q", in, got, want)
+		}
 	}
 }

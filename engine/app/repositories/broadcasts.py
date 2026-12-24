@@ -8,7 +8,7 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
-from ..models import Broadcast, BroadcastRecipient, Contact
+from ..models import Broadcast, BroadcastRecipient, Contact, Tenant
 
 
 async def get(session: AsyncSession, broadcast_id: uuid.UUID, *, lock: bool = False) -> Broadcast | None:
@@ -120,8 +120,12 @@ async def set_status(
 
 
 async def running_broadcasts(session: AsyncSession, limit: int = 20) -> list[Broadcast]:
+    # Suspended tenants are left out: their paused broadcasts would fill the limit.
     res = await session.scalars(
-        select(Broadcast).where(Broadcast.status == "running").limit(limit)
+        select(Broadcast)
+        .join(Tenant, Tenant.id == Broadcast.tenant_id)
+        .where(Broadcast.status == "running", Tenant.status != "suspended")
+        .limit(limit)
     )
     return list(res)
 

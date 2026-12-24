@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-
+import hmac
 import uuid
 
 import httpx
@@ -54,7 +54,7 @@ async def notification_password_reset(payload: PasswordResetNotificationIn, x_se
 
 
 def _auth(token: str | None) -> None:
-    if not token or token != SERVICE_TOKEN:
+    if not token or not hmac.compare_digest(token.encode(), SERVICE_TOKEN.encode()):
         raise HTTPException(status_code=401, detail="service token tidak valid")
 
 

@@ -17,6 +17,7 @@ export interface SessionPayload {
   name: string;
   email: string;
   avatarUrl?: string | null;
+  pv: string; // passwordVersion() at sign-in; a changed password ends older sessions
 }
 
 const DEV_SECRET = "dev-secret-change-me-in-production";

@@ -20,7 +20,8 @@ from ..db import AsyncSessionLocal
 from ..models import Channel, Contact, Conversation, Message
 from ..pipeline.decision import decide
 from ..pipeline.reply import Reply, options_as_text
-from ..repositories import broadcasts, channels, contacts, conversations, messages
+from ..repositories import broadcasts, channels, contacts, conversations, messages, tenants
+
 log = logging.getLogger("engine.inbound")
 
 # Messages older than this when they reach the engine are not auto-answered.
@@ -36,9 +37,11 @@ def _is_stale(inbound: InboundMessage) -> bool:
     return datetime.now(timezone.utc) - ts > timedelta(minutes=STALE_REPLY_MINUTES)
 
 
-# Loop guard for unofficial WhatsApp: more bot replies than this in one conversation
-# within an hour means something is looping (e.g. another bot answering ours).
+# Loop guard: more bot replies than this in one conversation within an hour means
+# something is looping (e.g. another bot answering ours). A personal number gets the
+# lower limit: it can be banned for it. Official channels allow longer flows.
 BOT_REPLIES_PER_HOUR = 20
+BOT_REPLIES_PER_HOUR_OFFICIAL = 60
 
 
 def _now() -> datetime:
@@ -205,6 +208,7 @@ async def handle(inbound: InboundMessage) -> None:
                 )
                 return
             tenant_id = channel.tenant_id
+            suspended = await tenants.is_suspended(session, tenant_id)
 
             if await messages.exists_provider(
                 session, channel.id, inbound.provider_message_id
@@ -269,6 +273,9 @@ async def handle(inbound: InboundMessage) -> None:
         # OFF → hanya persist + realtime; agen balas manual.
         if not channel.auto_reply_enabled:
             return
+        if suspended:
+            log.info("auto-reply skip: tenant %s ditangguhkan", tenant_id)
+            return
         # Backlog delivered after a reconnect (WhatsApp offline queue, webhook retries):
         # an automatic answer hours later looks broken and, on a personal number,
         # replies to chats nobody expected the bot in. Keep it in the inbox only.
@@ -277,16 +284,16 @@ async def handle(inbound: InboundMessage) -> None:
             return
         # wa_unofficial: balasan otomatis menjawab orang yang BARU menulis — itu
         # percakapan, bukan blast, jadi tidak dibatasi cap warm-up harian (cap itu
-        # untuk broadcast & chat baru). Yang dijaga: loop bot (mis. bot lawan bot)
-        # — maks BOT_REPLIES_PER_HOUR balasan bot per percakapan per jam.
+        # untuk broadcast & chat baru). Yang dijaga (semua channel): loop bot (mis. bot
+        # lawan bot) — maks sekian balasan bot per percakapan per jam.
         # --- DECIDE + REPLY ---
         # decide() bisa menulis (flow state) → txn sendiri, commit sebelum kirim balasan.
         async with session.begin():
-            if channel.type == "wa_unofficial":
-                recent = await messages.count_bot_since(session, conv.id, _now() - timedelta(hours=1))
-                if recent >= BOT_REPLIES_PER_HOUR:
-                    log.warning("auto-reply skip: %d balasan bot/jam di percakapan %s (loop guard)", recent, conv.id)
-                    return
+            limit = BOT_REPLIES_PER_HOUR if channel.type == "wa_unofficial" else BOT_REPLIES_PER_HOUR_OFFICIAL
+            recent = await messages.count_bot_since(session, conv.id, _now() - timedelta(hours=1))
+            if recent >= limit:
+                log.warning("auto-reply skip: %d balasan bot/jam di percakapan %s (loop guard)", recent, conv.id)
+                return
             handler_before = conv.handler
             decision = await decide(session, conv, channel, contact, inbound)
         if conv.handler != handler_before:

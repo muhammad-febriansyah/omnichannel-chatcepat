@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -25,6 +26,12 @@ export interface Session extends SessionUser {
   impersonating: boolean;
 }
 
+// Short fingerprint of the stored password hash. It changes with the password, which
+// is how a reset or a new password signs out every older session.
+export function passwordVersion(passwordHash: string): string {
+  return createHash("sha256").update(passwordHash).digest("hex").slice(0, 16);
+}
+
 // Baca sesi dari cookie JWT httpOnly. null = belum login.
 export const getSession = cache(async (): Promise<Session | null> => {
   const store = await cookies();
@@ -35,6 +42,7 @@ export const getSession = cache(async (): Promise<Session | null> => {
   // a disabled/deleted user or a revoked role signed in for another week.
   const user = await db.query.users.findFirst({ where: eq(users.id, payload.sub) });
   if (!user || user.status !== "active") return null;
+  if (payload.pv !== passwordVersion(user.passwordHash)) return null;
 
   const isPlatformAdmin = user.role === "admin";
   if (!isPlatformAdmin && !user.tenantId) return null;
@@ -97,7 +105,8 @@ export const getSession = cache(async (): Promise<Session | null> => {
 // Wajib login — redirect ke /login kalau belum.
 export async function requireSession(): Promise<Session> {
   const s = await getSession();
-  if (!s) redirect("/login");
+  // ?expired=1: the middleware only sees a valid signature and would bounce back here.
+  if (!s) redirect("/login?expired=1");
   return s;
 }
 

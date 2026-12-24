@@ -27,7 +27,6 @@ from ..config import (
     THROTTLE_OFFICIAL_S,
     THROTTLE_UNOFFICIAL_MAX_S,
     THROTTLE_UNOFFICIAL_MIN_S,
-    WARMUP_DAILY_CAPS,
     WARMUP_WINDOW_S,
 )
 from ..contracts.events import Media, OutboundCommand, Party, Template
@@ -35,7 +34,7 @@ from ..contracts.events import Type1 as OutboundType
 from ..db import AsyncSessionLocal, engine
 from ..models import Broadcast, BroadcastRecipient, Channel, Contact
 from ..pipeline.flow_engine import render, start_broadcast_state
-from ..repositories import broadcasts, channels, conversations, entitlements, messages
+from ..repositories import broadcasts, channels, conversations, entitlements, messages, tenants
 from . import warmup
 from .inbound import _guess_mime
 
@@ -51,6 +50,8 @@ async def run_broadcast(broadcast_id: uuid.UUID, tenant_id: uuid.UUID | None = N
             raise ValueError(f"broadcast {broadcast_id} tidak ada")
         if b.status not in ("draft", "scheduled"):
             return {"status": b.status, "skipped": True}
+        if await tenants.is_suspended(session, b.tenant_id):
+            raise ValueError("Akun ditangguhkan, broadcast tidak dikirim")
 
         # Blast HANYA WhatsApp. Messenger/Instagram: kebijakan Meta hanya izinkan
         # free-form dalam window 24 jam (no cold blast) + MessengerSender pakai
@@ -307,7 +308,8 @@ async def _dispatch_locked(
                         if channel is None:
                             raise ValueError("Channel tidak ditemukan")
                         await session.refresh(channel)
-                        if channel.status != "connected":
+                        # Suspended tenant or lost connection: stop here, continue later.
+                        if channel.status != "connected" or await tenants.is_suspended(session, b.tenant_id):
                             paused = True
                             break
                         conv = await conversations.get_or_create_active(

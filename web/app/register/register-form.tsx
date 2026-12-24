@@ -21,7 +21,7 @@ const TX = {
     email: "Email",
     emailPh: "nama@email.com",
     password: "Password",
-    pwPh: "Minimal 6 karakter",
+    pwPh: "Minimal 8 karakter",
     referral: "Kode referral",
     optional: "(opsional)",
     referralPh: "Contoh: TOKOBUDI",
@@ -32,7 +32,7 @@ const TX = {
     errBusiness: "Nama bisnis wajib diisi",
     errName: "Nama lengkap wajib diisi",
     errEmail: "Mohon masukkan email yang valid",
-    errPw: "Password minimal 6 karakter",
+    errPw: "Password minimal 8 karakter",
   },
   EN: {
     headline: "Start serving customers today",
@@ -45,7 +45,7 @@ const TX = {
     email: "Email",
     emailPh: "name@email.com",
     password: "Password",
-    pwPh: "At least 6 characters",
+    pwPh: "At least 8 characters",
     referral: "Referral code",
     optional: "(optional)",
     referralPh: "e.g. TOKOBUDI",
@@ -56,7 +56,7 @@ const TX = {
     errBusiness: "Business name is required",
     errName: "Full name is required",
     errEmail: "Please enter a valid email",
-    errPw: "Password must be at least 6 characters",
+    errPw: "Password must be at least 8 characters",
   },
 } as const;
 
@@ -86,7 +86,7 @@ export default function RegisterForm({
     if (!business.trim()) e.business = "errBusiness";
     if (!name.trim()) e.name = "errName";
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = "errEmail";
-    if (!pw || pw.length < 6) e.password = "errPw";
+    if (!pw || pw.length < 8) e.password = "errPw";
     return e;
   }
 

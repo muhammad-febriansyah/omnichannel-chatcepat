@@ -62,7 +62,7 @@ func (t *Telegram) Send(ctx context.Context, cmd contracts.OutboundCommand, cred
 
 	resp, err := t.http.Do(req)
 	if err != nil {
-		return "", err
+		return "", sendError(err)
 	}
 	defer resp.Body.Close()
 
@@ -77,7 +77,7 @@ func (t *Telegram) Send(ctx context.Context, cmd contracts.OutboundCommand, cred
 		return "", err
 	}
 	if !out.OK {
-		return "", fmt.Errorf("telegram: %s", out.Description)
+		return "", rejected(fmt.Errorf("telegram: %s", out.Description), resp.StatusCode, 0)
 	}
 	return fmt.Sprintf("tg:%d", out.Result.MessageID), nil
 }

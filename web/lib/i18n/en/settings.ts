@@ -21,7 +21,7 @@ Object.assign(settings, {
   "Belum ada anggota tim.": "No team members yet.",
   "Nama wajib diisi": "Name is required",
   "Email tidak valid": "Invalid email",
-  "Password minimal 6 karakter": "Password must be at least 6 characters",
+  "Password minimal 8 karakter": "Password must be at least 8 characters",
   "Gagal menyimpan user": "Failed to save user",
   "Kembali ke Tim": "Back to Team",
   "Edit Anggota Tim": "Edit Team Member",
@@ -34,7 +34,7 @@ Object.assign(settings, {
   "Password baru": "New password",
   "Password awal": "Initial password",
   "Kosongkan jika tidak ingin mengganti password.": "Leave empty to keep the current password.",
-  "Minimal 6 karakter. Beritahu anggota untuk login.": "At least 6 characters. Tell the member so they can log in.",
+  "Minimal 8 karakter. Beritahu anggota untuk login.": "At least 8 characters. Tell the member so they can log in.",
   "Simpan Perubahan": "Save Changes",
   "Buat Akun": "Create Account",
 });

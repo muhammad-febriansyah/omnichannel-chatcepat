@@ -25,11 +25,11 @@ function makeSchema(isEdit: boolean) {
       password: z.string(),
     })
     .superRefine((v, ctx) => {
-      if (!isEdit && v.password.length < 6) {
-        ctx.addIssue({ code: "custom", path: ["password"], message: "Password minimal 6 karakter" });
+      if (!isEdit && v.password.length < 8) {
+        ctx.addIssue({ code: "custom", path: ["password"], message: "Password minimal 8 karakter" });
       }
-      if (isEdit && v.password.length > 0 && v.password.length < 6) {
-        ctx.addIssue({ code: "custom", path: ["password"], message: "Password minimal 6 karakter" });
+      if (isEdit && v.password.length > 0 && v.password.length < 8) {
+        ctx.addIssue({ code: "custom", path: ["password"], message: "Password minimal 8 karakter" });
       }
     });
 }
@@ -165,7 +165,7 @@ export function UserForm({
                 </div>
                 {errors.password && <p className="mt-1.5 text-xs font-medium text-danger">{t(errors.password.message ?? "")}</p>}
                 <p className="mt-1.5 text-xs text-muted-foreground">
-                  {isEdit ? t("Kosongkan jika tidak ingin mengganti password.") : t("Minimal 6 karakter. Beritahu anggota untuk login.")}
+                  {isEdit ? t("Kosongkan jika tidak ingin mengganti password.") : t("Minimal 8 karakter. Beritahu anggota untuk login.")}
                 </p>
               </div>
             </div>

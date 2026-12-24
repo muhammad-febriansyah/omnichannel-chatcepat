@@ -11,6 +11,10 @@ REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
 
 # Auth servis-ke-servis (Web → Engine). Lihat docs/prd/09.
 SERVICE_TOKEN = os.environ.get("SERVICE_TOKEN", "change-me")
+if os.environ.get("APP_ENV") == "production" and (
+    not SERVICE_TOKEN or SERVICE_TOKEN.lower().startswith(("change-me", "change_me"))
+):
+    raise RuntimeError("SERVICE_TOKEN wajib diisi dengan nilai acak di production")
 
 # Mailketing transactional email notifications.
 MAILKETING_API_URL = os.environ.get(

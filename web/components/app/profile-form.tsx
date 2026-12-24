@@ -20,8 +20,8 @@ const schema = z
     password: z.string(),
   })
   .superRefine((v, ctx) => {
-    if (v.password.length > 0 && v.password.length < 6) {
-      ctx.addIssue({ code: "custom", path: ["password"], message: "Password minimal 6 karakter" });
+    if (v.password.length > 0 && v.password.length < 8) {
+      ctx.addIssue({ code: "custom", path: ["password"], message: "Password minimal 8 karakter" });
     }
   });
 

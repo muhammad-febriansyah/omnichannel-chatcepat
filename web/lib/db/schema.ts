@@ -103,6 +103,7 @@ export const channels = pgTable("channels", {
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 }, (table) => [
+	uniqueIndex("uq_channel_account").using("btree", table.type.asc().nullsLast().op("enum_ops"), table.externalId.asc().nullsLast().op("text_ops")).where(sql`((external_id IS NOT NULL) AND (type <> 'wa_unofficial'::channel_type))`),
 	index("idx_channel_lookup").using("btree", table.tenantId.asc().nullsLast().op("uuid_ops"), table.type.asc().nullsLast().op("enum_ops"), table.status.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
 			columns: [table.tenantId],

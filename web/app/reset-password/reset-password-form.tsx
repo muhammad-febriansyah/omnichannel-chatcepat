@@ -20,9 +20,9 @@ const TX = {
   ID: {
     headline: "Satu inbox untuk semua pelanggan",
     title: "Buat password baru",
-    subtitle: "Gunakan password minimal 6 karakter.",
+    subtitle: "Gunakan password minimal 8 karakter.",
     password: "Password baru",
-    pwPh: "Minimal 6 karakter",
+    pwPh: "Minimal 8 karakter",
     confirm: "Konfirmasi password",
     confirmPh: "Ketik ulang password",
     submit: "Simpan password baru",
@@ -32,16 +32,16 @@ const TX = {
     newLink: "Minta link baru",
     back: "Kembali ke login",
     help: "Butuh bantuan? Tulis ke",
-    errPw: "Password minimal 6 karakter",
+    errPw: "Password minimal 8 karakter",
     errConfirm: "Konfirmasi password tidak sama",
     errFailed: "Reset password gagal",
   },
   EN: {
     headline: "One inbox for all your customers",
     title: "Create a new password",
-    subtitle: "Use at least 6 characters.",
+    subtitle: "Use at least 8 characters.",
     password: "New password",
-    pwPh: "At least 6 characters",
+    pwPh: "At least 8 characters",
     confirm: "Confirm password",
     confirmPh: "Type it again",
     submit: "Save new password",
@@ -51,7 +51,7 @@ const TX = {
     newLink: "Request a new link",
     back: "Back to sign in",
     help: "Need help? Email",
-    errPw: "Password must be at least 6 characters",
+    errPw: "Password must be at least 8 characters",
     errConfirm: "The passwords don't match",
     errFailed: "Password reset failed",
   },
@@ -72,7 +72,7 @@ export default function ResetPasswordForm({ token, initialLang, ...brand }: Auth
     if (!token || done) return;
     setError("");
     const e: typeof errors = {};
-    if (password.length < 6) e.password = "errPw";
+    if (password.length < 8) e.password = "errPw";
     if (password !== confirmation) e.confirmation = "errConfirm";
     setErrors(e);
     if (Object.keys(e).length) return;

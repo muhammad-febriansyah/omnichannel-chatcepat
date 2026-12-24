@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { requireSession } from "@/lib/session";
 import { can } from "@/lib/rbac";
-import { UPLOAD_DIR } from "@/lib/uploads";
+import { UPLOAD_DIR, sniffImage } from "@/lib/uploads";
 import { CHAT_MAX_BYTES, CHAT_MIME, formatBytes } from "@/lib/chat-attachments";
 
 export const runtime = "nodejs";
@@ -24,17 +24,27 @@ export async function POST(request: Request) {
   if (!entry) {
     return Response.json({ error: "Format file tidak didukung. Kirim gambar, video, audio, PDF, Office, TXT/CSV, atau ZIP." }, { status: 415 });
   }
-  const [ext, kind] = entry;
+  const [, kind] = entry;
   if (file.size > CHAT_MAX_BYTES[kind]) {
     return Response.json({ error: `Ukuran maksimal ${formatBytes(CHAT_MAX_BYTES[kind])} untuk file ini` }, { status: 413 });
+  }
+
+  const buf = Buffer.from(await file.arrayBuffer());
+  let ext = entry[0];
+  let mime = file.type;
+  if (kind === "image") {
+    // Store and send the real format (a .jpg is often a renamed WebP).
+    const real = sniffImage(buf);
+    if (!real || !CHAT_MIME[real.mime]) return Response.json({ error: "File ini bukan gambar yang valid" }, { status: 415 });
+    ({ ext, mime } = real);
   }
 
   const dir = path.join(UPLOAD_DIR, session.tenantId, "chat");
   await mkdir(dir, { recursive: true });
   const name = `${randomUUID()}.${ext}`;
-  await writeFile(path.join(dir, name), Buffer.from(await file.arrayBuffer()));
+  await writeFile(path.join(dir, name), buf);
 
   // Original name for display / document filename (path separators stripped).
   const filename = (file.name || `file.${ext}`).replace(/[\\/\0]/g, "_").slice(0, 120);
-  return Response.json({ url: `/uploads/${session.tenantId}/chat/${name}`, mime: file.type, filename, size: file.size });
+  return Response.json({ url: `/uploads/${session.tenantId}/chat/${name}`, mime, filename, size: file.size });
 }

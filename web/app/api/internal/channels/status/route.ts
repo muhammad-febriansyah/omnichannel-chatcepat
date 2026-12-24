@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { channels } from "@/lib/db/schema";
+import { validServiceToken } from "@/lib/service-token";
 
 // Status koneksi channel yang boleh di-set service (mirror enum channel_status DB).
 const ALLOWED = ["connected", "disconnected", "pending", "banned"] as const;
@@ -11,9 +12,7 @@ type ChannelStatus = (typeof ALLOWED)[number];
 // sesi user — tak ada browser saat ban terjadi). channels tabel milik web, jadi
 // persist status durable di sini supaya badge tetap benar tanpa dashboard dibuka.
 export async function POST(request: Request) {
-  const token = request.headers.get("x-service-token");
-  const expected = process.env.SERVICE_TOKEN;
-  if (!expected || token !== expected) {
+  if (!validServiceToken(request.headers.get("x-service-token"))) {
     return new Response("unauthorized", { status: 401 });
   }
 

@@ -229,6 +229,8 @@ async def start_conversation(
                 opt_in_status="unknown",
                 opt_in_source="click_to_chat",
             )
+            if contact.opt_in_status == "opted_out":
+                raise ValueError("Kontak ini sudah berhenti berlangganan (opt-out), tidak bisa dikirimi pesan baru")
             conv = await conversations.get_or_create_active(
                 session, tenant_id, channel.id, contact.id
             )

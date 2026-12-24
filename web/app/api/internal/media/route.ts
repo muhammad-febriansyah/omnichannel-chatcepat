@@ -1,10 +1,11 @@
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { channels } from "@/lib/db/schema";
-import { UPLOAD_DIR } from "@/lib/uploads";
+import { UPLOAD_DIR, sniffImage } from "@/lib/uploads";
+import { validServiceToken } from "@/lib/service-token";
 import { CHAT_MIME } from "@/lib/chat-attachments";
 
 export const runtime = "nodejs";
@@ -12,20 +13,12 @@ export const runtime = "nodejs";
 // Same cap as outbound chat attachments (WhatsApp media limit).
 const MAX_BYTES = 16 * 1024 * 1024;
 
-function validToken(got: string | null): boolean {
-  const expected = process.env.SERVICE_TOKEN;
-  if (!expected || !got) return false;
-  const a = Buffer.from(got);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 // POST /api/internal/media — called by the gateway (service-to-service) for an
 // attachment a customer sent (photo, voice note, video, document, sticker).
 // Multipart: channel_id + file. Stored under UPLOAD_DIR/<tenant>/chat/ like agent
 // uploads, so the inbox renders it through /uploads/...
 export async function POST(request: Request) {
-  if (!validToken(request.headers.get("x-service-token"))) {
+  if (!validServiceToken(request.headers.get("x-service-token"))) {
     return new Response("unauthorized", { status: 401 });
   }
 
@@ -49,12 +42,14 @@ export async function POST(request: Request) {
   // "audio/ogg; codecs=opus" → "audio/ogg". Unknown types are kept as .bin, which
   // /uploads serves as a download (never inline), so nothing runs in the browser.
   const mime = (file.type.split(";")[0] ?? "").trim().toLowerCase();
-  const ext = CHAT_MIME[mime]?.[0] ?? "bin";
+  const buf = Buffer.from(await file.arrayBuffer());
+  const image = CHAT_MIME[mime]?.[1] === "image";
+  const ext = (image ? sniffImage(buf)?.ext : CHAT_MIME[mime]?.[0]) ?? "bin";
 
   const dir = path.join(UPLOAD_DIR, ch.tenantId, "chat");
   await mkdir(dir, { recursive: true });
   const name = `${randomUUID()}.${ext}`;
-  await writeFile(path.join(dir, name), Buffer.from(await file.arrayBuffer()));
+  await writeFile(path.join(dir, name), buf);
 
   return Response.json({ url: `/uploads/${ch.tenantId}/chat/${name}`, mime: mime || "application/octet-stream" });
 }

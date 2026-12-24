@@ -101,3 +101,82 @@ func sentHas(l *channels.Loopback, idem string) bool {
 	}
 	return false
 }
+
+// Messages read before a restart must be sent once, unless they are stale or a send had
+// already started (then the outcome is unknown and they are reported, not repeated).
+func TestRecoverPending(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	b, err := bus.New(redisURL())
+	if err != nil {
+		t.Skipf("bus: %v", err)
+	}
+	defer b.Close()
+	if err := b.Ping(ctx); err != nil {
+		t.Skipf("redis tak tersedia: %v", err)
+	}
+	if err := b.EnsureGroup(ctx, bus.StreamOutbound, bus.GroupGateway); err != nil {
+		t.Fatal(err)
+	}
+	loop := channels.NewLoopback()
+	store := channels.NewMapChannelStore()
+	store.Put("ch-rec", "", channels.ChannelInfo{TenantID: "t1", Type: contracts.ChannelTypeWaUnofficial})
+
+	prefix := fmt.Sprintf("rec-%d", time.Now().UnixNano())
+	body := "x"
+	for _, name := range []string{"-lost", "-started"} {
+		if _, err := b.PublishOutbound(ctx, &contracts.OutboundCommand{
+			ChannelId: "ch-rec", IdempotencyKey: prefix + name, EventId: "e", ConversationId: "c",
+			To: contracts.Party{ExternalId: "628"}, Type: contracts.OutboundCommandTypeText, Body: &body,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The "crashed" run: read everything, start one send, ack nothing.
+	for {
+		msgs, err := b.ConsumeOutbound(ctx, prefix, 100, 50)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(msgs) == 0 {
+			break
+		}
+		for _, m := range msgs {
+			if m.Cmd.IdempotencyKey == prefix+"-started" {
+				if _, err := b.MarkSending(ctx, m.ID); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+	}
+
+	ow := &Outbound{Bus: b, Registry: channels.NewRegistry(loop), Store: store, Consumer: prefix}
+	done := make(chan struct{})
+	go func() { defer close(done); ow.Run(ctx) }()
+	deadline := time.Now().Add(5 * time.Second)
+	status := map[string]contracts.MessageStatusStatus{}
+	for time.Now().Before(deadline) && len(status) < 2 {
+		tail, _ := b.StatusTail(ctx, 100)
+		for _, st := range tail {
+			if len(st.IdempotencyKey) > len(prefix) && st.IdempotencyKey[:len(prefix)] == prefix {
+				status[st.IdempotencyKey[len(prefix):]] = st.Status
+			}
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if status["-lost"] != contracts.MessageStatusStatusSent || status["-started"] != contracts.MessageStatusStatusFailed {
+		t.Fatalf("statuses: %+v", status)
+	}
+	if !sentHas(loop, prefix+"-lost") || sentHas(loop, prefix+"-started") {
+		t.Fatal("wrong messages reached the adapter")
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(7 * time.Second):
+		t.Fatal("worker did not stop")
+	}
+	if left, _ := b.PendingOutbound(context.Background(), prefix, "0", 10); len(left) != 0 {
+		t.Fatalf("%d messages still pending", len(left))
+	}
+}

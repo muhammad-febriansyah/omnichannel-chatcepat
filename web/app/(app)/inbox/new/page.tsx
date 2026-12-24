@@ -17,10 +17,12 @@ export default async function NewMessagePage() {
       });
       chans = rows.map((c) => ({ id: c.id, name: c.name, type: c.type, status: c.status }));
       // Template HSM APPROVED (live dari Meta, per WABA) untuk pesan pertama WA official.
-      // Template ber-variabel belum bisa dikirim (parameter belum didukung) → disembunyikan.
+      // Template dengan variabel atau header media belum bisa dikirim dari sini (parameter
+      // belum didukung, Meta menolak) → disembunyikan.
       const { templates: wa } = await listWaTemplates(session.tenantId, { status: "APPROVED" });
       tmpls = wa
-        .filter((t) => t.variableCount === 0)
+        .filter((t) => t.variableCount === 0 && ["NONE", "TEXT"].includes(t.headerFormat) && !t.headerText.includes("{{")
+          && !t.buttons.some((b) => b.type === "URL" && b.url.includes("{{")))
         .map((t) => ({ name: t.name, body: t.body, language: t.language, channelId: t.channelId }));
     } catch {
       /* kosong */

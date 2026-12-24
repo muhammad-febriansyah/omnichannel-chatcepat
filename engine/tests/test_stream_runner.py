@@ -1,5 +1,6 @@
 """Stream consumers must not drop a message because the database blinked."""
 
+import asyncio
 import logging
 
 import pytest
@@ -88,6 +89,27 @@ async def test_broken_message_is_acked_without_retry(fake_stream):
     await run(handle)
     assert calls == 1
     assert acked == ["1-0"]
+
+
+async def test_slow_message_does_not_hold_up_other_senders(fake_stream):
+    state, acked = fake_stream
+    state["new"] = [("1-0", {"data": "a1"}), ("2-0", {"data": "a2"}), ("3-0", {"data": "b1"})]
+    other_done = asyncio.Event()
+    seen = []
+
+    async def handle(data):
+        if data == "a1":
+            await asyncio.wait_for(other_done.wait(), 2)  # only works when b1 runs beside it
+        seen.append(data)
+        if data == "b1":
+            other_done.set()
+
+    with pytest.raises(Stop):
+        await stream_runner.run_stream(
+            "s", "c", handle, logging.getLogger("t"), sleep=no_sleep, key=lambda d: d[0]
+        )
+    assert seen == ["b1", "a1", "a2"]
+    assert sorted(acked) == ["1-0", "2-0", "3-0"]
 
 
 async def test_pending_messages_are_processed_on_start(fake_stream):
