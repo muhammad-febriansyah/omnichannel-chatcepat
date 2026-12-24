@@ -106,6 +106,9 @@ main() {
   git fetch origin main
   git switch main
   git merge --ff-only origin/main
+  # umask 077 di atas membuat file baru dari git hanya bisa dibaca root, padahal engine
+  # berjalan sebagai user biasa di dalam container.
+  { git ls-files -z; git ls-tree -rdz --name-only HEAD; } | xargs -0 chmod go+rX
   echo "$previous -> $(git rev-parse --short HEAD)"
 
   step "4/5 Build dan migrasi (layanan lama masih berjalan)"
