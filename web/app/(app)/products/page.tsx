@@ -83,7 +83,7 @@ export default async function ProductsPage() {
               {rows.map((p) => {
                 const photo = p.photos?.[0];
                 return (
-                  <div key={p.id} className="flex flex-col overflow-hidden rounded-[20px] bg-card">
+                  <div key={p.id} className="flex flex-col overflow-hidden rounded-[16px] bg-card">
                     <div className="relative aspect-[4/3] bg-muted">
                       {photo ? (
                         // eslint-disable-next-line @next/next/no-img-element -- foto produk upload tenant

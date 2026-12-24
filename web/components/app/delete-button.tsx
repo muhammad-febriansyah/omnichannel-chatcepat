@@ -14,6 +14,7 @@ import {
   AlertDialogDescription,
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
+import { buttonVariants } from "@/components/ui/button";
 import { useT } from "@/components/i18n-provider";
 
 // Konfirmasi hapus via AlertDialog (shadcn/base-ui). onConfirm = server action
@@ -54,7 +55,7 @@ export function DeleteButton({
       <AlertDialogTrigger
         aria-label={label}
         title={label}
-        className="inline-flex h-7 items-center gap-1 rounded-[min(var(--radius-md),12px)] bg-destructive/10 px-2.5 text-[0.8rem] font-medium text-destructive transition-colors hover:bg-destructive/20"
+        className={buttonVariants({ variant: "destructive", size: "sm" })}
       >
         <Trash2 className="size-3.5" /> {label}
       </AlertDialogTrigger>
@@ -72,7 +73,7 @@ export function DeleteButton({
             type="button"
             onClick={confirm}
             disabled={pending}
-            className="flex h-9 items-center justify-center gap-2 rounded-lg bg-danger px-4 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
+            className="flex h-10 items-center justify-center gap-2 rounded-full bg-danger px-5 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
           >
             {pending ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
             {pending ? "Menghapus…" : "Ya, hapus"}

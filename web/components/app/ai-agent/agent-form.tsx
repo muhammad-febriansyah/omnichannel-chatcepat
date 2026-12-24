@@ -64,7 +64,7 @@ export function AgentForm({
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-4">
-          <div className="space-y-3 rounded-[20px] bg-card p-4">
+          <div className="space-y-3 rounded-[16px] bg-card p-4">
             <label className="block space-y-1.5">
               <span className="block text-[13px] font-semibold">Nama di daftar</span>
               <Input
@@ -89,7 +89,7 @@ export function AgentForm({
 
           <AiConfigEditor value={config} onChange={setConfig} docs={docs} promos={promos} defaultOpen={["identitas", "instruksi"]} />
 
-          <div className="flex items-start gap-2.5 rounded-[20px] border border-emerald-200 bg-emerald-50/60 p-3.5 text-[12px] leading-relaxed text-emerald-900 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
+          <div className="flex items-start gap-2.5 rounded-[16px] border border-emerald-200 bg-emerald-50/60 p-3.5 text-[12px] leading-relaxed text-emerald-900 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
             <ShieldCheck className="mt-0.5 size-4 shrink-0" />
             <span>
               Aturan keamanan selalu berlaku di atas prompt Anda: AI tidak mengarang harga/stok, tidak membocorkan data pelanggan, dan
@@ -99,7 +99,7 @@ export function AgentForm({
         </div>
 
         <aside className="lg:sticky lg:top-4 lg:self-start">
-          <div className="space-y-3 rounded-[20px] bg-card p-4">
+          <div className="space-y-3 rounded-[16px] bg-card p-4">
             <div className="flex items-center gap-2">
               <span className="grid size-7 place-items-center rounded-lg bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300">
                 <Sparkles className="size-3.5" />

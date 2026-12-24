@@ -123,7 +123,7 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
           ) : null
         }
         tabs={
-          <div className="inline-flex flex-wrap gap-1 rounded-[20px] border border-border bg-card p-1 shadow-sm">
+          <div className="inline-flex flex-wrap gap-1 rounded-[16px] border border-border bg-card p-1 shadow-sm">
             {tabs.map((x) => {
               const Icon = x.icon;
               const isActive = x.value === tab;
@@ -132,7 +132,7 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
                   key={x.value}
                   href={x.value === "flow" ? "/flows" : `/flows?tab=${x.value}`}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+                    "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors",
                     isActive ? "bg-brand-blue text-white shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground",
                   )}
                 >
@@ -150,7 +150,7 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
       {tab === "pengetahuan" && session.tenantId && <KnowledgeTab {...await loadKnowledgeOverview(session.tenantId)} />}
       {tab === "broadcast" && (
         <div className="space-y-4">
-          <div className="flex items-start gap-3 rounded-[20px] bg-card p-4 text-sm">
+          <div className="flex items-start gap-3 rounded-[16px] bg-card p-4 text-sm">
             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
               <ShieldCheck className="size-[18px]" />
             </span>
@@ -213,7 +213,7 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
                 return (
                   <div
                     key={f.id}
-                    className="group relative flex flex-col gap-3 rounded-[20px] border border-border bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-brand-blue/40 hover:shadow-md"
+                    className="group relative flex flex-col gap-3 rounded-[16px] border border-border bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-brand-blue/40 hover:shadow-md"
                   >
                     <Link href={`/flows/${f.id}`} className="flex flex-col gap-3">
                     <div className="flex items-start justify-between gap-3">
@@ -263,7 +263,7 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
                           }
                           successMessage={t("Flow dihapus")}
                         />
-                        <Link href={`/flows/${f.id}`} className="inline-flex items-center gap-1 font-medium text-brand-blue">
+                        <Link href={`/flows/${f.id}`} className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-brand-blue">
                           {t("Buka editor")} <ArrowRight className="size-3.5 transition group-hover:translate-x-0.5" />
                         </Link>
                       </span>

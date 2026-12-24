@@ -103,7 +103,7 @@ export function TableImport({ kind }: { kind: ImportKind }) {
       <ActionLink href={copy.back} variant="ghost" size="sm" className="mb-4">
         <ArrowLeft className="size-4" /> {t(copy.backLabel)}
       </ActionLink>
-      <div className="space-y-5 rounded-[20px] border border-border bg-card p-5 shadow-sm sm:p-6">
+      <div className="space-y-5 rounded-[16px] border border-border bg-card p-5 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="grid size-10 place-items-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300">

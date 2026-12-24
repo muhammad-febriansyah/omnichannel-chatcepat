@@ -227,7 +227,7 @@ export default async function BillingPage() {
                 <div
                   key={p.id}
                   className={cn(
-                    "relative flex flex-col rounded-[20px] bg-card p-6 transition",
+                    "relative flex flex-col rounded-[16px] bg-card p-6 transition",
                     p.highlight ? "border-primary ring-2 ring-primary/15" : "border-border",
                   )}
                 >

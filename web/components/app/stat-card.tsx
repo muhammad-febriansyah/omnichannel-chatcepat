@@ -27,7 +27,7 @@ export function StatCard({
   const good = delta == null ? delta === null : lowerIsBetter ? delta < 0 : delta > 0;
   const bad = delta != null && (lowerIsBetter ? delta > 0 : delta < 0);
   return (
-    <div className="flex flex-col gap-4 rounded-[20px] bg-card p-5">
+    <div className="flex flex-col gap-4 rounded-[16px] bg-card p-5">
       <div className="flex items-start justify-between gap-3">
         <span className="truncate pt-1 text-[13px] font-medium text-muted-foreground">{label}</span>
         <span className="grid size-10 shrink-0 place-items-center rounded-full" style={{ background: `${tone}14`, color: tone }}>
@@ -67,7 +67,7 @@ export function StatGroup({
   return (
     <div
       className={cn(
-        "grid overflow-hidden rounded-[20px] bg-card",
+        "grid overflow-hidden rounded-[16px] bg-card",
         items.length >= 5 ? "sm:grid-cols-3 lg:grid-cols-5" : items.length === 4 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3",
         "divide-y divide-border sm:divide-x sm:divide-y-0",
         className,

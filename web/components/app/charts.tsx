@@ -156,13 +156,13 @@ export function ChannelVolumeChart({ data }: { data: { ch: ChannelKey; value: nu
   const yMax = step * yTicks;
 
   return (
-    <div className="rounded-[20px] bg-card p-5 sm:px-6">
+    <div className="rounded-[16px] bg-card p-5 sm:px-6">
       <div className="mb-4 flex items-start justify-between">
         <div>
           <h3 className="text-base font-semibold tracking-tight text-foreground">Volume Pesan per Channel</h3>
           <p className="mt-0.5 text-xs text-muted-foreground">7 hari terakhir</p>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground">
+        <span className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground">
           7 Hari
         </span>
       </div>
@@ -221,7 +221,7 @@ export function ChannelDonut({ data }: { data: { ch: ChannelKey; value: number }
     return { ...d, len, offset };
   });
   return (
-    <div className="rounded-[20px] bg-card p-5 sm:px-6">
+    <div className="rounded-[16px] bg-card p-5 sm:px-6">
       <div className="mb-4">
         <h3 className="text-base font-semibold tracking-tight text-foreground">Distribusi Channel</h3>
         <p className="mt-0.5 text-xs text-muted-foreground">Total {cleanIDR(total)} pesan</p>

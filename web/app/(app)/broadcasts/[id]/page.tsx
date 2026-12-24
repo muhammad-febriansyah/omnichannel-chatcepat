@@ -152,7 +152,7 @@ export default async function BroadcastDetailPage({ params }: { params: Promise<
             {b.scheduledAt ? `${b.status === "scheduled" ? t("Dijadwalkan") : t("Jadwal")} ${fmtDateTime(b.scheduledAt, loc)} WIB` : `${t("Dibuat")} ${fmtDateTime(b.createdAt, loc)}`}
           </p>
           {typeof error === "string" && (
-            <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 dark:bg-red-500/10 dark:text-red-300">
+            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 dark:bg-red-500/10 dark:text-red-300">
               <AlertTriangle className="size-3.5" /> {error}
             </p>
           )}
@@ -168,7 +168,7 @@ export default async function BroadcastDetailPage({ params }: { params: Promise<
         {cards.map((c) => {
           const Icon = c.icon;
           return (
-            <div key={c.label} className="rounded-[20px] bg-card p-4">
+            <div key={c.label} className="rounded-[16px] bg-card p-4">
               <span className="flex size-9 items-center justify-center rounded-lg" style={{ background: `${c.tone}1a`, color: c.tone }}>
                 <Icon className="size-[18px]" />
               </span>

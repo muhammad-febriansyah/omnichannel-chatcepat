@@ -257,7 +257,7 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
 
         {/* Credential form */}
         <div className="lg:sticky lg:top-6 lg:self-start">
-          <div className="overflow-hidden rounded-[20px] bg-card">
+          <div className="overflow-hidden rounded-[16px] bg-card">
             {/* Header bertema warna channel */}
             <div
               className="flex items-center gap-3 border-b border-border px-5 py-4"
@@ -287,7 +287,7 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
                     type="button"
                     onClick={() => setWaMode(m)}
                     className={cn(
-                      "flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition-colors",
+                      "flex-1 rounded-full border px-3 py-2 text-sm font-medium transition-colors",
                       waMode === m
                         ? "border-brand-blue bg-blue-50 text-brand-blue dark:bg-blue-500/10"
                         : "border-transparent bg-muted text-muted-foreground hover:bg-secondary hover:text-foreground",

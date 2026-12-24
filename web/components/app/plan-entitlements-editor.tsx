@@ -135,7 +135,7 @@ export function PlanEntitlementsEditor({ value: v, onChange }: { value: PlanEnti
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
           {PALETTE_GROUPS.map((g) => (
-            <div key={g.group} className="rounded-xl border border-border p-3">
+            <div key={g.group} className="rounded-[16px] border border-border p-3">
               <p className="mb-2 text-xs font-semibold text-muted-foreground">{g.group}</p>
               <div className="grid gap-1.5 sm:grid-cols-2">
                 {g.kinds.map((k) => {

@@ -98,7 +98,7 @@ export function ReplySettings({
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <section className="rounded-[20px] border border-border bg-card p-5 shadow-sm">
+      <section className="rounded-[16px] border border-border bg-card p-5 shadow-sm">
         <h2 className="flex items-center gap-2 text-[15px] font-semibold">
           <Bot className="size-4 text-violet-600" /> {t("Balas otomatis per akun")}
         </h2>
@@ -120,7 +120,7 @@ export function ReplySettings({
         )}
       </section>
 
-      <section className="rounded-[20px] border border-border bg-card p-5 shadow-sm">
+      <section className="rounded-[16px] border border-border bg-card p-5 shadow-sm">
         <h2 className="text-[15px] font-semibold">{t("Kalau tidak ada flow yang cocok")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t("Berlaku untuk semua akun di workspace ini.")}</p>
         <div

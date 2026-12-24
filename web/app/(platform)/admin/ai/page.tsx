@@ -97,13 +97,13 @@ export default async function AdminAiPage({ searchParams }: { searchParams: Prom
         title="AI & Token"
         description="Hubungkan provider AI, pilih model tiap fitur, atur potongan token, dan jual paket top-up."
         tabs={
-          <div className="inline-flex flex-wrap gap-1 rounded-[20px] border border-border bg-card p-1 shadow-sm">
+          <div className="inline-flex flex-wrap gap-1 rounded-[16px] border border-border bg-card p-1 shadow-sm">
             {TABS.map((t) => (
               <Link
                 key={t.value}
                 href={t.value === "model" ? "/admin/ai" : `/admin/ai?tab=${t.value}`}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors",
                   t.value === tab ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >

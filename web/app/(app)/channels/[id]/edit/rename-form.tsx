@@ -39,7 +39,7 @@ export function RenameChannelForm({ id, name: initial, type }: { id: string; nam
       <ActionLink href="/channels" variant="ghost" size="sm" className="mb-4">
         <ArrowLeft className="size-4" /> {t("Kembali")}
       </ActionLink>
-      <form onSubmit={submit} className="space-y-4 rounded-[20px] border border-border bg-card p-5 shadow-sm">
+      <form onSubmit={submit} className="space-y-4 rounded-[16px] border border-border bg-card p-5 shadow-sm">
         <div className="flex items-center gap-3">
           <span className="grid size-10 place-items-center rounded-xl text-white" style={{ background: meta?.color ?? "#94a3b8" }}>
             <ChannelIcon type={type as ChannelType} className="size-5 text-white" />

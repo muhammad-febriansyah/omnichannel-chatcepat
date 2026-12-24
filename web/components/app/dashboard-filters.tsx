@@ -28,7 +28,7 @@ export function DashboardFilters({ ranges, channels, range, channel }: { ranges:
   return (
     <div className="flex flex-wrap items-center gap-2">
       {pending && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label={t("Memuat…")} />}
-      <div role="group" aria-label={t("Rentang waktu")} className="inline-flex rounded-lg border border-border bg-card p-0.5">
+      <div role="group" aria-label={t("Rentang waktu")} className="inline-flex rounded-full border border-border bg-card p-0.5">
         {ranges.map((r) => (
           <button
             key={r.id}
@@ -36,7 +36,7 @@ export function DashboardFilters({ ranges, channels, range, channel }: { ranges:
             aria-pressed={r.id === range}
             onClick={() => go("range", r.id)}
             className={cn(
-              "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+              "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
               r.id === range ? "bg-brand-blue text-white shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
           >

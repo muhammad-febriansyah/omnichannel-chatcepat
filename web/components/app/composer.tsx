@@ -191,7 +191,7 @@ export function Composer({ conversationId, blockedReason }: { conversationId: st
             onClick={submit}
             disabled={pending || (!text.trim() && !file)}
             aria-label={t("Kirim")}
-            className={cn("size-9 shrink-0 rounded-lg")}
+            className={cn("size-9 shrink-0")}
           >
             {pending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
           </Button>

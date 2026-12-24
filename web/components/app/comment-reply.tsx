@@ -70,7 +70,7 @@ export function CommentReplyActions({
   }
 
   return (
-    <div className="mt-1.5 w-full max-w-md space-y-2 rounded-xl border border-border bg-card p-2.5 shadow-sm">
+    <div className="mt-1.5 w-full max-w-md space-y-2 rounded-[16px] border border-border bg-card p-2.5 shadow-sm">
       <div className="flex items-center justify-between gap-2">
         <span className={cn("text-[11.5px] font-semibold", mode === "public" ? "text-[#e1306c]" : "text-[#1877f2]")}>
           {mode === "public" ? t("Balasan publik di bawah komentar") : t("DM pribadi ke orang yang berkomentar")}
@@ -79,7 +79,7 @@ export function CommentReplyActions({
           type="button"
           aria-label={t("Batal")}
           onClick={() => setMode(null)}
-          className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-muted"
+          className="grid size-6 place-items-center rounded-full text-muted-foreground hover:bg-muted"
         >
           <X className="size-3.5" />
         </button>

@@ -46,7 +46,7 @@ export function MenuSearch({ sections }: { sections: ResolvedNavSection[] }) {
 
   return (
     <div className="relative w-full min-w-0 max-w-[380px]">
-      <div className="flex h-10 items-center gap-2 rounded-xl border border-border bg-background px-3 text-muted-foreground transition focus-within:border-brand-blue focus-within:bg-card focus-within:shadow-[0_0_0_4px_rgba(59,130,246,0.12)]">
+      <div className="flex h-10 items-center gap-2 rounded-full border border-border bg-background px-3 sm:px-4 text-muted-foreground transition focus-within:border-brand-blue focus-within:bg-card focus-within:shadow-[0_0_0_4px_rgba(59,130,246,0.12)]">
         <Search className="size-4 shrink-0" />
         <input
           ref={inputRef}

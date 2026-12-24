@@ -114,13 +114,13 @@ export default async function AdminReferralsPage({ searchParams }: { searchParam
         title="Referral"
         description={`Komisi ${settings.commissionPercent}% dari paket pertama, ditahan ${settings.holdDays} hari, minimal tarik ${rupiah(settings.minPayoutIdr)}.${settings.isEnabled ? "" : " Program sedang nonaktif."}`}
         tabs={
-          <div className="inline-flex flex-wrap gap-1 rounded-[20px] border border-border bg-card p-1 shadow-sm">
+          <div className="inline-flex flex-wrap gap-1 rounded-[16px] border border-border bg-card p-1 shadow-sm">
             {TABS.map((t) => (
               <Link
                 key={t.value}
                 href={t.value === "pencairan" ? "/admin/referrals" : `/admin/referrals?tab=${t.value}`}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors",
                   t.value === tab ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
@@ -133,7 +133,7 @@ export default async function AdminReferralsPage({ searchParams }: { searchParam
 
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {cards.map((c) => (
-          <div key={c.label} className="rounded-[20px] bg-card p-4">
+          <div key={c.label} className="rounded-[16px] bg-card p-4">
             <span className="flex size-9 items-center justify-center rounded-lg" style={{ background: `${c.tone}1a`, color: c.tone }}>
               <c.icon className="size-[18px]" />
             </span>

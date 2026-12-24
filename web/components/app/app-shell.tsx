@@ -84,7 +84,7 @@ export function AppShell({
             <form action={stopImpersonation}>
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 rounded-md bg-white/20 px-2.5 py-1 text-xs font-semibold transition hover:bg-white/30"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-1 text-xs font-semibold transition hover:bg-white/30"
               >
                 <LogOut className="size-3.5" /> {t("Keluar mode tenant")}
               </button>

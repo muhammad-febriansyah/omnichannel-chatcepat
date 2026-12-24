@@ -152,7 +152,7 @@ export default async function ThreadPage({
           <Link
             href="/inbox"
             aria-label={t("Kembali ke daftar")}
-            className="-ml-1 grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
+            className="-ml-1 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
           >
             <ArrowLeft className="size-5" />
           </Link>

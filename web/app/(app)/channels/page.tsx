@@ -101,7 +101,7 @@ export default async function ChannelsPage() {
             return (
               <div
                 key={c.id}
-                className="flex flex-col overflow-hidden rounded-[20px] border border-border bg-card shadow-sm transition-shadow hover:shadow-md"
+                className="flex flex-col overflow-hidden rounded-[16px] border border-border bg-card shadow-sm transition-shadow hover:shadow-md"
               >
                 {/* Identity */}
                 <div className="flex items-start gap-3 p-4">

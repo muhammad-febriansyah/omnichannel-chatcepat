@@ -29,7 +29,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-[20px] border border-border bg-card p-5 shadow-sm">
+    <section className="rounded-[16px] border border-border bg-card p-5 shadow-sm">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2.5">
           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300">
@@ -76,7 +76,7 @@ export async function KnowledgeTab({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start gap-3 rounded-[20px] border border-border bg-card p-4 text-sm shadow-sm">
+      <div className="flex items-start gap-3 rounded-[16px] border border-border bg-card p-4 text-sm shadow-sm">
         <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
           <Sparkles className="size-[18px]" />
         </span>
@@ -87,7 +87,7 @@ export async function KnowledgeTab({
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((s) => (
-          <div key={s.label} className="flex items-center gap-3 rounded-[20px] border border-border bg-card p-4 shadow-sm">
+          <div key={s.label} className="flex items-center gap-3 rounded-[16px] border border-border bg-card p-4 shadow-sm">
             <s.icon className={s.warn ? "size-5 text-amber-600" : "size-5 text-muted-foreground"} />
             <div>
               <div className="text-xl font-bold leading-none">{s.value}</div>

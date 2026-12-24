@@ -108,7 +108,7 @@ export default async function SelectPagePage({ searchParams }: { searchParams: P
         <ArrowLeft className="size-4" /> {t("Kembali")}
       </Link>
 
-      <div className="overflow-hidden rounded-[20px] border border-border bg-card shadow-sm">
+      <div className="overflow-hidden rounded-[16px] border border-border bg-card shadow-sm">
         <div className={cn("space-y-4 border-b border-border bg-gradient-to-br px-5 py-5 sm:px-6", head.tint)}>
           <Steps t={t} />
           <div className="flex items-center gap-3">
@@ -132,7 +132,7 @@ export default async function SelectPagePage({ searchParams }: { searchParams: P
               {/* Plain <a>: an API route that redirects to Facebook must not be prefetched. */}
               <a
                 href={`/api/channels/facebook/oauth/start?platform=${platform}`}
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#1877f2] px-4 text-sm font-semibold text-white transition hover:bg-[#1568d8]"
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#1877f2] px-4 text-sm font-semibold text-white transition hover:bg-[#1568d8]"
               >
                 <ChannelIcon type="facebook" className="size-4" /> {t("Ulangi Login dengan Facebook")}
               </a>

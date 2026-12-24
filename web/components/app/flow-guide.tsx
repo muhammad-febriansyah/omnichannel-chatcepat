@@ -65,7 +65,7 @@ const STEPS = [
 function Section({ title, children, defaultOpen }: { title: string; children: React.ReactNode; defaultOpen?: boolean }) {
   const t = useT();
   return (
-    <details open={defaultOpen} className="group rounded-[20px] bg-card">
+    <details open={defaultOpen} className="group rounded-[16px] bg-card">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 font-semibold [&::-webkit-details-marker]:hidden">
         {t(title)}
         <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
@@ -97,7 +97,7 @@ export function FlowGuide() {
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {STEPS.map((s, i) => (
-          <div key={s.title} className="rounded-[20px] bg-card p-4">
+          <div key={s.title} className="rounded-[16px] bg-card p-4">
             <div className="mb-2 flex items-center gap-2">
               <span className="grid size-7 place-items-center rounded-full bg-brand-blue text-xs font-bold text-white">{i + 1}</span>
               <s.icon className="size-4 text-brand-blue" />
@@ -114,7 +114,7 @@ export function FlowGuide() {
             const m = NODE_META[d.kind];
             const Icon = m.icon;
             return (
-              <div key={d.kind} className="rounded-xl border border-border p-3.5">
+              <div key={d.kind} className="rounded-[16px] border border-border p-3.5">
                 <div className="mb-2 flex items-center gap-2.5">
                   <span className="grid size-8 shrink-0 place-items-center rounded-lg text-white shadow-sm" style={{ background: m.color }}>
                     <Icon className="size-4" />

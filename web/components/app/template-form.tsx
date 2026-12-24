@@ -422,7 +422,7 @@ export function TemplateForm({
                         {b.type === "PHONE_NUMBER" && (
                           <Input value={b.phone} onChange={(e) => update({ phone: e.target.value })} placeholder="+62812…" className="h-9 min-w-[140px] flex-1 text-sm" />
                         )}
-                        <button type="button" aria-label={t("Hapus tombol")} onClick={() => setButtons((bs) => bs.filter((_, j) => j !== i))} className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-red-500">
+                        <button type="button" aria-label={t("Hapus tombol")} onClick={() => setButtons((bs) => bs.filter((_, j) => j !== i))} className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-red-500">
                           <Trash2 className="size-4" />
                         </button>
                       </div>

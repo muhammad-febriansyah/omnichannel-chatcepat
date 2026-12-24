@@ -79,7 +79,7 @@ export function DocForm() {
       <ActionLink href={BACK} variant="ghost" size="sm" className="mb-4">
         <ArrowLeft className="size-4" /> {t("Pengetahuan")}
       </ActionLink>
-      <form onSubmit={submit} className="space-y-5 rounded-[20px] border border-border bg-card p-5 shadow-sm sm:p-6">
+      <form onSubmit={submit} className="space-y-5 rounded-[16px] border border-border bg-card p-5 shadow-sm sm:p-6">
         <div className="flex items-center gap-3">
           <span className="grid size-10 place-items-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300">
             <BookOpen className="size-5" />

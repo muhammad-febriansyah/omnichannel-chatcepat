@@ -71,7 +71,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
             <form action={impersonate}>
               <button
                 type="submit"
-                className="flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-semibold transition hover:bg-muted"
+                className="flex h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold transition hover:bg-muted"
                 title="Buka workspace tenant untuk support"
               >
                 <LogIn className="size-4" /> Masuk sebagai tenant
@@ -81,7 +81,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
           <form action={toggle}>
             <button
               type="submit"
-              className={`flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold text-white transition hover:opacity-90 ${suspended ? "bg-success" : "bg-danger"}`}
+              className={`flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold text-white transition hover:opacity-90 ${suspended ? "bg-success" : "bg-danger"}`}
             >
               {suspended ? <Power className="size-4" /> : <PowerOff className="size-4" />}
               {suspended ? "Aktifkan" : "Suspend"}
@@ -95,7 +95,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
         {cards.map((c) => {
           const Icon = c.icon;
           return (
-            <div key={c.label} className="rounded-[20px] bg-card p-4">
+            <div key={c.label} className="rounded-[16px] bg-card p-4">
               <span className="flex size-9 items-center justify-center rounded-lg" style={{ background: `${c.tone}1a`, color: c.tone }}>
                 <Icon className="size-[18px]" />
               </span>
@@ -108,7 +108,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
 
       <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Users */}
-        <div className="rounded-[20px] bg-card p-5">
+        <div className="rounded-[16px] bg-card p-5">
           <h2 className="mb-3 text-base font-semibold">Anggota ({t.users.length})</h2>
           {t.users.length === 0 ? (
             <p className="text-sm text-muted-foreground">Belum ada user.</p>
@@ -130,7 +130,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
         </div>
 
         {/* Channels */}
-        <div className="rounded-[20px] bg-card p-5">
+        <div className="rounded-[16px] bg-card p-5">
           <h2 className="mb-3 text-base font-semibold">Channel ({t.channels.length})</h2>
           {t.channels.length === 0 ? (
             <p className="text-sm text-muted-foreground">Belum ada channel.</p>

@@ -102,7 +102,7 @@ export function TransactionsTable({ rows }: { rows: OrderRow[] }) {
             type="button"
             onClick={() => setStatus(f.key)}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-medium transition",
+              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-medium transition",
               status === f.key
                 ? "border-brand-blue bg-blue-50 text-brand-navy dark:bg-blue-500/10 dark:text-blue-300"
                 : "border-border text-muted-foreground hover:border-brand-blue/40 hover:text-foreground",
