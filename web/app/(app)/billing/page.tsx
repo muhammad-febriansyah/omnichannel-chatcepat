@@ -178,7 +178,7 @@ export default async function BillingPage() {
 
       {/* Top-up packs */}
       {packs.length > 0 && (
-        <section>
+        <section id="topup" className="scroll-mt-24">
           <div className="mb-3 flex items-center gap-2">
             <Zap className="size-4 text-primary" />
             <h2 className="text-sm font-semibold">{t("Top-up token AI")}</h2>

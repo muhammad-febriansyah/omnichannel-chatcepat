@@ -1,12 +1,15 @@
 import "server-only";
 import { and, desc, eq, gt, inArray } from "drizzle-orm";
 import { db } from "./db";
+import { loadAiRemaining } from "./ai-balance";
 import { channels, conversations } from "./db/schema";
+import { sessionEntitlements } from "./entitlements";
 import { can, canViewAllConversations } from "./rbac";
 import type { Session } from "./session";
 
 export type Notifications = {
   plan: { expired: boolean; trial: boolean; daysLeft: number } | null;
+  tokens: { level: "empty" | "low"; remaining: number } | null;
   channels: { id: string; name: string; status: string }[];
   messages: { id: string; name: string | null; channelType: string | null; preview: string | null; unread: number; at: string | null }[];
 };
@@ -14,11 +17,12 @@ export type Notifications = {
 // What needs attention right now. Nothing is stored: an item disappears by itself once
 // the chat is opened, the channel is connected again, or the plan is renewed.
 export async function getNotifications(session: Session): Promise<Notifications> {
-  if (!session.tenantId) return { plan: null, channels: [], messages: [] };
+  if (!session.tenantId) return { plan: null, tokens: null, channels: [], messages: [] };
   const daysLeft = session.planExpiresAt
     ? Math.ceil((new Date(session.planExpiresAt).getTime() - session.evaluatedAt) / 86_400_000)
     : Infinity;
-  const [unread, broken] = await Promise.all([
+  const tenantId = session.tenantId;
+  const [unread, broken, ai] = await Promise.all([
     db.query.conversations.findMany({
       where: and(
         eq(conversations.tenantId, session.tenantId),
@@ -38,11 +42,15 @@ export async function getNotifications(session: Session): Promise<Notifications>
           limit: 20,
         })
       : [],
+    can(session, "billing.tenant")
+      ? sessionEntitlements(session).then((e) => loadAiRemaining(tenantId, e.aiTokensMonthly))
+      : null,
   ]);
   return {
     plan: can(session, "billing.tenant") && (session.planExpired || daysLeft <= 7)
       ? { expired: session.planExpired, trial: session.planTrial, daysLeft }
       : null,
+    tokens: ai?.level ? { level: ai.level, remaining: ai.remaining } : null,
     channels: broken,
     messages: unread.map((c) => ({
       id: c.id,

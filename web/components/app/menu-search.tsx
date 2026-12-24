@@ -45,7 +45,7 @@ export function MenuSearch({ sections }: { sections: ResolvedNavSection[] }) {
   }
 
   return (
-    <div className="relative w-full max-w-[380px]">
+    <div className="relative w-full min-w-0 max-w-[380px]">
       <div className="flex h-10 items-center gap-2 rounded-xl border border-border bg-background px-3 text-muted-foreground transition focus-within:border-brand-blue focus-within:bg-card focus-within:shadow-[0_0_0_4px_rgba(59,130,246,0.12)]">
         <Search className="size-4 shrink-0" />
         <input
@@ -89,7 +89,7 @@ export function MenuSearch({ sections }: { sections: ResolvedNavSection[] }) {
         <div
           id="menu-search-list"
           role="listbox"
-          className="absolute left-0 right-0 top-12 z-50 max-h-80 overflow-y-auto rounded-xl border border-border bg-popover p-1.5 shadow-xl"
+          className="absolute left-0 right-0 top-12 z-50 max-sm:right-auto max-sm:w-[calc(100vw-5rem)] max-h-80 overflow-y-auto rounded-xl border border-border bg-popover p-1.5 shadow-xl"
         >
           {items.length === 0 ? (
             <div className="px-3 py-6 text-center text-sm text-muted-foreground">{t("Menu tidak ditemukan")}</div>

@@ -5,6 +5,8 @@ import { requireSession } from "@/lib/session";
 import { sessionEntitlements } from "@/lib/entitlements";
 import { loadAiBalance } from "@/lib/ai-balance";
 import { cleanIDR, timeAgo } from "@/lib/format";
+import { can } from "@/lib/rbac";
+import { cn } from "@/lib/utils";
 import { CHANNEL_FILTERS, RANGES, loadTenantDashboard, parseFilters, type Delta } from "@/lib/tenant-dashboard";
 import { ChannelLogo, type ChannelKey } from "@/components/app/charts";
 import { DonutChart, GroupedBarChart, HeatmapChart, RadialGauge, RankingChart, TimeSeriesChart } from "@/components/app/apex-charts";
@@ -108,6 +110,27 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <b>{t("{n} channel bermasalah:", { n: problemChannels.length })}</b>{" "}
             {problemChannels.map((c) => `${c.name} (${c.status === "banned" ? t("dibatasi WhatsApp") : t("terputus")})`).join(", ")}.{" "}
             {t("Pesan dari channel ini tidak terkirim. Klik untuk menyambungkan ulang.")}
+          </span>
+        </Link>
+      )}
+
+      {ai?.level && can(session, "billing.tenant") && (
+        <Link
+          href="/billing#topup"
+          className={cn(
+            "flex items-start gap-3 rounded-2xl border p-4 text-sm",
+            ai.level === "empty"
+              ? "border-red-200 bg-red-50 text-red-800 hover:bg-red-100 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
+              : "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200",
+          )}
+        >
+          <AlertTriangle className="mt-0.5 size-5 shrink-0" />
+          <span>
+            <b>{ai.level === "empty" ? t("Token AI habis") : t("Token AI menipis")}.</b>{" "}
+            {ai.level === "empty"
+              ? t("AI berhenti membalas, chat dialihkan ke CS.")
+              : t("Sisa {n} token.", { n: cleanIDR(ai.remaining) })}{" "}
+            {t("Klik untuk menambah token.")}
           </span>
         </Link>
       )}

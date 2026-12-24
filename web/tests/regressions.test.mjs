@@ -140,6 +140,15 @@ test("payment callback accepts both Duitku signature kinds and nothing else", as
   }
 });
 
+test("AI token warning: low at 20% of the allowance, empty at zero, silent without AI", () => {
+  const { aiTokenLevel } = loadTS("lib/ai-balance.ts", { "./db": { db: {} }, "./db/schema": {} });
+  assert.equal(aiTokenLevel(60_001, 300_000), null);
+  assert.equal(aiTokenLevel(60_000, 300_000), "low");
+  assert.equal(aiTokenLevel(0, 300_000), "empty");
+  assert.equal(aiTokenLevel(0, 0), null);
+  assert.equal(aiTokenLevel(10_000, 0, 100_000), "low"); // top-up only
+});
+
 test("payment signature fails closed without configured key", () => {
   const prevCode = process.env.DUITKU_MERCHANT_CODE;
   const prevKey = process.env.DUITKU_API_KEY;

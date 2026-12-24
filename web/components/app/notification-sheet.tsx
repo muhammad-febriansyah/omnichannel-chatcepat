@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, BellOff, Clock, Unplug } from "lucide-react";
+import { Bell, BellOff, Clock, Sparkles, Unplug } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ChannelBadge } from "@/components/app/channel-icon";
 import { useLang, useT } from "@/components/i18n-provider";
@@ -48,7 +48,7 @@ export function NotificationSheet() {
     };
   }, [load, pathname]);
 
-  const total = data ? data.messages.length + data.channels.length + (data.plan ? 1 : 0) : 0;
+  const total = data ? data.messages.length + data.channels.length + (data.plan ? 1 : 0) + (data.tokens ? 1 : 0) : 0;
   const close = () => setOpen(false);
 
   return (
@@ -69,7 +69,7 @@ export function NotificationSheet() {
       <SheetContent className="gap-0 data-[side=right]:w-full">
         <SheetHeader className="border-b border-border pr-12">
           <SheetTitle className="font-semibold">{t("Notifikasi")}</SheetTitle>
-          <SheetDescription>{t("Chat belum dibaca, channel terputus, dan masa paket.")}</SheetDescription>
+          <SheetDescription>{t("Chat belum dibaca, channel terputus, token AI, dan masa paket.")}</SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto p-2">
           {data?.plan && (
@@ -83,6 +83,19 @@ export function NotificationSheet() {
                   : data.plan.trial
                     ? t("Trial Pro gratis — tersisa {n} hari. Semua fitur Pro aktif.", { n: data.plan.daysLeft })
                     : t("Langganan habis dalam {n} hari.", { n: data.plan.daysLeft })}
+              </span>
+            </Link>
+          )}
+          {data?.tokens && (
+            <Link href="/billing#topup" onClick={close} className={row}>
+              <span className={`${icon} ${data.tokens.level === "empty" ? "bg-red-100 text-danger dark:bg-red-500/15" : "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"}`}><Sparkles className="size-4" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold">{data.tokens.level === "empty" ? t("Token AI habis") : t("Token AI menipis")}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {data.tokens.level === "empty"
+                    ? t("AI berhenti membalas, chat dialihkan ke CS.")
+                    : t("Sisa {n} token.", { n: data.tokens.remaining.toLocaleString("id-ID") })}
+                </span>
               </span>
             </Link>
           )}
