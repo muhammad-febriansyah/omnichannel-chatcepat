@@ -314,3 +314,12 @@ export function telHref(phone: string): string | null {
   const d = phone.replace(/[^\d+]/g, "");
   return d ? `tel:${d}` : null;
 }
+
+// Tombol bantuan di sidebar panel: WhatsApp → telepon → email.
+export function supportLink(ws: WebSettings): string | null {
+  return (
+    waLink(ws, `Halo ${ws.siteName}, saya butuh bantuan`) ??
+    telHref(ws.contact.phone) ??
+    (ws.contact.email ? `mailto:${ws.contact.email}` : null)
+  );
+}

@@ -5,6 +5,7 @@ import { getLang } from "@/lib/i18n/server";
 import { requireSession } from "@/lib/session";
 import { getSidebarStats } from "@/lib/sidebar-stats";
 import { getPublicWebSettings, getWebSettingsByTenant } from "@/lib/web-settings-server";
+import { supportLink } from "@/lib/web-settings";
 import { listTenants } from "@/lib/actions";
 
 export default async function PlatformLayout({ children }: { children: React.ReactNode }) {
@@ -14,21 +15,18 @@ export default async function PlatformLayout({ children }: { children: React.Rea
 
   // Shell sama persis dgn panel tenant; tenant aktif = acting tenant admin.
   const stats = await getSidebarStats(session.tenantId);
-  let support: { whatsapp?: string; phone?: string; email?: string } | undefined;
+  // Bantuan = tim platform, bukan kontak milik tenant.
+  const pub = await getPublicWebSettings();
   let logoUrl: string | undefined;
   let siteName: string | undefined;
   if (session.tenantId) {
     const ws = await getWebSettingsByTenant(session.tenantId);
-    support = { whatsapp: ws.social.whatsapp, phone: ws.contact.phone, email: ws.contact.email };
     logoUrl = ws.logoUrl || undefined;
     siteName = ws.siteName || undefined;
   }
   // Konsol platform: acting tenant sering tak punya logo → pakai branding platform
   // (public web settings, di-set di /admin/settings), bukan placeholder bulan.
-  if (!logoUrl) {
-    const pub = await getPublicWebSettings();
-    logoUrl = pub.logoUrl || undefined;
-  }
+  if (!logoUrl) logoUrl = pub.logoUrl || undefined;
   const tenants = await listTenants();
 
   const lang = await getLang();
@@ -38,7 +36,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
       session={session}
       workspaceName={session.tenantName ?? undefined}
       stats={stats}
-      support={support}
+      supportHref={supportLink(pub)}
       logoUrl={logoUrl}
       siteName={siteName}
       tenants={tenants}

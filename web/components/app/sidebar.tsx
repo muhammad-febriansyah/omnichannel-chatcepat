@@ -12,8 +12,6 @@ import { navFor, activeHref as findActive } from "@/lib/nav";
 import { BrandLogo } from "@/components/app/brand-logo";
 import { useT } from "@/components/i18n-provider";
 
-export type SupportContact = { whatsapp?: string; phone?: string; email?: string };
-
 const COLLAPSED_KEY = "cc.sidebar.closedSections";
 
 function readClosed(): string[] {
@@ -30,7 +28,7 @@ export function Sidebar({
   collapsed = false,
   role,
   stats,
-  support,
+  supportHref,
   logoUrl,
   siteName,
   impersonating = false,
@@ -39,7 +37,7 @@ export function Sidebar({
   collapsed?: boolean;
   role: Role;
   stats: SidebarStats;
-  support?: SupportContact;
+  supportHref: string | null;
   logoUrl?: string;
   siteName?: string;
   impersonating?: boolean;
@@ -71,17 +69,6 @@ export function Sidebar({
 
   const channelConnected = stats.channelsConnected > 0;
   const [pendingLogout, startLogout] = useTransition();
-
-  // Admin contact from tenant web_settings — WA → phone → email.
-  const supportWa = support?.whatsapp?.replace(/[^0-9]/g, "");
-  const supportPhone = support?.phone?.replace(/[^0-9+]/g, "");
-  const supportHref = supportWa
-    ? `https://wa.me/${supportWa}`
-    : supportPhone
-      ? `tel:${supportPhone}`
-      : support?.email
-        ? `mailto:${support.email}`
-        : "#";
 
   return (
     <aside
@@ -213,33 +200,34 @@ export function Sidebar({
 
       {/* Footer */}
       <div className={cn("flex shrink-0 flex-col gap-2 border-t border-border", collapsed ? "p-2.5" : "p-3")}>
-        {collapsed ? (
-          <a
-            href={supportHref}
-            target={supportHref.startsWith("http") ? "_blank" : undefined}
-            rel="noreferrer"
-            title={t("Hubungi Admin")}
-            aria-label={t("Hubungi Admin")}
-            className="mx-auto grid size-9 place-items-center rounded-full bg-emerald-50 text-emerald-600 transition-colors hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300"
-          >
-            <LifeBuoy className="size-[18px]" />
-          </a>
-        ) : (
-          <a
-            href={supportHref}
-            target={supportHref.startsWith("http") ? "_blank" : undefined}
-            rel="noreferrer"
-            className="group flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 transition-colors hover:bg-emerald-50 dark:border-emerald-500/20 dark:bg-emerald-500/10"
-          >
-            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-emerald-500 text-white">
-              <MessageCircle className="size-4" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[12.5px] font-semibold text-foreground">{t("Butuh bantuan?")}</span>
-              <span className="block truncate text-[11px] text-muted-foreground">{t("Chat dengan tim admin")}</span>
-            </span>
-          </a>
-        )}
+        {supportHref &&
+          (collapsed ? (
+            <a
+              href={supportHref}
+              target={supportHref.startsWith("http") ? "_blank" : undefined}
+              rel="noreferrer"
+              title={t("Hubungi Admin")}
+              aria-label={t("Hubungi Admin")}
+              className="mx-auto grid size-9 place-items-center rounded-full bg-emerald-50 text-emerald-600 transition-colors hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300"
+            >
+              <LifeBuoy className="size-[18px]" />
+            </a>
+          ) : (
+            <a
+              href={supportHref}
+              target={supportHref.startsWith("http") ? "_blank" : undefined}
+              rel="noreferrer"
+              className="group flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 transition-colors hover:bg-emerald-50 dark:border-emerald-500/20 dark:bg-emerald-500/10"
+            >
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-emerald-500 text-white">
+                <MessageCircle className="size-4" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[12.5px] font-semibold text-foreground">{t("Butuh bantuan?")}</span>
+                <span className="block truncate text-[11px] text-muted-foreground">{t("Chat dengan tim admin")}</span>
+              </span>
+            </a>
+          ))}
 
         <button
           onClick={() => startLogout(() => logout())}
