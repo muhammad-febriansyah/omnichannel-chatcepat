@@ -116,6 +116,11 @@ async def test_message_after_resolve_reopens_the_same_conversation(service_db):
     async with factory() as session:
         conv = (await session.scalars(sa.select(Conversation))).one()
         assert (conv.status, conv.handler, conv.unread_count) == ("open", "bot", 3)
+        with pytest.raises(ValueError):  # another tenant cannot clear it
+            await conversation.mark_read(conv.id, uuid.uuid4())
+        await conversation.mark_read(conv.id, tid)
+        await session.refresh(conv)
+        assert conv.unread_count == 0
         bodies = (await session.scalars(sa.select(Message.body).where(Message.sender == "bot"))).all()
     assert bodies.count("Selamat datang") == 2  # greeted at the start and after reopening only
 

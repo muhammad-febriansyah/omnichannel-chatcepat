@@ -1540,6 +1540,12 @@ export async function resolveConversation(conversationId: string) {
   revalidatePath("/inbox");
 }
 
+export async function markConversationRead(conversationId: string) {
+  const session = await requireSession();
+  await convAction(conversationId, "read", session);
+  revalidatePath("/inbox", "layout");
+}
+
 export async function reopenConversation(conversationId: string) {
   const session = await requireSession();
   await convAction(conversationId, "reopen", session);

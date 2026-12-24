@@ -22,6 +22,7 @@ import { ChatScroll } from "@/components/app/chat-scroll";
 import { MessageMedia } from "@/components/app/message-media";
 import { ChannelBadge } from "@/components/app/channel-icon";
 import { Composer } from "@/components/app/composer";
+import { MarkRead } from "@/components/app/mark-read";
 import { ConversationActions } from "@/components/app/conversation-actions";
 import { getConversation, getThread } from "@/lib/queries";
 import { db } from "@/lib/db";
@@ -143,6 +144,8 @@ export default async function ThreadPage({
 
   return (
     <div className="flex h-full">
+      {/* A platform admin looking into a tenant must not clear the tenant's unread chats. */}
+      {!session.impersonating && <MarkRead conversationId={conversationId} unread={conv.unreadCount} />}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* header: identitas kontak */}
         <div className="flex h-16 items-center gap-3 border-b border-border bg-card px-4 sm:px-5">

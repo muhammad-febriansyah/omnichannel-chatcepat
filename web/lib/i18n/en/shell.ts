@@ -58,6 +58,11 @@ export const shell: Record<string, string> = {
   "Kelola sebagai tenant": "Manage as tenant",
   "Belum ada tenant": "No tenants yet",
   Notifikasi: "Notifications",
+  "Notifikasi, {n} perlu dilihat": "Notifications, {n} to review",
+  "Chat belum dibaca, channel terputus, dan masa paket.": "Unread chats, disconnected channels, and plan expiry.",
+  "Hubungkan lagi supaya pesan masuk.": "Reconnect to receive messages.",
+  "Tidak ada yang perlu dilihat.": "Nothing needs your attention.",
+  "Notifikasi gagal dimuat. Coba buka lagi.": "Couldn't load notifications. Try opening this again.",
   Bahasa: "Language",
   // menu search
   "Cari menu…": "Search menu…",

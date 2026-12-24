@@ -18,6 +18,7 @@ from ..services.conversation import (
     DailyCapReached,
     ServiceWindowClosed,
     assign_conversation,
+    mark_read,
     send_agent_reply,
     send_comment_reply,
     set_handler,
@@ -253,6 +254,19 @@ async def conversation_resolve(
     _auth(x_service_token)
     _require(x_actor_role, "conversation.takeover")
     return {"data": await set_status(conversation_id, "resolved", _tenant(x_tenant_id))}
+
+
+@router.post("/conversations/{conversation_id}/read")
+async def conversation_read(
+    conversation_id: uuid.UUID,
+    x_service_token: str | None = Header(default=None),
+    x_actor_role: str | None = Header(default=None),
+    x_tenant_id: str | None = Header(default=None),
+) -> dict:
+    """Percakapan sudah dibuka: nolkan jumlah belum dibaca."""
+    _auth(x_service_token)
+    _require(x_actor_role, "conversation.view_assigned")
+    return {"data": await mark_read(conversation_id, _tenant(x_tenant_id))}
 
 
 @router.post("/conversations/{conversation_id}/reopen")
