@@ -23,7 +23,7 @@ function HeaderSkeleton({ tabs = false }: { tabs?: boolean }) {
 
 export function StatGroupSkeleton({ count = 4 }: { count?: number }) {
   return (
-    <div className="grid overflow-hidden rounded-[20px] bg-card sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid overflow-hidden rounded-[16px] bg-card sm:grid-cols-2 lg:grid-cols-4">
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className={cn("space-y-3 p-5", i > 0 && "border-t border-border sm:border-l sm:border-t-0")}>
           <Skeleton className="h-3.5 w-24" />
@@ -37,7 +37,7 @@ export function StatGroupSkeleton({ count = 4 }: { count?: number }) {
 
 export function TableSkeleton({ rows = 6, cols = 5 }: { rows?: number; cols?: number }) {
   return (
-    <div className="rounded-[20px] bg-card p-5">
+    <div className="rounded-[16px] bg-card p-5">
       <div className="mb-4 flex items-center justify-between gap-3">
         <Skeleton className="h-9 w-64 rounded-lg" />
         <Skeleton className="h-9 w-24 rounded-lg" />
@@ -64,7 +64,7 @@ export function CardGridSkeleton({ count = 6 }: { count?: number }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="space-y-4 rounded-[20px] bg-card p-5">
+        <div key={i} className="space-y-4 rounded-[16px] bg-card p-5">
           <div className="flex items-center gap-3">
             <Skeleton className="size-10 rounded-xl" />
             <div className="flex-1 space-y-2">
@@ -83,7 +83,7 @@ export function CardGridSkeleton({ count = 6 }: { count?: number }) {
 
 export function FormSkeleton() {
   return (
-    <div className="max-w-3xl space-y-5 rounded-[20px] bg-card p-6">
+    <div className="max-w-3xl space-y-5 rounded-[16px] bg-card p-6">
       {Array.from({ length: 4 }).map((_, i) => (
         <div key={i} className="grid gap-4 sm:grid-cols-2">
           {[0, 1].map((j) => (

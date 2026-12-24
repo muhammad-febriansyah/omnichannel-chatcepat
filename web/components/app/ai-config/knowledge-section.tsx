@@ -156,7 +156,7 @@ export function KnowledgeDocs({
                     type="button"
                     aria-label={`${t("Hapus")} ${d.title}`}
                     onClick={() => setToDelete(d)}
-                    className="grid size-6 place-items-center rounded-md text-muted-foreground opacity-0 transition hover:bg-muted hover:text-red-500 focus:opacity-100 group-hover:opacity-100"
+                    className="grid size-6 place-items-center rounded-full text-muted-foreground opacity-0 transition hover:bg-muted hover:text-red-500 focus:opacity-100 group-hover:opacity-100"
                   >
                     <Trash2 className="size-3.5" />
                   </button>
@@ -279,7 +279,7 @@ export function PromoManager({ promos, enabled, onEnabledChange }: { promos: Pro
                     type="button"
                     aria-label={`${t("Edit")} ${p.title}`}
                     onClick={() => setEditing({ id: p.id, v: { title: p.title, description: p.description, code: p.code, startsAt: p.startsAt, endsAt: p.endsAt, isActive: p.isActive } })}
-                    className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className="grid size-6 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
                     <Pencil className="size-3.5" />
                   </button>
@@ -287,7 +287,7 @@ export function PromoManager({ promos, enabled, onEnabledChange }: { promos: Pro
                     type="button"
                     aria-label={`${t("Hapus")} ${p.title}`}
                     onClick={() => setToDelete(p)}
-                    className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-red-500"
+                    className="grid size-6 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-red-500"
                   >
                     <Trash2 className="size-3.5" />
                   </button>

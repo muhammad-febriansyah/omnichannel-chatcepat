@@ -396,7 +396,7 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
     <div className="flex h-full min-h-[560px] flex-col bg-background">
       {/* Top bar */}
       <div className="flex flex-wrap items-center gap-2 border-b border-border bg-card px-3 py-2 sm:px-4">
-        <Link href="/flows" aria-label={tr("Kembali ke daftar flow")} className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground">
+        <Link href="/flows" aria-label={tr("Kembali ke daftar flow")} className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground">
           <ArrowLeft className="size-4" />
         </Link>
         <div className="group/name relative flex min-w-0 flex-1 items-center sm:max-w-md">
@@ -456,7 +456,7 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
           <div className="space-y-2.5 px-3 pb-2 pt-3">
             <div className="flex items-center justify-between px-1">
               <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tr("Langkah")}</span>
-              <button type="button" aria-label={tr("Sembunyikan palet")} onClick={() => setPaletteOpen(false)} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted">
+              <button type="button" aria-label={tr("Sembunyikan palet")} onClick={() => setPaletteOpen(false)} className="grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-muted">
                 <PanelLeft className="size-4" />
               </button>
             </div>
@@ -608,7 +608,7 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
           </ReactFlow>
 
           <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-2">
-            <div className="pointer-events-auto flex items-center rounded-xl border border-border bg-card p-0.5 shadow-sm">
+            <div className="pointer-events-auto flex items-center rounded-full border border-border bg-card p-0.5 shadow-sm">
               {!paletteOpen && (
                 <Button type="button" variant="ghost" size="sm" className="h-8" onClick={() => setPaletteOpen(true)}>
                   <PanelLeft className="size-3.5" /> {tr("Langkah")}
@@ -622,7 +622,7 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
               </Button>
             </div>
             {issueCount > 0 && (
-              <span className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 text-xs font-medium text-red-700 shadow-sm dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+              <span className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-3 text-xs font-medium text-red-700 shadow-sm dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
                 <AlertTriangle className="size-3.5" /> {tr("{n} masalah", { n: issueCount })}
               </span>
             )}

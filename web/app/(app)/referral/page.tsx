@@ -169,7 +169,7 @@ export default async function ReferralPage() {
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {stats.map((c) => (
-          <div key={c.label} className="rounded-[20px] bg-card p-4">
+          <div key={c.label} className="rounded-[16px] bg-card p-4">
             <span className="flex size-9 items-center justify-center rounded-lg" style={{ background: `${c.tone}1a`, color: c.tone }}>
               <c.icon className="size-[18px]" />
             </span>

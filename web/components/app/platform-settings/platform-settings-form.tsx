@@ -431,7 +431,7 @@ export function PlatformSettingsForm({
                 control={control}
                 name="seo.indexable"
                 render={({ field }) => (
-                  <label htmlFor="seo.indexable" className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-border p-4">
+                  <label htmlFor="seo.indexable" className="flex cursor-pointer items-start justify-between gap-4 rounded-[16px] border border-border p-4">
                     <span>
                       <span className="block text-sm font-medium text-foreground">Tampilkan di mesin pencari</span>
                       <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">

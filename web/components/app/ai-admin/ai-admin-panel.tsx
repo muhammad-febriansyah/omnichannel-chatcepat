@@ -398,7 +398,7 @@ function FeaturesCard({ data }: { data: AiAdminData }) {
             .filter((m) => m.purpose === f.purpose && m.isActive)
             .map((m) => ({ value: m.id, label: `${m.label} · ×${m.inputMultiplier}/×${m.outputMultiplier}` }));
           return (
-            <div key={f.value} className="grid items-center gap-3 rounded-xl border border-border p-4 md:grid-cols-[1fr_320px_auto]">
+            <div key={f.value} className="grid items-center gap-3 rounded-[16px] border border-border p-4 md:grid-cols-[1fr_320px_auto]">
               <div>
                 <p className="font-medium">{f.label}</p>
                 <p className="text-xs text-muted-foreground">{f.desc}</p>

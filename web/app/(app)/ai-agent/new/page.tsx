@@ -27,7 +27,7 @@ export default async function NewAgentPage({ searchParams }: { searchParams: Pro
           <Link
             key={p.id}
             href={`/ai-agent/new?preset=${p.id}`}
-            className="group flex flex-col gap-2 rounded-[20px] border border-transparent bg-card p-4 transition hover:border-brand-blue/40 hover:shadow-md"
+            className="group flex flex-col gap-2 rounded-[16px] border border-transparent bg-card p-4 transition hover:border-brand-blue/40 hover:shadow-md"
           >
             <span className="grid size-10 place-items-center rounded-xl bg-muted text-xl">{p.emoji}</span>
             <span className="text-[15px] font-semibold">{p.title}</span>
@@ -39,7 +39,7 @@ export default async function NewAgentPage({ searchParams }: { searchParams: Pro
         ))}
         <Link
           href="/ai-agent/new?preset=kosong"
-          className="group flex flex-col gap-2 rounded-[20px] border border-dashed border-border p-4 transition hover:border-brand-blue/40"
+          className="group flex flex-col gap-2 rounded-[16px] border border-dashed border-border p-4 transition hover:border-brand-blue/40"
         >
           <span className="grid size-10 place-items-center rounded-xl bg-muted text-muted-foreground">
             <PenLine className="size-5" />

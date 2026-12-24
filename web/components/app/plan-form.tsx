@@ -410,7 +410,7 @@ function FeatureInput({ value, onChange }: { value: string[]; onChange: (v: stri
           type="button"
           onClick={add}
           disabled={!draft.trim()}
-          className="inline-flex h-8 items-center gap-1 rounded-md bg-brand-blue px-2.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-40"
+          className="inline-flex h-8 items-center gap-1 rounded-full bg-brand-blue px-2.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-40"
         >
           <Plus className="size-3.5" /> Tambah
         </button>

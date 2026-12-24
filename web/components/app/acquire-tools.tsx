@@ -23,7 +23,7 @@ function CopyBtn({ value }: { value: string }) {
           gooeyToast.error(t("Gagal menyalin"));
         }
       }}
-      className="flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-medium hover:bg-muted/50"
+      className="flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-sm font-medium hover:bg-muted/50"
     >
       {copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />} {t("Salin")}
     </button>
@@ -67,7 +67,7 @@ export function AcquireTools({ slug }: { slug: string }) {
             href={optInUrl}
             target="_blank"
             rel="noreferrer"
-            className="flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-medium hover:bg-muted/50"
+            className="flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-sm font-medium hover:bg-muted/50"
           >
             <ExternalLink className="size-4" /> {t("Buka")}
           </a>

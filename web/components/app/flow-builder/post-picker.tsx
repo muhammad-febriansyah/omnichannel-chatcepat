@@ -71,7 +71,7 @@ export function PostPicker({
               type="button"
               onClick={() => setAccountId(a.id)}
               className={cn(
-                "rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors",
+                "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
                 a.id === accountId
                   ? "border-brand-blue bg-blue-50 text-brand-blue dark:bg-blue-500/10"
                   : "border-transparent bg-muted text-muted-foreground hover:bg-secondary hover:text-foreground",

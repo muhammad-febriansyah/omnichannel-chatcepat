@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { Send, ArrowLeft, Phone, User, Radio, Info } from "lucide-react";
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { WaMessageEditor } from "@/components/app/wa-message-editor";
 import { CHANNEL_META, type ChannelType } from "@/lib/format";
 import { startConversation } from "@/lib/actions";
@@ -189,7 +189,7 @@ export function ComposeForm({
                       key={t}
                       type="button"
                       onClick={() => setMsgType(t)}
-                      className={`flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+                      className={`flex-1 rounded-full border px-3 py-2 text-sm font-medium transition-colors ${
                         msgType === t
                           ? "border-brand-blue bg-blue-50 text-brand-blue dark:bg-blue-500/10"
                           : "border-transparent bg-muted text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -245,7 +245,7 @@ export function ComposeForm({
         <CardFooter className="justify-end gap-2">
           <Link
             href="/inbox"
-            className="inline-flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted/50"
+            className={buttonVariants({ variant: "outline" })}
           >
             {tr("Batal")}
           </Link>

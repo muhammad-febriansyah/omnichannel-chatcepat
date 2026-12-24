@@ -28,7 +28,7 @@ export interface ConversationActionsProps {
 }
 
 const btn =
-  "inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium transition-colors disabled:opacity-50";
+  "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors disabled:opacity-50";
 
 export function ConversationActions({ conversationId, status, handler, canAssign, agents }: ConversationActionsProps) {
   const t = useT();

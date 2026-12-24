@@ -63,7 +63,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <AccordionItem value={value} className="rounded-[20px] bg-card not-last:border-b">
+    <AccordionItem value={value} className="rounded-[16px] bg-card not-last:border-b">
       <AccordionTrigger className="items-center gap-2.5 px-3 py-2.5 hover:no-underline">
         <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300">
           <Icon className="size-3.5" />
@@ -87,7 +87,7 @@ function Chips<T extends string>({ value, options, onChange }: { value: T; optio
           type="button"
           onClick={() => onChange(o.value)}
           className={cn(
-            "rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors",
+            "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
             value === o.value ? "border-brand-blue bg-blue-50 text-brand-blue dark:bg-blue-500/10" : "border-transparent bg-muted text-muted-foreground hover:bg-secondary hover:text-foreground",
           )}
         >
@@ -297,7 +297,7 @@ export function AiConfigEditor({
                   type="button"
                   aria-label={tr("Hapus contoh")}
                   onClick={() => set("examples", v.examples.filter((_, j) => j !== i))}
-                  className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-background hover:text-red-500"
+                  className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-background hover:text-red-500"
                 >
                   <Trash2 className="size-3.5" />
                 </button>

@@ -189,7 +189,7 @@ export function WaEmbeddedSignup() {
       <button
         onClick={launch}
         disabled={busy}
-        className="inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-[#25d366] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1ebe5b] active:scale-[0.99] disabled:opacity-60"
+        className="inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-full bg-[#25d366] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1ebe5b] active:scale-[0.99] disabled:opacity-60"
       >
         {busy ? <Loader2 className="size-5 animate-spin" /> : <ChannelIcon type="wa_official" className="size-5" />}
         {busy ? t("Menghubungkan…") : t("Hubungkan WhatsApp")}

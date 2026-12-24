@@ -94,7 +94,7 @@ export function FlowTemplatesGallery({ category: initialCategory, allowedNodes =
       </div>
 
       {/* Search + filters on one white card. */}
-      <div className="space-y-3 rounded-[20px] border border-border bg-card p-4 shadow-sm">
+      <div className="space-y-3 rounded-[16px] border border-border bg-card p-4 shadow-sm">
         <label className="relative block max-w-md">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -105,7 +105,7 @@ export function FlowTemplatesGallery({ category: initialCategory, allowedNodes =
             className="h-10 pl-9 pr-9"
           />
           {query && (
-            <button type="button" aria-label={tr("Hapus pencarian")} onClick={() => setQuery("")} className="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-muted">
+            <button type="button" aria-label={tr("Hapus pencarian")} onClick={() => setQuery("")} className="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-muted">
               <X className="size-3.5" />
             </button>
           )}
@@ -152,7 +152,7 @@ export function FlowTemplatesGallery({ category: initialCategory, allowedNodes =
       </div>
 
       {list.length === 0 && (
-        <p className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+        <p className="rounded-[16px] border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
           {tr("Belum ada template yang cocok. Coba kata lain, atau buat flow kosong lewat Flow Baru di tab Flow.")}
         </p>
       )}
@@ -177,7 +177,7 @@ function TemplateCard({ t, allowedNodes }: { t: FlowTemplate; allowedNodes: stri
   const Icon = style.icon;
   const tr = useT();
   return (
-    <div className="flex flex-col gap-3 rounded-[20px] border border-transparent bg-card p-4 transition hover:border-brand-blue/40 hover:shadow-md">
+    <div className="flex flex-col gap-3 rounded-[16px] border border-transparent bg-card p-4 transition hover:border-brand-blue/40 hover:shadow-md">
       <div className="flex items-start gap-3">
         <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", style.tint)}>
           <Icon className="size-5" />

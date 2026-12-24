@@ -101,7 +101,7 @@ export function ConversationList({ items, accounts = [] }: { items: ConvItem[]; 
         </div>
         <Link
           href="/inbox/new"
-          className="inline-flex items-center gap-1.5 rounded-lg bg-brand-blue px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-brand-blue/90"
+          className="inline-flex items-center gap-1.5 rounded-full bg-brand-blue px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-brand-blue/90"
         >
           <PenLine className="size-3.5" /> {t("Pesan Baru")}
         </Link>

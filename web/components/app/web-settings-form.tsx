@@ -101,7 +101,7 @@ function ImageUpload({
           type="button"
           onClick={() => ref.current?.click()}
           disabled={busy}
-          className="flex h-11 items-center gap-2 rounded-lg border border-border bg-background px-4 text-sm font-medium transition hover:bg-card disabled:opacity-60"
+          className="flex h-11 items-center gap-2 rounded-full border border-border bg-background px-4 text-sm font-medium transition hover:bg-card disabled:opacity-60"
         >
           {busy ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
           {busy ? t("Mengunggah…") : value ? t("Ganti") : t("Unggah")}
@@ -110,7 +110,7 @@ function ImageUpload({
           <button
             type="button"
             onClick={() => onChange("")}
-            className="flex size-11 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-card hover:text-foreground"
+            className="flex size-11 items-center justify-center rounded-full border border-border text-muted-foreground transition hover:bg-card hover:text-foreground"
             aria-label={t("Hapus gambar")}
           >
             <X className="size-4" />

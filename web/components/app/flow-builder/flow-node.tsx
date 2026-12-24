@@ -148,7 +148,7 @@ function FlowNodeImpl({ id, data, selected }: NodeProps<FlowRFNode>) {
               updateNodeData(id, { disabled: !off });
             }}
             className={cn(
-              "nodrag nopan grid size-7 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground",
+              "nodrag nopan grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground",
               off || selected ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
               off && "text-amber-600",
             )}
@@ -167,7 +167,7 @@ function FlowNodeImpl({ id, data, selected }: NodeProps<FlowRFNode>) {
               void deleteElements({ nodes: [{ id }] });
             }}
             className={cn(
-              "nodrag nopan grid size-7 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/15",
+              "nodrag nopan grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/15",
               selected ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
             )}
           >

@@ -60,7 +60,7 @@ export function NotificationSheet() {
       }}
     >
       <SheetTrigger
-        className="relative grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        className="relative grid size-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         aria-label={total ? t("Notifikasi, {n} perlu dilihat", { n: total }) : t("Notifikasi")}
       >
         <Bell className="size-[18px]" />

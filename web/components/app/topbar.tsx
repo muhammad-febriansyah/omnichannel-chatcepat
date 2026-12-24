@@ -52,7 +52,7 @@ export function Topbar({
       {/* left: toggle + search/switcher */}
       <button
         onClick={onToggleSidebar}
-        className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         aria-label={t("Tampilkan / sembunyikan menu samping")}
         title={t("Tampilkan / sembunyikan menu")}
       >
@@ -63,7 +63,7 @@ export function Topbar({
         <DropdownMenu>
           <DropdownMenuTrigger
             disabled={pendingSwitch}
-            className="flex h-10 items-center gap-2 rounded-[10px] border border-border bg-background px-3 text-sm outline-none transition-colors hover:border-muted-foreground/40 hover:bg-card focus-visible:border-brand-blue data-[popup-open]:border-brand-blue disabled:opacity-60"
+            className="flex h-10 items-center gap-2 rounded-full border border-border bg-background px-3 text-sm outline-none transition-colors hover:border-muted-foreground/40 hover:bg-card focus-visible:border-brand-blue data-[popup-open]:border-brand-blue disabled:opacity-60"
           >
             <Building2 className="size-4 shrink-0 text-brand-blue" />
             <span className="max-w-[180px] truncate font-medium text-foreground">
@@ -97,11 +97,11 @@ export function Topbar({
         <NotificationSheet />
 
         <DropdownMenu>
-          <DropdownMenuTrigger className="ml-1 flex h-10 items-center gap-2 rounded-[10px] border border-border bg-card py-1 pl-1 pr-2.5 outline-none transition-colors hover:border-muted-foreground/40 hover:bg-background focus-visible:border-brand-blue data-[popup-open]:border-brand-blue data-[popup-open]:bg-background">
-            <span className="relative grid size-[30px] place-items-center overflow-hidden rounded-lg bg-gradient-to-br from-brand-navy to-brand-blue text-[11px] font-bold tracking-wide text-white">
+          <DropdownMenuTrigger className="ml-1 flex h-10 items-center gap-2 rounded-full border border-border bg-card py-1 pl-1 pr-2.5 outline-none transition-colors hover:border-muted-foreground/40 hover:bg-background focus-visible:border-brand-blue data-[popup-open]:border-brand-blue data-[popup-open]:bg-background">
+            <span className="relative grid size-[30px] place-items-center rounded-full bg-gradient-to-br from-brand-navy to-brand-blue text-[11px] font-bold tracking-wide text-white">
               {session.avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- aset upload user
-                <img src={session.avatarUrl} alt={session.name} className="size-full object-cover" />
+                <img src={session.avatarUrl} alt={session.name} className="size-full rounded-full object-cover" />
               ) : (
                 initials(session.name)
               )}

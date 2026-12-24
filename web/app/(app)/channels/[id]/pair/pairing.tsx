@@ -107,7 +107,7 @@ export function Pairing({ channelId }: { channelId: string }) {
       {/* Konten: tutorial (kiri) + QR (kanan) */}
       <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Tutorial bernomor */}
-        <div className="rounded-[20px] bg-card p-6 sm:p-7">
+        <div className="rounded-[16px] bg-card p-6 sm:p-7">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{t("Cara menyambungkan")}</h2>
           <ol className="mt-5 space-y-5">
             {STEPS.map((s, i) => {
@@ -176,7 +176,7 @@ export function Pairing({ channelId }: { channelId: string }) {
               <span className="text-sm font-medium text-foreground">{err}</span>
               <button
                 onClick={() => location.reload()}
-                className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-blue px-4 text-sm font-semibold text-white transition hover:opacity-90"
+                className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-blue px-4 text-sm font-semibold text-white transition hover:opacity-90"
               >
                 <RefreshCw className="size-4" /> {t("Coba lagi")}
               </button>

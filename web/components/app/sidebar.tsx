@@ -160,7 +160,7 @@ export function Sidebar({
                           title={t("Fitur paket {plan} — klik untuk upgrade", { plan })}
                           aria-label={t("{label} (terkunci, butuh paket {plan})", { label: t(it.label), plan })}
                           className={cn(
-                            "relative flex items-center rounded-xl text-[13.5px] font-medium text-muted-foreground/50 transition-colors hover:bg-muted hover:text-muted-foreground",
+                            "relative flex items-center rounded-full text-[13.5px] font-medium text-muted-foreground/50 transition-colors hover:bg-muted hover:text-muted-foreground",
                             collapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2",
                           )}
                         >
@@ -178,10 +178,10 @@ export function Sidebar({
                         title={collapsed ? t(it.label) : undefined}
                         aria-current={isActive ? "page" : undefined}
                         className={cn(
-                          "relative flex items-center rounded-xl text-[13.5px] font-medium transition-colors",
+                          "relative flex items-center rounded-full text-[13.5px] font-medium transition-colors",
                           collapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2",
                           isActive
-                            ? "bg-brand-blue font-semibold text-white shadow-[0_6px_16px_-6px_rgba(59,130,246,0.6)]"
+                            ? "bg-brand-blue font-semibold text-white"
                             : "text-muted-foreground hover:bg-muted hover:text-foreground",
                         )}
                       >
@@ -220,7 +220,7 @@ export function Sidebar({
             rel="noreferrer"
             title={t("Hubungi Admin")}
             aria-label={t("Hubungi Admin")}
-            className="mx-auto grid size-9 place-items-center rounded-lg bg-emerald-50 text-emerald-600 transition-colors hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300"
+            className="mx-auto grid size-9 place-items-center rounded-full bg-emerald-50 text-emerald-600 transition-colors hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300"
           >
             <LifeBuoy className="size-[18px]" />
           </a>
@@ -245,7 +245,7 @@ export function Sidebar({
           onClick={() => startLogout(() => logout())}
           disabled={pendingLogout}
           className={cn(
-            "flex items-center rounded-lg text-muted-foreground transition-colors hover:bg-red-50 hover:text-danger disabled:opacity-50 dark:hover:bg-red-500/10",
+            "flex items-center rounded-full text-muted-foreground transition-colors hover:bg-red-50 hover:text-danger disabled:opacity-50 dark:hover:bg-red-500/10",
             collapsed ? "mx-auto size-9 justify-center" : "h-9 gap-2 px-3 text-[13px] font-medium",
           )}
           title={t("Keluar")}

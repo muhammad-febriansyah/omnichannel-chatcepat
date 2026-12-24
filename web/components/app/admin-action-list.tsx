@@ -32,7 +32,7 @@ function Group({
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex min-w-0 flex-col rounded-2xl border border-border p-4">
+    <section className="flex min-w-0 flex-col rounded-[16px] border border-border p-4">
       <header className="mb-3 flex items-start gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-full" style={{ background: `${tone}14`, color: tone }}>
           <Icon className="size-4" strokeWidth={2} />
@@ -130,7 +130,7 @@ export function AdminActionList({
           <ItemRow key={`${i.tenantId}-${idx}`} item={i} when={relDay(i.when, now)} />
         ))}
       </Group>
-      <section className="flex items-start gap-3 rounded-2xl border border-dashed border-border p-4 text-xs text-muted-foreground">
+      <section className="flex items-start gap-3 rounded-[16px] border border-dashed border-border p-4 text-xs text-muted-foreground">
         <AlertTriangle className="mt-0.5 size-4 shrink-0" />
         <p>
           Angka langganan dihitung dari riwayat pembayaran: paket bulanan berlaku 30 hari, tahunan 365 hari sejak dibayar.

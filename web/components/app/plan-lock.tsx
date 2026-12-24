@@ -32,7 +32,7 @@ export function PlanLock({
         </p>
         <Link
           href="/billing"
-          className="mt-1 inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand-blue px-4 text-sm font-semibold text-white transition hover:opacity-90"
+          className="mt-1 inline-flex h-10 items-center gap-1.5 rounded-full bg-brand-blue px-4 text-sm font-semibold text-white transition hover:opacity-90"
         >
           <Sparkles className="size-4" /> <T>Lihat Paket</T> <ArrowRight className="size-4" />
         </Link>

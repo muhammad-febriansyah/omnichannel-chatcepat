@@ -133,7 +133,7 @@ export function ProfileForm({ initial }: { initial: ProfileInitial }) {
               type="button"
               onClick={() => fileRef.current?.click()}
               disabled={busy}
-              className="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-sm font-medium transition hover:bg-card disabled:opacity-60"
+              className="flex h-9 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-sm font-medium transition hover:bg-card disabled:opacity-60"
             >
               <Camera className="size-4" /> {avatar ? t("Ganti") : t("Unggah")}
             </button>
@@ -142,7 +142,7 @@ export function ProfileForm({ initial }: { initial: ProfileInitial }) {
                 type="button"
                 onClick={() => setAvatar(null)}
                 disabled={busy}
-                className="flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium text-danger transition hover:bg-danger/10 disabled:opacity-60"
+                className="flex h-9 items-center gap-1.5 rounded-full border border-border px-3 text-sm font-medium text-danger transition hover:bg-danger/10 disabled:opacity-60"
               >
                 <Trash2 className="size-4" /> {t("Hapus")}
               </button>

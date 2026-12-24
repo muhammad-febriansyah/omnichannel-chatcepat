@@ -145,7 +145,7 @@ function VariantsField({ value, onChange, placeholder }: { value: string[]; onCh
               type="button"
               aria-label={t("Hapus variasi")}
               onClick={() => onChange(value.filter((_, j) => j !== i))}
-              className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-red-500"
+              className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-red-500"
             >
               <Trash2 className="size-3.5" />
             </button>
@@ -300,7 +300,7 @@ export function ConfigPanel({
                   type="button"
                   onClick={() => set<"trigger">(k === "broadcast" || d.kind === "broadcast" ? { kind: k, channels: [] } : { kind: k })}
                   className={cn(
-                    "rounded-lg border px-2 py-2 text-xs font-medium transition-colors",
+                    "rounded-full border px-2 py-2 text-xs font-medium transition-colors",
                     d.kind === k ? "border-brand-blue bg-blue-50 text-brand-blue dark:bg-blue-500/10" : "border-transparent bg-muted text-muted-foreground hover:bg-secondary hover:text-foreground",
                   )}
                 >
@@ -414,7 +414,7 @@ export function ConfigPanel({
                     aria-label="Hapus variasi"
                     disabled={d.texts.length <= 1}
                     onClick={() => update(d.texts.filter((_, j) => j !== i))}
-                    className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-red-500 disabled:opacity-30"
+                    className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-red-500 disabled:opacity-30"
                   >
                     <Trash2 className="size-3.5" />
                   </button>
@@ -530,7 +530,7 @@ export function ConfigPanel({
                   placeholder="nilai"
                   className={inputCls}
                 />
-                <button type="button" aria-label="Hapus variabel" onClick={() => update(d.pairs.filter((_, j) => j !== i))} className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-red-500">
+                <button type="button" aria-label="Hapus variabel" onClick={() => update(d.pairs.filter((_, j) => j !== i))} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-red-500">
                   <Trash2 className="size-4" />
                 </button>
               </div>
@@ -581,7 +581,7 @@ export function ConfigPanel({
                     ) : (
                       <span className="flex-1" />
                     )}
-                    <button type="button" aria-label={t("Hapus aturan")} onClick={() => update(d.rules.filter((_, j) => j !== i))} className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-background hover:text-red-500">
+                    <button type="button" aria-label={t("Hapus aturan")} onClick={() => update(d.rules.filter((_, j) => j !== i))} className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-background hover:text-red-500">
                       <Trash2 className="size-3.5" />
                     </button>
                   </div>
@@ -622,7 +622,7 @@ export function ConfigPanel({
                     placeholder={t("Label pilihan")}
                     className={inputCls}
                   />
-                  <button type="button" aria-label={t("Hapus pilihan")} disabled={d.options.length <= 2} onClick={() => update(d.options.filter((_, j) => j !== i))} className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-red-500 disabled:opacity-40">
+                  <button type="button" aria-label={t("Hapus pilihan")} disabled={d.options.length <= 2} onClick={() => update(d.options.filter((_, j) => j !== i))} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-red-500 disabled:opacity-40">
                     <Trash2 className="size-4" />
                   </button>
                 </div>
@@ -687,7 +687,7 @@ export function ConfigPanel({
           </TabsList>
           <TabsContent value="atur" className="space-y-3">
             <AiConfigEditor value={ai} onChange={(next) => set<"ai_agent">({ ai: next })} docs={docs} promos={promos} />
-            <div className="rounded-xl border border-dashed border-border p-3 text-[11.5px] leading-relaxed text-muted-foreground">
+            <div className="rounded-[16px] border border-dashed border-border p-3 text-[11.5px] leading-relaxed text-muted-foreground">
               <div className="mb-1.5 font-semibold text-foreground">{t("Dua jalur keluar")}</div>
               <div className="flex items-start gap-2">
                 <span className="mt-1 size-2 shrink-0 rounded-full" style={{ background: meta.color }} />
@@ -730,7 +730,7 @@ export function ConfigPanel({
           <div className="truncate text-sm font-semibold">{t(meta.label)}</div>
           <div className="truncate text-[11px] text-muted-foreground">{t(meta.desc)}</div>
         </div>
-        <button type="button" onClick={onClose} aria-label={t("Tutup panel")} className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted">
+        <button type="button" onClick={onClose} aria-label={t("Tutup panel")} className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-muted">
           <X className="size-4" />
         </button>
       </div>
