@@ -54,6 +54,9 @@ class Conversation(UUIDPkMixin, TimestampMixin, Base):
         sa.TIMESTAMP(timezone=True)
     )
 
+    # Not a column: set while handling the message that reopened a resolved conversation.
+    reopened = False
+
     # Relationships — eager-load di repository (joinedload many-to-one, selectinload koleksi).
     contact: Mapped["Contact"] = relationship()
     channel: Mapped["Channel"] = relationship()

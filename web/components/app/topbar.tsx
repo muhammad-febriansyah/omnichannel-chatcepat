@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, Settings, ChevronDown, PanelLeft, User, LogOut, Building2, Check } from "lucide-react";
+import { Settings, ChevronDown, PanelLeft, User, LogOut, Building2, Check } from "lucide-react";
 import { logout, setActingTenant } from "@/lib/actions";
 import { initials, roleLabel } from "@/lib/format";
 import {
@@ -15,6 +15,7 @@ import {
 import type { Session } from "@/lib/session";
 import type { ResolvedNavSection } from "@/lib/nav";
 import { MenuSearch } from "@/components/app/menu-search";
+import { NotificationSheet } from "@/components/app/notification-sheet";
 import { LanguageSwitcher } from "@/components/app/language-switcher";
 import { useT } from "@/components/i18n-provider";
 
@@ -93,13 +94,7 @@ export function Topbar({
       {/* right */}
       <div className="ml-auto flex items-center gap-2">
         <LanguageSwitcher />
-        <button
-          className="relative grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          aria-label={t("Notifikasi")}
-        >
-          <Bell className="size-[18px]" />
-          <span className="absolute right-1.5 top-1.5 size-2 rounded-full border-2 border-card bg-danger" />
-        </button>
+        <NotificationSheet />
 
         <DropdownMenu>
           <DropdownMenuTrigger className="ml-1 flex h-10 items-center gap-2 rounded-[10px] border border-border bg-card py-1 pl-1 pr-2.5 outline-none transition-colors hover:border-muted-foreground/40 hover:bg-background focus-visible:border-brand-blue data-[popup-open]:border-brand-blue data-[popup-open]:bg-background">

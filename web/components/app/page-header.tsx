@@ -22,7 +22,7 @@ export function PageHeader({
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-[28px] sm:leading-9">{tnode(title)}</h1>
           {description && <p className="mt-1 text-sm text-muted-foreground">{tnode(description)}</p>}
         </div>
-        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-2 sm:shrink-0">{actions}</div>}
       </div>
       {tabs && <div className="mt-4">{tabs}</div>}
     </div>

@@ -1,7 +1,8 @@
 """AI token balance + usage (migration 0025). Tenant-scoped, raw SQL for clarity.
 
 Balance = sum of non-expired buckets (monthly plan allowance + paid top-ups).
-Usage drains the bucket that expires first; the plan allowance for the current
+An expired subscription gets no allowance and cannot use what is left of it; paid
+top-ups keep working. Usage drains the bucket that expires first; the plan allowance for the current
 month is created lazily the first time a tenant uses AI that month.
 """
 
@@ -14,18 +15,16 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # Effective plan: the linked plan row, else the first active plan of the tenant's
-# tier; an expired subscription falls back to the basic tier (like the web session).
+# tier. An expired subscription keeps Basic features but gets no tokens.
 _PLAN_TOKENS = text(
     """
     WITH t AS (
-        SELECT id, plan_id,
-               CASE WHEN plan_expires_at IS NOT NULL AND plan_expires_at < now()
-                    THEN 'basic' ELSE plan::text END AS tier,
-               plan_expires_at IS NOT NULL AND plan_expires_at < now() AS expired
-        FROM tenants WHERE id = :tenant_id
+        SELECT id, plan_id, plan::text AS tier
+        FROM tenants
+        WHERE id = :tenant_id AND (plan_expires_at IS NULL OR plan_expires_at >= now())
     )
     SELECT COALESCE(
-        (SELECT p.ai_tokens_monthly FROM plans p, t WHERE p.id = t.plan_id AND NOT t.expired),
+        (SELECT p.ai_tokens_monthly FROM plans p, t WHERE p.id = t.plan_id),
         (SELECT p.ai_tokens_monthly FROM plans p, t
           WHERE p.tier::text = t.tier AND p.is_active ORDER BY p.sort_order LIMIT 1),
         0
@@ -46,11 +45,28 @@ _ENSURE_PLAN_BUCKET = text(
     """
 )
 
-_REMAINING = text(
+# Renewing or upgrading mid-month raises this month's allowance. A separate UPDATE,
+# because ON CONFLICT DO UPDATE would lock the row on every AI reply.
+_RAISE_PLAN_BUCKET = text(
     """
+    UPDATE ai_credit_buckets SET tokens_total = :tokens
+    WHERE tenant_id = :tenant_id AND source = 'plan' AND tokens_total < :tokens
+      AND period_start = date_trunc('month', now() AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'Asia/Jakarta'
+    """
+)
+
+# Buckets the tenant may use now. Keep in step with web/lib/ai-balance.ts.
+_USABLE = """
+    tenant_id = :tenant_id AND (expires_at IS NULL OR expires_at > now())
+    AND NOT (source = 'plan' AND EXISTS (
+        SELECT 1 FROM tenants WHERE id = :tenant_id AND plan_expires_at < now()))
+"""
+
+_REMAINING = text(
+    f"""
     SELECT COALESCE(SUM(GREATEST(tokens_total - tokens_used, 0)), 0)
     FROM ai_credit_buckets
-    WHERE tenant_id = :tenant_id AND (expires_at IS NULL OR expires_at > now())
+    WHERE {_USABLE}
     """
 )
 
@@ -58,6 +74,7 @@ _REMAINING = text(
 async def ensure_plan_bucket(session: AsyncSession, tenant_id: uuid.UUID) -> None:
     tokens = int((await session.execute(_PLAN_TOKENS, {"tenant_id": tenant_id})).scalar() or 0)
     await session.execute(_ENSURE_PLAN_BUCKET, {"tenant_id": tenant_id, "tokens": tokens})
+    await session.execute(_RAISE_PLAN_BUCKET, {"tenant_id": tenant_id, "tokens": tokens})
 
 
 async def remaining(session: AsyncSession, tenant_id: uuid.UUID) -> int:
@@ -92,10 +109,10 @@ async def charge(
         rows = (
             await session.execute(
                 text(
-                    """
+                    f"""
                     SELECT id, tokens_total - tokens_used AS left_
                     FROM ai_credit_buckets
-                    WHERE tenant_id = :tenant_id AND (expires_at IS NULL OR expires_at > now())
+                    WHERE {_USABLE}
                     ORDER BY expires_at NULLS LAST, created_at
                     FOR UPDATE
                     """

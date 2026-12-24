@@ -477,7 +477,8 @@ async def run(
             return outcome
 
     # Tak ada state → cocokkan trigger.
-    is_first = (await messages.count_inbound(session, conv.id)) <= 1
+    # A resolved conversation that was reopened starts over, so it is greeted again.
+    is_first = conv.reopened or (await messages.count_inbound(session, conv.id)) <= 1
     idle_hours = None
     if not is_first:
         prev = await messages.previous_inbound_at(session, conv.id)

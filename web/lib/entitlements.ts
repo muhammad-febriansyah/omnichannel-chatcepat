@@ -51,7 +51,9 @@ export const tenantEntitlements = cache(async (tenantId: string, tier: TenantPla
       orderBy: [asc(plans.sortOrder)],
     });
   }
-  return { ...resolveEntitlements(tier, row ?? null), planName: row?.name ?? PLAN_LABEL[tier] };
+  const ent = resolveEntitlements(tier, row ?? null);
+  // An expired subscription keeps Basic features but gets no AI tokens.
+  return { ...ent, aiTokensMonthly: expired ? 0 : ent.aiTokensMonthly, planName: row?.name ?? PLAN_LABEL[tier] };
 });
 
 export async function sessionEntitlements(session: Session) {

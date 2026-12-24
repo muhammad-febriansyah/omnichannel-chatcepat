@@ -99,6 +99,45 @@ async def test_inbound_with_wrong_channel_type_is_dropped(service_db):
     assert sent.await_count == 0
 
 
+async def test_message_after_resolve_reopens_the_same_conversation(service_db):
+    # A second conversation would list the same customer twice in the inbox.
+    factory, sent = service_db
+    tid, cid = await seed(factory)
+    async with factory() as session, session.begin():
+        session.add(Flow(tenant_id=tid, name="Sapa", trigger="welcome", status="active", definition={"nodes": [
+            {"id": "start", "type": "trigger", "trigger": {"kind": "welcome"}, "next": "hi"},
+            {"id": "hi", "type": "send_text", "text": "Selamat datang", "next": None},
+        ]}))
+    await inbound.handle(incoming(cid))
+    async with factory() as session, session.begin():
+        await session.execute(sa.update(Conversation).values(status="resolved", handler="agent"))
+    await inbound.handle(incoming(cid, "halo lagi"))
+    await inbound.handle(incoming(cid, "masih di sini"))
+    async with factory() as session:
+        conv = (await session.scalars(sa.select(Conversation))).one()
+        assert (conv.status, conv.handler, conv.unread_count) == ("open", "bot", 3)
+        with pytest.raises(ValueError):  # another tenant cannot clear it
+            await conversation.mark_read(conv.id, uuid.uuid4())
+        await conversation.mark_read(conv.id, tid)
+        await session.refresh(conv)
+        assert conv.unread_count == 0
+        bodies = (await session.scalars(sa.select(Message.body).where(Message.sender == "bot"))).all()
+    assert bodies.count("Selamat datang") == 2  # greeted at the start and after reopening only
+
+
+async def test_reopened_conversation_gets_the_fallback_text_again(service_db):
+    factory, _ = service_db
+    _, cid = await seed(factory)
+    await inbound.handle(incoming(cid))
+    async with factory() as session, session.begin():
+        await session.execute(sa.update(Conversation).values(status="resolved"))
+    await inbound.handle(incoming(cid, "halo lagi"))
+    await inbound.handle(incoming(cid, "masih di sini"))
+    async with factory() as session:
+        bodies = (await session.scalars(sa.select(Message.body).where(Message.sender == "bot"))).all()
+    assert len(bodies) == 2  # once at the start, once after reopening, not on every message
+
+
 async def test_broadcast_rechecks_optout_and_serializes_dispatch(service_db):
     factory, sent = service_db
     tid, cid = await seed(factory)
@@ -323,3 +362,53 @@ async def test_expiry_emails_are_sent_once_even_when_a_day_was_missed(service_db
         ("over@example.test", "Paket ChatCepat Anda telah habis"),
         ("soon@example.test", "Paket ChatCepat Anda akan segera habis"),
     ]
+
+
+@pytest.mark.asyncio
+async def test_expired_plan_has_no_ai_tokens_until_renewed(service_db):
+    from app.repositories import ai_billing
+
+    factory, _ = service_db
+    tid = uuid.uuid4()
+    expiry = "UPDATE tenants SET plan_expires_at = now() + make_interval(days => :d) WHERE id = :t"
+    async with factory() as session, session.begin():
+        await session.execute(sa.text(
+            """CREATE TABLE ai_credit_buckets (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid,
+               source text, tokens_total bigint, tokens_used bigint DEFAULT 0, period_start timestamptz,
+               expires_at timestamptz, note text, created_at timestamptz DEFAULT now())"""))
+        await session.execute(sa.text(
+            "CREATE UNIQUE INDEX ON ai_credit_buckets (tenant_id, period_start) WHERE source = 'plan'"))
+        await session.execute(sa.text(
+            """CREATE TABLE ai_usage (tenant_id uuid, feature text, model text, input_tokens int,
+               output_tokens int, charged_tokens bigint, conversation_id uuid)"""))
+        for tier, tokens in (("basic", 300), ("pro", 500), ("enterprise", 900)):
+            await session.execute(sa.text(
+                "INSERT INTO plans (id, name, slug, tier, price_idr, ai_tokens_monthly) "
+                "VALUES (gen_random_uuid(), CAST(:n AS text), CAST(:n AS text), CAST(:n AS tenant_plan), 1, :k)"),
+                {"n": tier, "k": tokens})
+        session.add(Tenant(id=tid, name="T", slug=uuid.uuid4().hex, plan="pro", status="active"))
+        await session.flush()
+
+        async def spend(n):
+            await ai_billing.charge(session, tid, feature="flow_reply", model="m", input_tokens=n,
+                                    output_tokens=0, input_mult=1, output_mult=1)
+
+        # Expired from the start of the month: nothing, not even Basic's allowance.
+        await session.execute(sa.text(expiry), {"d": -1, "t": tid})
+        assert await ai_billing.remaining(session, tid) == 0
+        # Renewed in the same month: the full allowance comes back.
+        await session.execute(sa.text(expiry), {"d": 30, "t": tid})
+        assert await ai_billing.remaining(session, tid) == 500
+        await spend(100)
+        # Expires again: what is left of the plan is locked, a paid top-up is not.
+        await session.execute(sa.text(expiry), {"d": -1, "t": tid})
+        assert await ai_billing.remaining(session, tid) == 0
+        await session.execute(sa.text(
+            "INSERT INTO ai_credit_buckets (tenant_id, source, tokens_total, expires_at) "
+            "VALUES (:t, 'topup', 50, now() + interval '90 days')"), {"t": tid})
+        await spend(20)
+        assert await ai_billing.remaining(session, tid) == 30
+        # Upgrade mid-month: the bigger allowance applies, tokens already used still count.
+        await session.execute(sa.text(expiry), {"d": 30, "t": tid})
+        await session.execute(sa.text("UPDATE tenants SET plan = 'enterprise' WHERE id = :t"), {"t": tid})
+        assert await ai_billing.remaining(session, tid) == 800 + 30

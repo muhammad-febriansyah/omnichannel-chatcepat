@@ -333,6 +333,19 @@ async def set_status(
     return {"status": status}
 
 
+async def mark_read(conversation_id: uuid.UUID, tenant_id: uuid.UUID | None = None) -> dict:
+    """Agen membuka percakapan: nolkan unread_count."""
+    async with AsyncSessionLocal() as session:
+        async with session.begin():
+            conv = await _load(session, conversation_id, tenant_id)
+            changed = conv.unread_count > 0
+            conv.unread_count = 0
+            tenant_str = str(conv.tenant_id)
+        if changed:
+            await _publish_conv_updated(tenant_str, conversation_id, unread_count=0)
+    return {"unread_count": 0}
+
+
 async def set_handler(
     conversation_id: uuid.UUID, handler: str, tenant_id: uuid.UUID | None = None
 ) -> dict:

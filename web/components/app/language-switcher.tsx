@@ -71,7 +71,7 @@ export function LanguageSwitcher({ className }: { className?: string }) {
             )}
           >
             <Flag className={cn("h-3.5 w-5 shrink-0 rounded-[2px] ring-1 ring-black/10", !active && "opacity-60")} />
-            {label}
+            <span className="hidden sm:inline">{label}</span>
           </button>
         );
       })}
