@@ -28,11 +28,11 @@ function fmt(kind: ValueFormat, compact = false) {
   };
 }
 
-// Shared look: Poppins, no toolbar, light grid, soft colors.
+// Shared look: Plus Jakarta Sans, no toolbar, light grid, soft colors.
 function base(format: ValueFormat): ApexOptions {
   return {
     chart: {
-      fontFamily: "var(--font-poppins), Poppins, sans-serif",
+      fontFamily: "var(--font-jakarta), 'Plus Jakarta Sans', sans-serif",
       toolbar: { show: false },
       zoom: { enabled: false },
       animations: { enabled: true, speed: 400 },
@@ -197,7 +197,7 @@ export function HeatmapChart({ rows, columns, values, height = 300, unit = "pesa
 export function RadialGauge({ value, label, color = CHART_COLORS[0], height = 240 }: { value: number; label: string; color?: string; height?: number }) {
   const v = Math.max(0, Math.min(100, Math.round(value)));
   const options: ApexOptions = {
-    chart: { fontFamily: "var(--font-poppins), Poppins, sans-serif", sparkline: { enabled: true } },
+    chart: { fontFamily: "var(--font-jakarta), 'Plus Jakarta Sans', sans-serif", sparkline: { enabled: true } },
     colors: [color],
     plotOptions: {
       radialBar: {

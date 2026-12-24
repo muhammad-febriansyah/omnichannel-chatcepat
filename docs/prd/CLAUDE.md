@@ -35,7 +35,7 @@ Baca file ini sebelum modul mana pun. Aturan di sini berlaku global.
 - Form: **react-hook-form + Zod**. Pesan validasi **Bahasa Indonesia**.
 - Tabel: **shadcn DataTable** (TanStack Table) — server-side pagination/sort/filter.
 - Setiap tombol aksi punya ikon **lucide-react**.
-- Font **Poppins**.
+- Font **Plus Jakarta Sans**.
 - Komponen UI **hanya** dari shadcn/ui; jangan bikin komponen primitif dari nol kalau shadcn sudah punya.
 
 ## Notifikasi (goey-toast)

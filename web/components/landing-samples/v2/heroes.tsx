@@ -93,7 +93,7 @@ export function HeroInbox() {
   return (
     <>
       <section ref={ref}>
-        <div className="relative isolate overflow-hidden bg-[#2347fa] text-white">
+        <div className="relative isolate overflow-hidden bg-[#0f0d5a] text-white">
           <div className={cn(wrap, "grid lg:h-[min(800px,calc(100svh-64px))] lg:min-h-[640px] lg:grid-cols-[1fr_1.08fr] lg:gap-8")}>
             <div className="relative z-10 pt-28 lg:self-center lg:pb-14 lg:pt-20">
               <h1 className={cn(h1, "max-[374px]:text-[33px] lg:text-[48px] xl:text-[66px]")}>
@@ -106,12 +106,12 @@ export function HeroInbox() {
               </h1>
               <p className="mt-6 max-w-[46ch] text-pretty text-lg leading-8 text-[#e4e9ff]">AI Agent menjawab pertanyaan harga dan stok dari data toko Anda. Kalau pelanggan butuh orang, tim ambil alih di inbox yang sama.</p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <Link href="/register" className={white}>Coba gratis <ArrowRight className="size-5" /></Link>
-                <a href="#harga" className={cn(quiet, "bg-[#1a38d1] text-white hover:bg-[#162fb3] focus-visible:ring-white focus-visible:ring-offset-[#2347fa]")}><Tag className="size-4" /> Lihat harga</a>
+                <Link href="/register" className={cn(white, "focus-visible:ring-offset-[#0f0d5a]")}>Coba gratis <ArrowRight className="size-5" /></Link>
+                <a href="#harga" className={cn(quiet, "bg-[#1a38d1] text-white hover:bg-[#162fb3] focus-visible:ring-white focus-visible:ring-offset-[#0f0d5a]")}><Tag className="size-4" /> Lihat harga</a>
               </div>
             </div>
             <div className="relative h-[520px] sm:h-[620px] lg:h-full">
-              <span aria-hidden className="absolute -bottom-24 left-1/2 z-0 aspect-square h-[92%] -translate-x-1/2 rounded-full bg-[#4767ff]" />
+              <span aria-hidden className="absolute -bottom-24 left-1/2 z-0 aspect-square h-[92%] -translate-x-1/2 rounded-full bg-[#211e80]" />
               <Person name="tim" first className="absolute bottom-0 left-1/2 z-[2] h-[73%] -translate-x-[46%] sm:h-[86%] lg:h-[72%] xl:h-[84%]" />
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div key={n} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
