@@ -87,4 +87,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: echo "TODO: install generators, run 'make contracts', then 'git diff --exit-code'"
+      - run: |
+          echo "TODO: install generators, run 'make contracts', then 'git diff --exit-code'"
