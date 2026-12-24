@@ -15,7 +15,7 @@ def test_order_period_backfill_and_rollback():
     dsn = os.getenv("SOCIAL_TEST_DATABASE_URL")
     if not dsn:
         pytest.skip("requires isolated SOCIAL_TEST_DATABASE_URL")
-    engine = sa.create_engine(dsn.replace("postgres://", "postgresql://", 1))
+    engine = sa.create_engine(dsn.replace("postgres://", "postgresql+psycopg2://", 1))
     schema = "period_test_" + uuid4().hex
     path = Path(__file__).parents[1] / "migrations/versions/0019_order_period.py"
     spec = importlib.util.spec_from_file_location("order_period_migration", path)

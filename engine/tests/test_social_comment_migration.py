@@ -15,7 +15,7 @@ def test_comment_targets_migration_preserves_existing_rows():
     dsn = os.getenv("SOCIAL_TEST_DATABASE_URL")
     if not dsn:
         pytest.skip("requires isolated SOCIAL_TEST_DATABASE_URL")
-    engine = sa.create_engine(dsn.replace("postgres://", "postgresql://", 1))
+    engine = sa.create_engine(dsn.replace("postgres://", "postgresql+psycopg2://", 1))
     schema = "migration_test_" + uuid4().hex
     module_path = Path(__file__).parents[1] / "migrations/versions/0018_social_comment_targets.py"
     spec = importlib.util.spec_from_file_location("social_comment_migration", module_path)
