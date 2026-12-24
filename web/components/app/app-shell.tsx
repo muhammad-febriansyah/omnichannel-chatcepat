@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Eye, LogOut } from "lucide-react";
-import { Sidebar, type SupportContact } from "@/components/app/sidebar";
+import { Sidebar } from "@/components/app/sidebar";
 import { Topbar } from "@/components/app/topbar";
 import { Breadcrumbs } from "@/components/app/breadcrumbs";
 import { navFor } from "@/lib/nav";
@@ -17,7 +17,7 @@ export function AppShell({
   session,
   workspaceName,
   stats,
-  support,
+  supportHref,
   logoUrl,
   siteName,
   tenants,
@@ -27,7 +27,7 @@ export function AppShell({
   session: Session;
   workspaceName?: string;
   stats: SidebarStats;
-  support?: SupportContact;
+  supportHref: string | null;
   logoUrl?: string;
   siteName?: string;
   tenants?: { id: string; name: string; slug: string }[];
@@ -71,7 +71,7 @@ export function AppShell({
           mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
         )}
       >
-        <Sidebar workspaceName={workspaceName} collapsed={collapsed} role={session.role} stats={stats} support={support} logoUrl={logoUrl} siteName={siteName} impersonating={session.impersonating} />
+        <Sidebar workspaceName={workspaceName} collapsed={collapsed} role={session.role} stats={stats} supportHref={supportHref} logoUrl={logoUrl} siteName={siteName} impersonating={session.impersonating} />
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">

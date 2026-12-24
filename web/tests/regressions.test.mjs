@@ -777,6 +777,15 @@ test("public branding falls back to static assets fast when the database hangs",
   assert.equal(ws.faviconUrl, "/uploads/a.png");
 });
 
+test("the sidebar help link uses WhatsApp, then phone, then email", () => {
+  const { supportLink, DEFAULT_WEB_SETTINGS: d } = loadTS("lib/web-settings.ts");
+  const ws = (whatsapp, phone, email) => ({ ...d, siteName: "ChatCepat", social: { ...d.social, whatsapp }, contact: { ...d.contact, phone, email } });
+  assert.equal(supportLink(ws("0812-3456-789", "021 555", "a@example.test")), "https://wa.me/628123456789?text=Halo%20ChatCepat%2C%20saya%20butuh%20bantuan");
+  assert.equal(supportLink(ws("", "021 555", "a@example.test")), "tel:021555");
+  assert.equal(supportLink(ws("", "", "a@example.test")), "mailto:a@example.test");
+  assert.equal(supportLink(ws("", "", "")), null);
+});
+
 test("deleteUpload only removes files in the owner's folder", async (t) => {
   const dir = mkdtempSync(path.join(tmpdir(), "uploads-"));
   const before = process.env.UPLOAD_DIR;
