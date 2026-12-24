@@ -349,3 +349,53 @@ async def test_expiry_emails_are_sent_once_even_when_a_day_was_missed(service_db
         ("over@example.test", "Paket ChatCepat Anda telah habis"),
         ("soon@example.test", "Paket ChatCepat Anda akan segera habis"),
     ]
+
+
+@pytest.mark.asyncio
+async def test_expired_plan_has_no_ai_tokens_until_renewed(service_db):
+    from app.repositories import ai_billing
+
+    factory, _ = service_db
+    tid = uuid.uuid4()
+    expiry = "UPDATE tenants SET plan_expires_at = now() + make_interval(days => :d) WHERE id = :t"
+    async with factory() as session, session.begin():
+        await session.execute(sa.text(
+            """CREATE TABLE ai_credit_buckets (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid,
+               source text, tokens_total bigint, tokens_used bigint DEFAULT 0, period_start timestamptz,
+               expires_at timestamptz, note text, created_at timestamptz DEFAULT now())"""))
+        await session.execute(sa.text(
+            "CREATE UNIQUE INDEX ON ai_credit_buckets (tenant_id, period_start) WHERE source = 'plan'"))
+        await session.execute(sa.text(
+            """CREATE TABLE ai_usage (tenant_id uuid, feature text, model text, input_tokens int,
+               output_tokens int, charged_tokens bigint, conversation_id uuid)"""))
+        for tier, tokens in (("basic", 300), ("pro", 500), ("enterprise", 900)):
+            await session.execute(sa.text(
+                "INSERT INTO plans (id, name, slug, tier, price_idr, ai_tokens_monthly) "
+                "VALUES (gen_random_uuid(), CAST(:n AS text), CAST(:n AS text), CAST(:n AS tenant_plan), 1, :k)"),
+                {"n": tier, "k": tokens})
+        session.add(Tenant(id=tid, name="T", slug=uuid.uuid4().hex, plan="pro", status="active"))
+        await session.flush()
+
+        async def spend(n):
+            await ai_billing.charge(session, tid, feature="flow_reply", model="m", input_tokens=n,
+                                    output_tokens=0, input_mult=1, output_mult=1)
+
+        # Expired from the start of the month: nothing, not even Basic's allowance.
+        await session.execute(sa.text(expiry), {"d": -1, "t": tid})
+        assert await ai_billing.remaining(session, tid) == 0
+        # Renewed in the same month: the full allowance comes back.
+        await session.execute(sa.text(expiry), {"d": 30, "t": tid})
+        assert await ai_billing.remaining(session, tid) == 500
+        await spend(100)
+        # Expires again: what is left of the plan is locked, a paid top-up is not.
+        await session.execute(sa.text(expiry), {"d": -1, "t": tid})
+        assert await ai_billing.remaining(session, tid) == 0
+        await session.execute(sa.text(
+            "INSERT INTO ai_credit_buckets (tenant_id, source, tokens_total, expires_at) "
+            "VALUES (:t, 'topup', 50, now() + interval '90 days')"), {"t": tid})
+        await spend(20)
+        assert await ai_billing.remaining(session, tid) == 30
+        # Upgrade mid-month: the bigger allowance applies, tokens already used still count.
+        await session.execute(sa.text(expiry), {"d": 30, "t": tid})
+        await session.execute(sa.text("UPDATE tenants SET plan = 'enterprise' WHERE id = :t"), {"t": tid})
+        assert await ai_billing.remaining(session, tid) == 800 + 30

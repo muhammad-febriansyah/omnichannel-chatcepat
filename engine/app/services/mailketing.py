@@ -210,6 +210,7 @@ def plan_expired_email(*, name: str, expires_at: datetime) -> tuple[str, str]:
             greeting=name,
             paragraphs=(
                 f"Paket ChatCepat Anda berakhir pada {expiry}.",
+                "Fitur turun ke paket Basic dan token AI bulanan berhenti, jadi AI tidak lagi membalas chat kecuali Anda masih punya token top-up.",
                 "Segera perpanjang paket untuk mengaktifkan kembali akses layanan dan menjaga operasional channel Anda.",
             ),
             detail_label="Berakhir pada",

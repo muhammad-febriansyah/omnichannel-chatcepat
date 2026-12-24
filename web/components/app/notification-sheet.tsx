@@ -78,8 +78,8 @@ export function NotificationSheet() {
               <span className="min-w-0 flex-1 self-center text-sm font-medium">
                 {data.plan.expired
                   ? data.plan.trial
-                    ? t("Masa trial Pro berakhir — fitur turun ke paket Basic.")
-                    : t("Langganan berakhir — fitur turun ke paket Basic.")
+                    ? t("Masa trial Pro berakhir — fitur turun ke paket Basic, token AI bulanan berhenti.")
+                    : t("Langganan berakhir — fitur turun ke paket Basic, token AI bulanan berhenti.")
                   : data.plan.trial
                     ? t("Trial Pro gratis — tersisa {n} hari. Semua fitur Pro aktif.", { n: data.plan.daysLeft })
                     : t("Langganan habis dalam {n} hari.", { n: data.plan.daysLeft })}

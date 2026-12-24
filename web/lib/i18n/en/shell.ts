@@ -131,8 +131,8 @@ Object.assign(shell, {
   "{feature} tersedia mulai paket {plan}. Upgrade paket untuk membukanya.":
     "{feature} is available from the {plan} plan. Upgrade your plan to unlock it.",
   "Lihat Paket": "View Plans",
-  "Masa trial Pro berakhir — fitur turun ke paket Basic.": "Your Pro trial has ended — features dropped to the Basic plan.",
-  "Langganan berakhir — fitur turun ke paket Basic.": "Subscription ended — features dropped to the Basic plan.",
+  "Masa trial Pro berakhir — fitur turun ke paket Basic, token AI bulanan berhenti.": "Your Pro trial has ended — features dropped to the Basic plan and monthly AI tokens stopped.",
+  "Langganan berakhir — fitur turun ke paket Basic, token AI bulanan berhenti.": "Subscription ended — features dropped to the Basic plan and monthly AI tokens stopped.",
   "Trial Pro gratis — tersisa {n} hari. Semua fitur Pro aktif.": "Free Pro trial — {n} days left. All Pro features are active.",
   "Langganan habis dalam {n} hari.": "Subscription expires in {n} days.",
   "Pilih paket": "Choose a plan",

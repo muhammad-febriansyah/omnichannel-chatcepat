@@ -40,12 +40,19 @@ export async function loadAiRemaining(tenantId: string, monthlyAllowance: number
       and(
         eq(aiCreditBuckets.tenantId, tenantId),
         or(isNull(aiCreditBuckets.expiresAt), gt(aiCreditBuckets.expiresAt, sql`now()`)),
+        // An expired subscription cannot use the plan's tokens (same rule as the engine).
+        sql`not (${aiCreditBuckets.source} = 'plan' and exists (
+          select 1 from tenants where id = ${tenantId} and plan_expires_at < now()))`,
       ),
     )
     .orderBy(aiCreditBuckets.expiresAt);
-  const hasPlanBucket = buckets.some((b) => b.source === "plan" && b.periodStart && new Date(b.periodStart).toISOString() === monthStart);
-  const remaining =
-    buckets.reduce((sum, b) => sum + Math.max(0, b.tokensTotal - b.tokensUsed), 0) + (hasPlanBucket ? 0 : monthlyAllowance);
+  const planBucket = buckets.find((b) => b.source === "plan" && b.periodStart && new Date(b.periodStart).toISOString() === monthStart);
+  // The engine raises this month's bucket after a renewal or upgrade on the next AI use.
+  const pending = Math.max(0, monthlyAllowance - (planBucket?.tokensTotal ?? 0));
+  const remaining = buckets.reduce(
+    (sum, b) => sum + Math.max(0, b.tokensTotal + (b === planBucket ? pending : 0) - b.tokensUsed),
+    planBucket ? 0 : pending,
+  );
   const liveTotal = buckets.reduce((sum, b) => sum + b.tokensTotal, 0);
   return { buckets, remaining, level: aiTokenLevel(remaining, monthlyAllowance, liveTotal) };
 }

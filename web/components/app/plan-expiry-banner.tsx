@@ -36,9 +36,9 @@ export function PlanExpiryBanner({
       <span className="font-medium">
         {expired ? (
           trial ? (
-            <T>Masa trial Pro berakhir — fitur turun ke paket Basic.</T>
+            <T>Masa trial Pro berakhir — fitur turun ke paket Basic, token AI bulanan berhenti.</T>
           ) : (
-            <T>Langganan berakhir — fitur turun ke paket Basic.</T>
+            <T>Langganan berakhir — fitur turun ke paket Basic, token AI bulanan berhenti.</T>
           )
         ) : trial ? (
           <T vars={{ n: daysLeft }}>{"Trial Pro gratis — tersisa {n} hari. Semua fitur Pro aktif."}</T>

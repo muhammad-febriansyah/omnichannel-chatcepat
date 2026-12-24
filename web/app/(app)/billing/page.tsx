@@ -92,8 +92,8 @@ export default async function BillingPage() {
             <p className="text-sm text-muted-foreground">
               {session.planExpired
                 ? session.planTrial
-                  ? t("Masa trial berakhir — fitur kembali ke Basic. Pilih paket di bawah untuk lanjut.")
-                  : t("Langganan berakhir — fitur kembali ke Basic.")
+                  ? t("Masa trial berakhir — fitur kembali ke Basic dan token AI bulanan berhenti. Pilih paket di bawah untuk lanjut.")
+                  : t("Langganan berakhir — fitur kembali ke Basic dan token AI bulanan berhenti.")
                 : session.planTrial && session.planExpiresAt
                   ? t("Trial gratis sampai {d}", { d: fmtDate(session.planExpiresAt, t, loc) })
                   : session.planExpiresAt
