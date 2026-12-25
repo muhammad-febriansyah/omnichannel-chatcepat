@@ -67,6 +67,7 @@ async function gate(req: NextRequest): Promise<NextResponse> {
     path === "/forgot-password" ||
     path === "/reset-password" ||
     path.startsWith("/uploads/") ||
+    (process.env.NODE_ENV !== "production" && path.startsWith("/preview/")) ||
     path.startsWith("/api/duitku/") ||
     path.startsWith("/api/meta/") ||
     path.startsWith("/api/internal/");

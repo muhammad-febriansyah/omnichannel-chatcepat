@@ -4,6 +4,8 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Landing samples: screens with room for scroll scenes. Same query as STAGE in landing-samples/motion.tsx. */
+@custom-variant stage (@media (min-width: 64rem) and (min-height: 43.75rem) and (prefers-reduced-motion: no-preference));
 
 @theme inline {
   --animate-marquee: magic-marquee var(--duration) linear infinite;

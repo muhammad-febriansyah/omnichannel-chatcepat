@@ -7,7 +7,7 @@ import {
 import { SectionHeading } from "./section-heading";
 import { Reveal } from "./reveal";
 
-const FAQS = [
+export const FAQS = [
   {
     q: "Channel apa saja yang didukung ChatCepat?",
     a: "ChatCepat mendukung WhatsApp, Instagram, Facebook Messenger, dan Telegram dalam satu inbox terpadu. Semua percakapan dari channel ini bisa Anda kelola dari satu layar.",
