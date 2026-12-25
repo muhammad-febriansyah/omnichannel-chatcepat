@@ -887,3 +887,18 @@ test("tutorial chapters are in order, inside the video, and lead to real pages",
   });
   for (const file of [TUTORIAL_VIDEO, TUTORIAL_POSTER]) assert.ok(existsSync(path.join(root, "public", file)), file);
 });
+
+test("steps below a condition with many branches do not overlap it", () => {
+  const fg = loadTS("lib/flow-graph.ts");
+  const branches = Array.from({ length: 12 }, (_, i) => ({ if: `pesan equals 'k${i}'`, next: "b" }));
+  const g = fg.loadGraph({
+    nodes: [
+      { id: "start", type: "trigger", trigger: { kind: "welcome", match: [] }, next: "c" },
+      { id: "c", type: "condition", branches, else: "b" },
+      { id: "b", type: "send_text", text: "Halo", next: null },
+    ],
+  });
+  const y = Object.fromEntries(g.nodes.map((n) => [n.id, n.position.y]));
+  assert.equal(y.c - y.start, 190); // ordinary steps keep the usual spacing
+  assert.ok(y.b - y.c >= 404, String(y.b - y.c)); // measured height of a 13-output step
+});

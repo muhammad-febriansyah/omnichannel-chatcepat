@@ -638,8 +638,13 @@ export function autoLayout(graph: FlowGraph): FlowGraph {
     rows.set(d, [...(rows.get(d) ?? []), n.id]);
   }
   const pos = new Map<string, { x: number; y: number }>();
-  for (const [d, ids] of rows) {
-    ids.forEach((id, i) => pos.set(id, { x: (i - (ids.length - 1) / 2) * 320, y: d * 190 }));
+  const outputs = new Map(graph.nodes.map((n) => [n.id, outputHandles(n).length]));
+  let y = 0;
+  for (const d of [...rows.keys()].sort((a, b) => a - b)) {
+    const ids = rows.get(d)!;
+    ids.forEach((id, i) => pos.set(id, { x: (i - (ids.length - 1) / 2) * 320, y }));
+    // A step grows about 24px per output, so rows below a many-branch step move down.
+    y += 190 + Math.max(0, ...ids.map((id) => outputs.get(id)! - 3)) * 24;
   }
   return { ...graph, nodes: graph.nodes.map((n) => ({ ...n, position: pos.get(n.id) ?? n.position })) };
 }
