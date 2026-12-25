@@ -123,7 +123,7 @@ Object.assign(flows, {
   "Simpan (Ctrl/⌘ + S)": "Save (Ctrl/⌘ + S)",
   "Langkah": "Steps",
   "Sembunyikan palet": "Hide palette",
-  "Cari langkah… mis. dm, foto, tombol": "Search steps… e.g. dm, photo, button",
+  "Cari langkah…": "Search steps…",
   "Cari langkah": "Search steps",
   "Tidak ada langkah “{q}”": "No steps match “{q}”",
   "Cocok": "Suggested",
@@ -508,6 +508,10 @@ Object.assign(flows, {
   "Segera saat flow diaktifkan": "As soon as the flow is activated",
   "Mulai terkirim beberapa detik setelah Anda menyimpan & mengaktifkan": "Starts sending a few seconds after you save & activate",
   "Pilih tanggal & jam (WIB)": "Choose a date & time (WIB)",
+  "Pilih tanggal": "Pick a date",
+  "Hapus tanggal": "Clear date",
+  "Jam kirim": "Send time",
+  "Tanggal kirim": "Send date",
   "Jadwal sudah lewat — pilih waktu yang akan datang.": "The schedule is in the past — choose a future time.",
   "Terkirim mulai {when}.": "Sending starts {when}.",
   "Balas otomatis akun ini sedang nonaktif — pesan broadcast tetap terkirim, tetapi langkah setelahnya tidak jalan saat kontak membalas.": "Auto-reply is off for this account — the broadcast still goes out, but later steps won't run when contacts reply.",
@@ -540,4 +544,12 @@ Object.assign(flows, {
   "Teks tetap": "Fixed text",
   "Nilai, mis. 19 November": "Value, e.g. November 19",
   "Jika kosong pakai… (mis. Kak)": "If empty use… (e.g. Friend)",
+});
+
+Object.assign(flows, {
+  "Susun langkah balasan otomatis, simpan, lalu aktifkan.": "Build the automatic reply steps, save, then turn it on.",
+  "mis. Ini brosur terbaru kami, kak": "e.g. Here is our latest brochure",
+  "mis. Berikut katalog kami, kak {{nama}}": "e.g. Here is our catalog, {{nama}}",
+  "Halo {{nama}}, mau dibantu apa? Ketik angkanya ya.": "Hi {{nama}}, how can we help? Type the number.",
+  "mis. Maaf, pilih salah satu angka di menu ya": "e.g. Sorry, please pick a number from the menu",
 });

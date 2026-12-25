@@ -6,7 +6,8 @@ import { AlertTriangle, CalendarClock, Loader2, MousePointerClick, ShieldCheck, 
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { DatePicker } from "@/components/app/date-picker";
+import { SimpleSelect } from "@/components/app/simple-select";
 import { WaMessageEditor } from "@/components/app/wa-message-editor";
 import { WaTemplatePreview } from "@/components/app/wa-template-preview";
 import { errorMessage } from "@/lib/action-error";
@@ -73,6 +74,7 @@ export function BroadcastTriggerFields({
   channels: ChannelOption[];
   tags: string[];
 }) {
+  const t = useT();
   const wa = channels.filter((c) => BROADCAST_CHANNEL_TYPES.includes(c.type));
   const selected = d.channels?.[0] ?? "";
   const selTags = d.tags ?? [];
@@ -93,6 +95,7 @@ export function BroadcastTriggerFields({
 
   const past = d.scheduleAt ? new Date(d.scheduleAt).getTime() < openedAt : false;
   const picked = wa.find((c) => c.id === selected);
+  const [day = "", time = ""] = isoToWibInput(d.scheduleAt).split("T");
   const isUnofficial = picked?.type === "wa_unofficial";
 
   return (
@@ -107,14 +110,12 @@ export function BroadcastTriggerFields({
             .
           </p>
         ) : (
-          <NativeSelect value={selected} onChange={(e) => set({ channels: e.target.value ? [e.target.value] : [] })} className="h-10 w-full text-sm">
-            <NativeSelectOption value=""><T>— Pilih akun —</T></NativeSelectOption>
-            {wa.map((c) => (
-              <NativeSelectOption key={c.id} value={c.id}>
-                {c.name} · {c.type === "wa_official" ? "WA Official" : "WA"}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          <SimpleSelect
+            value={picked?.id ?? ""}
+            onChange={(v) => set({ channels: v ? [v] : [] })}
+            placeholder={t("— Pilih akun —")}
+            options={wa.map((c) => ({ value: c.id, label: `${c.name} · ${c.type === "wa_official" ? "WA Official" : "WA"}` }))}
+          />
         )}
       </Field>
 
@@ -166,12 +167,17 @@ export function BroadcastTriggerFields({
           <Choice active={scheduled} onClick={() => setScheduled(true)} icon={CalendarClock} title="Jadwalkan" desc="Pilih tanggal & jam (WIB)" />
           {scheduled && (
             <>
-              <Input
-                type="datetime-local"
-                value={isoToWibInput(d.scheduleAt)}
-                onChange={(e) => set({ scheduleAt: wibInputToIso(e.target.value) })}
-                className="h-10 w-full text-sm"
-              />
+              <div className="flex gap-2">
+                <DatePicker label={t("Tanggal kirim")} value={day} onChange={(v) => set({ scheduleAt: v ? wibInputToIso(`${v}T${time || "09:00"}`) : null })} className="min-w-0 flex-1" />
+                <Input
+                  type="time"
+                  aria-label={t("Jam kirim")}
+                  value={time}
+                  disabled={!day}
+                  onChange={(e) => e.target.value && set({ scheduleAt: wibInputToIso(`${day}T${e.target.value}`) })}
+                  className="w-24 text-sm tabular-nums"
+                />
+              </div>
               {d.scheduleAt && (
                 <p className={cn(hintCls, past && "font-medium text-red-600 dark:text-red-400")}>
                   {past ? <T>Jadwal sudah lewat — pilih waktu yang akan datang.</T> : <T vars={{ when: formatWib(d.scheduleAt) }}>{"Terkirim mulai {when}."}</T>}
@@ -219,6 +225,7 @@ export function BroadcastMessageFields({
   templates: BroadcastTemplateOpt[];
   waVars: { label: string; token: string }[];
 }) {
+  const t = useT();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
 
@@ -309,14 +316,15 @@ export function BroadcastMessageFields({
   return (
     <>
       <Field label="Template WhatsApp" hint="WA Official wajib memakai template yang sudah disetujui Meta.">
-        <NativeSelect value={tpl ? `${tpl.name}|${tpl.language}` : ""} onChange={(e) => pickTemplate(e.target.value)} className="h-10 w-full text-sm">
-          <NativeSelectOption value=""><T>— Pilih template —</T></NativeSelectOption>
-          {own.map((t) => (
-            <NativeSelectOption key={`${t.name}|${t.language}`} value={`${t.name}|${t.language}`}>
-              {t.name} ({t.language}){t.buttons.length ? ` · ${t.buttons.length} tombol` : ""}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+        <SimpleSelect
+          value={tpl ? `${tpl.name}|${tpl.language}` : ""}
+          onChange={pickTemplate}
+          placeholder={t("— Pilih template —")}
+          options={own.map((x) => ({
+            value: `${x.name}|${x.language}`,
+            label: `${x.name} (${x.language})${x.buttons.length ? ` · ${x.buttons.length} tombol` : ""}`,
+          }))}
+        />
         {own.length === 0 && (
           <p className={hintCls}>
             <T>Belum ada template disetujui di akun ini.</T>{" "}
@@ -337,17 +345,12 @@ export function BroadcastMessageFields({
               <div key={p.id} className="space-y-1.5 rounded-lg border border-border bg-muted/30 p-2">
                 <div className="flex items-center gap-2">
                   <span className="w-9 shrink-0 text-center font-mono text-xs font-semibold text-muted-foreground">{`{{${i + 1}}}`}</span>
-                  <NativeSelect
+                  <SimpleSelect
                     value={p.source}
-                    onChange={(e) => set({ params: d.params.map((x) => (x.id === p.id ? { ...x, source: e.target.value as TemplateParamSource } : x)) })}
-                    className="h-9 w-full text-sm"
-                  >
-                    {(Object.keys(PARAM_SOURCE_LABEL) as TemplateParamSource[]).map((k) => (
-                      <NativeSelectOption key={k} value={k}>
-                        <T>{PARAM_SOURCE_LABEL[k]}</T>
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
+                    onChange={(v) => set({ params: d.params.map((x) => (x.id === p.id ? { ...x, source: v as TemplateParamSource } : x)) })}
+                    options={(Object.keys(PARAM_SOURCE_LABEL) as TemplateParamSource[]).map((k) => ({ value: k, label: t(PARAM_SOURCE_LABEL[k]) }))}
+                    className="h-9"
+                  />
                 </div>
                 <Input
                   value={p.source === "static" ? p.value : p.fallback}

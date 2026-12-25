@@ -19,6 +19,7 @@ import {
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { attachWaDevice } from "@/lib/actions";
 import { useT } from "@/components/i18n-provider";
+import { PageHeader } from "@/components/app/page-header";
 
 type State = "connecting" | "qr" | "paired" | "error";
 
@@ -83,7 +84,7 @@ export function Pairing({ channelId }: { channelId: string }) {
   }, [channelId, router]);
 
   return (
-    <div className="w-full p-6 sm:p-8">
+    <div className="w-full p-6">
       <Link
         href="/channels"
         className="mb-5 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
@@ -91,18 +92,10 @@ export function Pairing({ channelId }: { channelId: string }) {
         <ArrowLeft className="size-4" /> {t("Kembali ke Channel")}
       </Link>
 
-      {/* Header */}
-      <div className="flex items-start gap-4">
-        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-emerald-500/10 text-emerald-600">
-          <Smartphone className="size-6" />
-        </span>
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("Pairing WhatsApp")}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("Sambungkan nomor WhatsApp ke ChatCepat dengan memindai QR. Ikuti langkah di bawah.")}
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title={t("Pairing WhatsApp")}
+        description={t("Sambungkan nomor WhatsApp ke ChatCepat dengan memindai QR. Ikuti langkah di bawah.")}
+      />
 
       {/* Konten: tutorial (kiri) + QR (kanan) */}
       <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -140,7 +133,7 @@ export function Pairing({ channelId }: { channelId: string }) {
         </div>
 
         {/* Panel QR / status */}
-        <div className="flex min-h-[26rem] flex-col items-center justify-center rounded-2xl border border-border bg-gradient-to-br from-muted/40 to-card p-6 sm:p-8">
+        <div className="flex min-h-[26rem] flex-col items-center justify-center rounded-2xl border border-border bg-gradient-to-br from-muted/40 to-card p-6">
           {state === "connecting" && (
             <div className="flex flex-col items-center gap-3 text-muted-foreground">
               <Loader2 className="size-9 animate-spin text-brand-blue" />

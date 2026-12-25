@@ -243,7 +243,7 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
                       )}
                     </div>
                     </Link>
-                    <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3 text-xs">
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs">
                       <span className="inline-flex items-center gap-1 text-muted-foreground">
                         <Clock className="size-3" />{" "}
                         {timeAgo(f.updatedAt) === "baru saja" ? t("Diperbarui baru saja") : t("Diperbarui {ago} lalu", { ago: timeAgo(f.updatedAt, lang) })}

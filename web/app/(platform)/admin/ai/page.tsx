@@ -92,7 +92,7 @@ export default async function AdminAiPage({ searchParams }: { searchParams: Prom
   };
 
   return (
-    <div className="p-6 sm:p-8">
+    <div className="p-6">
       <PageHeader
         title="AI & Token"
         description="Hubungkan provider AI, pilih model tiap fitur, atur potongan token, dan jual paket top-up."

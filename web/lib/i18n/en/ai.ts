@@ -143,3 +143,9 @@ Object.assign(ai, {
   "Promo dihapus": "Promo deleted",
   "Gagal menghapus promo": "Failed to delete promo",
 });
+
+Object.assign(ai, {
+  "Edit asisten AI": "Edit AI assistant",
+  "Asisten AI baru": "New AI assistant",
+  "Atur nama, prompt, gaya bahasa, dan pengetahuan yang dipakai saat membalas pelanggan.": "Set the name, prompt, tone, and knowledge used when replying to customers.",
+});

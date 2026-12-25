@@ -95,7 +95,7 @@ function ConfirmAction({
             <label htmlFor="reason" className="mb-1.5 block text-sm font-medium">
               {reasonLabel}
             </label>
-            <Textarea id="reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} className="w-full p-3 text-sm" />
+            <Textarea id="reason" placeholder="mis. Nomor rekening tidak cocok dengan nama pemilik" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} className="w-full p-3 text-sm" />
           </div>
         )}
         <AlertDialogFooter>
@@ -345,7 +345,7 @@ export function ReferralSettingsForm({ initial }: { initial: ReferralSettingsInp
               <label htmlFor="commissionPercent" className="mb-1.5 block text-sm font-medium">
                 Komisi (%)
               </label>
-              <Input id="commissionPercent" inputMode="numeric" {...register("commissionPercent")} className="h-10 tabular-nums" />
+              <Input id="commissionPercent" placeholder="10" inputMode="numeric" {...register("commissionPercent")} className="h-11 tabular-nums" />
               <p className="mt-1.5 text-xs text-muted-foreground">Dari pembayaran paket pertama.</p>
               {err(errors.commissionPercent?.message)}
             </div>
@@ -353,7 +353,7 @@ export function ReferralSettingsForm({ initial }: { initial: ReferralSettingsInp
               <label htmlFor="holdDays" className="mb-1.5 block text-sm font-medium">
                 Masa tahan (hari)
               </label>
-              <Input id="holdDays" inputMode="numeric" {...register("holdDays")} className="h-10 tabular-nums" />
+              <Input id="holdDays" placeholder="14" inputMode="numeric" {...register("holdDays")} className="h-11 tabular-nums" />
               <p className="mt-1.5 text-xs text-muted-foreground">Jeda sebelum komisi bisa ditarik.</p>
               {err(errors.holdDays?.message)}
             </div>
@@ -364,7 +364,7 @@ export function ReferralSettingsForm({ initial }: { initial: ReferralSettingsInp
               <Controller
                 control={control}
                 name="minPayoutIdr"
-                render={({ field }) => <RupiahInput id="minPayoutIdr" value={field.value ?? null} onChange={(v) => field.onChange(v ?? 0)} className="h-10" />}
+                render={({ field }) => <RupiahInput id="minPayoutIdr" placeholder="100.000" value={field.value ?? null} onChange={(v) => field.onChange(v ?? 0)} className="h-10" />}
               />
               {err(errors.minPayoutIdr?.message)}
             </div>

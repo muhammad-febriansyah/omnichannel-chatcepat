@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AlertTriangle, Bot, Clock, Inbox, MessageSquare, MessagesSquare, Plug, UserPlus } from "lucide-react";
@@ -267,28 +268,28 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <Empty icon={UserPlus} title={t("Belum ada balasan agen")} text={t("Saat CS membalas dari inbox, jumlah pesan & waktu balasnya tampil di sini.")} />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[520px] text-sm">
-              <thead>
-                <tr className="border-b-2 border-border text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  <th className="px-1 py-2.5">{t("Agen")}</th>
-                  <th className="px-1 py-2.5 text-right">{t("Pesan")}</th>
-                  <th className="px-1 py-2.5 text-right">{t("Percakapan")}</th>
-                  <th className="px-1 py-2.5 text-right">{t("Waktu balas")}</th>
-                  <th className="px-1 py-2.5 text-right">{t("Sedang ditangani")}</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table className="w-full min-w-[520px] text-sm">
+              <TableHeader>
+                <TableRow className="border-b-2 border-border text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <TableHead className="px-1 py-2.5">{t("Agen")}</TableHead>
+                  <TableHead className="px-1 py-2.5 text-right">{t("Pesan")}</TableHead>
+                  <TableHead className="px-1 py-2.5 text-right">{t("Percakapan")}</TableHead>
+                  <TableHead className="px-1 py-2.5 text-right">{t("Waktu balas")}</TableHead>
+                  <TableHead className="px-1 py-2.5 text-right">{t("Sedang ditangani")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {d.agents.map((a) => (
-                  <tr key={a.id} className="border-b border-border last:border-0">
-                    <td className="px-1 py-2.5 font-medium">{a.name}</td>
-                    <td className="px-1 py-2.5 text-right tabular-nums">{cleanIDR(a.messages)}</td>
-                    <td className="px-1 py-2.5 text-right tabular-nums">{cleanIDR(a.conversations)}</td>
-                    <td className="px-1 py-2.5 text-right tabular-nums">{a.avgFirstResponse ? duration(a.avgFirstResponse, t) : "–"}</td>
-                    <td className="px-1 py-2.5 text-right tabular-nums">{cleanIDR(a.openAssigned)}</td>
-                  </tr>
+                  <TableRow key={a.id} className="border-b border-border last:border-0">
+                    <TableCell className="px-1 py-2.5 font-medium">{a.name}</TableCell>
+                    <TableCell className="px-1 py-2.5 text-right tabular-nums">{cleanIDR(a.messages)}</TableCell>
+                    <TableCell className="px-1 py-2.5 text-right tabular-nums">{cleanIDR(a.conversations)}</TableCell>
+                    <TableCell className="px-1 py-2.5 text-right tabular-nums">{a.avgFirstResponse ? duration(a.avgFirstResponse, t) : "–"}</TableCell>
+                    <TableCell className="px-1 py-2.5 text-right tabular-nums">{cleanIDR(a.openAssigned)}</TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
       </SectionCard>

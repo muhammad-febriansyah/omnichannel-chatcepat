@@ -3,21 +3,22 @@
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SimpleSelect } from "@/components/app/simple-select";
 import { errorMessage } from "@/lib/action-error";
 import { useState, useTransition } from "react";
 import { useForm, Controller, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Save, Package, Plus, X, Check } from "lucide-react";
+import { Save, Plus, X, Check } from "lucide-react";
 import { gooeyToast } from "@/components/ui/goey-toaster";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ActionLink } from "@/components/app/action-link";
 import { createPlan, updatePlan, type PlanInput } from "@/lib/billing-actions";
 import { cn } from "@/lib/utils";
 import { PlanEntitlementsEditor } from "@/components/app/plan-entitlements-editor";
 import { TIER_DEFAULTS, type PlanEntitlements } from "@/lib/plan-config";
+import { PageHeader } from "@/components/app/page-header";
 
 // Format angka ke ribuan id-ID ("12.500"); "" kalau kosong/0 opsional.
 function groupID(n: number): string {
@@ -137,15 +138,11 @@ export function PlanForm({
 
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
+      <PageHeader
+        title={mode === "edit" ? "Edit Paket" : "Paket Baru"}
+        description={"Paket harga global SaaS untuk seluruh tenant ChatCepat."}
+      />
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-xl">
-            <Package className="size-5 text-brand-blue" />
-            {mode === "edit" ? "Edit Paket" : "Paket Baru"}
-          </CardTitle>
-          <CardDescription>Paket harga global SaaS untuk seluruh tenant ChatCepat.</CardDescription>
-        </CardHeader>
-
         <CardContent className="space-y-6">
           {/* Identitas */}
           <div>
@@ -170,18 +167,30 @@ export function PlanForm({
                 <label htmlFor="tier" className="mb-1.5 block text-sm font-medium text-foreground">
                   Tier
                 </label>
-                <NativeSelect id="tier" {...register("tier")} className={inputCls}>
-                  <NativeSelectOption value="basic">Basic</NativeSelectOption>
-                  <NativeSelectOption value="pro">Pro</NativeSelectOption>
-                  <NativeSelectOption value="business">Business</NativeSelectOption>
-                  <NativeSelectOption value="enterprise">Enterprise</NativeSelectOption>
-                </NativeSelect>
+                <Controller
+                  control={control}
+                  name="tier"
+                  render={({ field }) => (
+                    <SimpleSelect
+                      id="tier"
+                      value={field.value}
+                      onChange={field.onChange}
+                      options={[
+                        { value: "basic", label: "Basic" },
+                        { value: "pro", label: "Pro" },
+                        { value: "business", label: "Business" },
+                        { value: "enterprise", label: "Enterprise" },
+                      ]}
+                      className={inputCls}
+                    />
+                  )}
+                />
               </div>
               <div>
                 <label htmlFor="sortOrder" className="mb-1.5 block text-sm font-medium text-foreground">
                   Urutan Tampil
                 </label>
-                <Input id="sortOrder" type="number" {...register("sortOrder")} className={inputCls} />
+                <Input id="sortOrder" placeholder="0" type="number" {...register("sortOrder")} className={inputCls} />
                 {errors.sortOrder && (
                   <p className="mt-1.5 text-xs font-medium text-danger">{errors.sortOrder.message}</p>
                 )}
@@ -204,7 +213,7 @@ export function PlanForm({
                     const num = Number(field.value) || 0;
                     return (
                       <div className="relative">
-                        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted-foreground">
+                        <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted-foreground">
                           Rp
                         </span>
                         <Input
@@ -217,7 +226,7 @@ export function PlanForm({
                             field.onChange(d === "" ? 0 : Number(d));
                           }}
                           placeholder="0"
-                          className={cn(inputCls, "pl-9 font-medium tabular-nums")}
+                          className={cn(inputCls, "pl-11 font-medium tabular-nums")}
                         />
                       </div>
                     );
@@ -232,10 +241,22 @@ export function PlanForm({
                 <label htmlFor="period" className="mb-1.5 block text-sm font-medium text-foreground">
                   Periode
                 </label>
-                <NativeSelect id="period" {...register("period")} className={inputCls}>
-                  <NativeSelectOption value="month">Bulanan</NativeSelectOption>
-                  <NativeSelectOption value="year">Tahunan</NativeSelectOption>
-                </NativeSelect>
+                <Controller
+                  control={control}
+                  name="period"
+                  render={({ field }) => (
+                    <SimpleSelect
+                      id="period"
+                      value={field.value}
+                      onChange={field.onChange}
+                      options={[
+                        { value: "month", label: "Bulanan" },
+                        { value: "year", label: "Tahunan" },
+                      ]}
+                      className={inputCls}
+                    />
+                  )}
+                />
               </div>
               <div>
                 <label htmlFor="quota" className="mb-1.5 block text-sm font-medium text-foreground">
@@ -369,7 +390,7 @@ function FeatureInput({ value, onChange }: { value: string[]; onChange: (v: stri
   }
 
   return (
-    <div className="rounded-lg border border-border bg-background p-2.5 transition-shadow focus-within:border-brand-blue focus-within:bg-card focus-within:ring-4 focus-within:ring-brand-blue/10">
+    <div className="rounded-[16px] border border-field-border bg-field p-2.5 transition-shadow focus-within:border-brand-blue focus-within:bg-card focus-within:ring-4 focus-within:ring-brand-blue/10">
       {value.length > 0 && (
         <ul className="mb-2 flex flex-wrap gap-2">
           {value.map((f, i) => (

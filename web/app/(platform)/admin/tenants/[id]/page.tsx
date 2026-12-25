@@ -35,7 +35,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
   ];
 
   return (
-    <div className="p-6 sm:p-8">
+    <div className="p-6">
       <Link
         href="/admin"
         className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"

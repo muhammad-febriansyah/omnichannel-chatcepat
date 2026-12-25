@@ -1,20 +1,21 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SimpleSelect } from "@/components/app/simple-select";
 import { errorMessage } from "@/lib/action-error";
 import { useTransition } from "react";
 import Link from "next/link";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Save, ArrowLeft, User, Phone, ShieldCheck, Tags } from "lucide-react";
 import { gooeyToast } from "@/components/ui/goey-toaster";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ActionLink } from "@/components/app/action-link";
 import { createContact, updateContact } from "@/lib/actions";
 import { useT } from "@/components/i18n-provider";
+import { PageHeader } from "@/components/app/page-header";
 
 const schema = z
   .object({
@@ -44,7 +45,7 @@ export interface ContactInitial {
 }
 
 const inputCls =
-  "h-11 w-full pl-10 pr-3 text-sm";
+  "h-11 w-full pl-11 pr-4 text-sm";
 
 export function ContactForm({
   mode,
@@ -58,6 +59,7 @@ export function ContactForm({
   const [pending, start] = useTransition();
   const tr = useT();
   const {
+    control,
     register,
     handleSubmit,
     formState: { errors },
@@ -98,15 +100,12 @@ export function ContactForm({
         <ArrowLeft className="size-4" /> {tr("Kembali ke Kontak")}
       </Link>
 
+      <PageHeader
+        title={mode === "edit" ? tr("Edit Kontak") : tr("Kontak Baru")}
+        description={mode === "edit" ? tr("Perbarui data kontak di workspace kamu.") : tr("Tambahkan kontak baru ke workspace kamu.")}
+      />
       <form onSubmit={handleSubmit(onSubmit)}>
         <Card>
-          <CardHeader>
-            <CardTitle className="text-xl">{mode === "edit" ? tr("Edit Kontak") : tr("Kontak Baru")}</CardTitle>
-            <CardDescription>
-              {mode === "edit" ? tr("Perbarui data kontak di workspace kamu.") : tr("Tambahkan kontak baru ke workspace kamu.")}
-            </CardDescription>
-          </CardHeader>
-
           <CardContent className="space-y-6">
             {/* Identitas */}
             <div>
@@ -117,7 +116,7 @@ export function ContactForm({
                     {tr("Nama")}
                   </label>
                   <div className="relative">
-                    <User className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <User className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                     <Input id="name" {...register("name")} placeholder="Budi Santoso" className={inputCls} />
                   </div>
                   {errors.name && <p className="mt-1.5 text-xs font-medium text-danger">{tr(errors.name.message ?? "")}</p>}
@@ -127,7 +126,7 @@ export function ContactForm({
                     {tr("Nomor Telepon")}
                   </label>
                   <div className="relative">
-                    <Phone className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Phone className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                     <Input id="phone" {...register("phone")} inputMode="tel" placeholder="628123456789" className={inputCls} />
                   </div>
                   {errors.phone && <p className="mt-1.5 text-xs font-medium text-danger">{tr(errors.phone.message ?? "")}</p>}
@@ -147,12 +146,24 @@ export function ContactForm({
                     {tr("Status Opt-in")}
                   </label>
                   <div className="relative">
-                    <ShieldCheck className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <NativeSelect id="optInStatus" {...register("optInStatus")} className={`${inputCls} pr-8`}>
-                      <NativeSelectOption value="unknown">{tr("Belum diketahui")}</NativeSelectOption>
-                      <NativeSelectOption value="opted_in">{tr("Opted-in (boleh broadcast)")}</NativeSelectOption>
-                      <NativeSelectOption value="opted_out">{tr("Opted-out (jangan broadcast)")}</NativeSelectOption>
-                    </NativeSelect>
+                    <ShieldCheck className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Controller
+                      control={control}
+                      name="optInStatus"
+                      render={({ field }) => (
+                        <SimpleSelect
+                          id="optInStatus"
+                          value={field.value}
+                          onChange={field.onChange}
+                          options={[
+                            { value: "unknown", label: tr("Belum diketahui") },
+                            { value: "opted_in", label: tr("Opted-in (boleh broadcast)") },
+                            { value: "opted_out", label: tr("Opted-out (jangan broadcast)") },
+                          ]}
+                          className={inputCls}
+                        />
+                      )}
+                    />
                   </div>
                   <p className="mt-1.5 text-xs text-muted-foreground">
                     {tr("Set Opted-in hanya jika kontak benar-benar setuju dihubungi.")}
@@ -163,7 +174,7 @@ export function ContactForm({
                     {tr("Tag")}
                   </label>
                   <div className="relative">
-                    <Tags className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Tags className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                     <Input id="tags" {...register("tags")} placeholder="jakarta, reseller" className={inputCls} />
                   </div>
                   <p className="mt-1.5 text-xs text-muted-foreground">{tr("Pisahkan dengan koma.")}</p>

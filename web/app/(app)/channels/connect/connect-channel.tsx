@@ -23,6 +23,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { ChannelIcon } from "@/components/app/channel-icon";
 import { WaEmbeddedSignup } from "./wa-embedded-signup";
 import { useT } from "@/components/i18n-provider";
+import { PageHeader } from "@/components/app/page-header";
 
 type Tag = { label: string; tone: "green" | "blue" | "amber" | "slate" };
 
@@ -170,7 +171,7 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
   const selectedType = types.find((t) => t.value === type);
 
   const inputCls =
-    "h-11 w-full pl-10 pr-3 text-sm";
+    "h-11 w-full pl-11 pr-4 text-sm";
 
   return (
     <div className="p-6">
@@ -180,14 +181,9 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
       >
         <ArrowLeft className="size-4" /> {tr("Kembali")}
       </Link>
-      <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
-        {tr("Hubungkan Channel")}
-      </h1>
-      <p className="text-sm text-muted-foreground">
-        {tr("Pilih tipe channel lalu isi kredensial.")}
-      </p>
+      <PageHeader title={tr("Hubungkan Channel")} description={tr("Pilih tipe channel lalu isi kredensial.")} />
 
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
         {/* Type picker */}
         <div>
           <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -337,7 +333,7 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
                   {tr("Nama Channel")}
                 </label>
                 <div className="relative">
-                  <Plug className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Plug className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     value={name}
                     onChange={(e) => setName(e.target.value)}
@@ -353,7 +349,7 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
                       {tr(f.label)}
                     </label>
                     <div className="relative">
-                      <KeyRound className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                      <KeyRound className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                       <Input
                         value={creds[f.key] ?? ""}
                         onChange={(e) =>

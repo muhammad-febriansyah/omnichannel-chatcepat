@@ -399,7 +399,8 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
         <Link href="/flows" aria-label={tr("Kembali ke daftar flow")} className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground">
           <ArrowLeft className="size-4" />
         </Link>
-        <div className="group/name relative flex min-w-0 flex-1 items-center sm:max-w-md">
+        <div className="min-w-0 flex-1 sm:max-w-md">
+          <div className="group/name relative flex items-center">
           <input
             value={name}
             onChange={(e) => {
@@ -408,9 +409,11 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
             }}
             aria-label={tr("Nama flow")}
             placeholder={tr("Nama flow")}
-            className="h-9 w-full min-w-0 rounded-lg border border-transparent bg-transparent pl-2 pr-8 text-base font-semibold outline-none hover:border-border focus:border-brand-blue focus:bg-background focus:ring-4 focus:ring-brand-blue/10"
+            className="h-8 w-full min-w-0 rounded-lg border border-transparent bg-transparent pl-2 pr-8 text-base font-semibold outline-none hover:border-border focus:border-brand-blue focus:bg-background focus:ring-4 focus:ring-brand-blue/10"
           />
           <Pencil className="pointer-events-none absolute right-2.5 size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover/name:opacity-100" />
+          </div>
+          <p className="truncate pl-2 text-xs text-muted-foreground">{tr("Susun langkah balasan otomatis, simpan, lalu aktifkan.")}</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
           <span
@@ -465,7 +468,7 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
               <Input
                 value={paletteQuery}
                 onChange={(e) => setPaletteQuery(e.target.value)}
-                placeholder={tr("Cari langkah… mis. dm, foto, tombol")}
+                placeholder={tr("Cari langkah…")}
                 aria-label={tr("Cari langkah")}
                 className="h-8 w-full pl-8 pr-2 text-[13px]"
               />

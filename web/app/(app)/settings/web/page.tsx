@@ -7,6 +7,7 @@ import { requirePageAbility } from "@/lib/session";
 import { normalizeWebSettings, tenantWebDefaults } from "@/lib/web-settings";
 import { WebSettingsForm } from "@/components/app/web-settings-form";
 import { T } from "@/components/t";
+import { PageHeader } from "@/components/app/page-header";
 
 export default async function WebSettingsPage() {
   const session = await requirePageAbility("billing.tenant");
@@ -32,10 +33,7 @@ export default async function WebSettingsPage() {
       >
         <ArrowLeft className="size-4" /> <T>Kembali ke Pengaturan</T>
       </Link>
-      <div className="mb-5">
-        <h1 className="text-2xl font-bold tracking-tight">Pengaturan Website</h1>
-        <p className="text-sm text-muted-foreground">Logo, SEO, sosial media, dan info kontak publik.</p>
-      </div>
+      <PageHeader title="Pengaturan Website" description="Logo, SEO, sosial media, dan info kontak publik." />
       <WebSettingsForm initial={initial} />
     </div>
   );

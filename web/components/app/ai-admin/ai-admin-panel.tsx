@@ -204,7 +204,7 @@ function ProvidersCard({ data }: { data: AiAdminData }) {
               </Field>
               {edit.v.kind === "openai_compatible" && (
                 <Field label="Base URL" hint="mis. https://generativelanguage.googleapis.com/v1beta/openai" htmlFor="pv-url">
-                  <Input id="pv-url" value={edit.v.baseUrl} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, baseUrl: e.target.value } })} className="h-10 font-mono text-xs" />
+                  <Input id="pv-url" placeholder="https://api.openai.com/v1" value={edit.v.baseUrl} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, baseUrl: e.target.value } })} className="h-10 font-mono text-xs" />
                 </Field>
               )}
               <Field label="API key" hint={edit.id ? "Kosongkan untuk tetap memakai key lama." : undefined} htmlFor="pv-key">
@@ -339,17 +339,17 @@ function ModelsCard({ data }: { data: AiAdminData }) {
                 </Field>
               </div>
               <Field label="ID model" hint="Persis seperti di dokumentasi provider, mis. claude-sonnet-5-5, gpt-4o-mini, text-embedding-3-small" htmlFor="md-id">
-                <Input id="md-id" value={edit.v.model} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, model: e.target.value } })} className="h-10 font-mono" />
+                <Input id="md-id" placeholder="gpt-4o-mini" value={edit.v.model} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, model: e.target.value } })} className="h-10 font-mono" />
               </Field>
               <Field label="Nama tampilan" htmlFor="md-label">
                 <Input id="md-label" value={edit.v.label} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, label: e.target.value } })} placeholder="mis. Claude Sonnet (premium)" className="h-10" />
               </Field>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Pengali input" htmlFor="md-in">
-                  <Input id="md-in" inputMode="decimal" value={String(edit.v.inputMultiplier)} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, inputMultiplier: decOnly(e.target.value) } })} className="h-10 tabular-nums" />
+                  <Input id="md-in" placeholder="1" inputMode="decimal" value={String(edit.v.inputMultiplier)} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, inputMultiplier: decOnly(e.target.value) } })} className="h-10 tabular-nums" />
                 </Field>
                 <Field label="Pengali output" htmlFor="md-out">
-                  <Input id="md-out" inputMode="decimal" value={String(edit.v.outputMultiplier)} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, outputMultiplier: decOnly(e.target.value) } })} className="h-10 tabular-nums" />
+                  <Input id="md-out" placeholder="1" inputMode="decimal" value={String(edit.v.outputMultiplier)} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, outputMultiplier: decOnly(e.target.value) } })} className="h-10 tabular-nums" />
                 </Field>
               </div>
               {edit.v.purpose === "chat" && (
@@ -484,13 +484,13 @@ function PacksCard({ data }: { data: AiAdminData }) {
               </Field>
               <div className="grid gap-4 sm:grid-cols-3">
                 <Field label="Token" htmlFor="pk-tok">
-                  <Input id="pk-tok" inputMode="numeric" value={edit.v.tokens.toLocaleString("id-ID")} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, tokens: numOnly(e.target.value) } })} className="h-10 tabular-nums" />
+                  <Input id="pk-tok" placeholder="1.000.000" inputMode="numeric" value={edit.v.tokens.toLocaleString("id-ID")} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, tokens: numOnly(e.target.value) } })} className="h-10 tabular-nums" />
                 </Field>
                 <Field label="Harga (Rp)" htmlFor="pk-price">
-                  <Input id="pk-price" inputMode="numeric" value={edit.v.priceIdr.toLocaleString("id-ID")} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, priceIdr: numOnly(e.target.value) } })} className="h-10 tabular-nums" />
+                  <Input id="pk-price" placeholder="50.000" inputMode="numeric" value={edit.v.priceIdr.toLocaleString("id-ID")} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, priceIdr: numOnly(e.target.value) } })} className="h-10 tabular-nums" />
                 </Field>
                 <Field label="Berlaku (hari)" htmlFor="pk-days">
-                  <Input id="pk-days" inputMode="numeric" value={String(edit.v.validDays)} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, validDays: numOnly(e.target.value) } })} className="h-10 tabular-nums" />
+                  <Input id="pk-days" placeholder="30" inputMode="numeric" value={String(edit.v.validDays)} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, validDays: numOnly(e.target.value) } })} className="h-10 tabular-nums" />
                 </Field>
               </div>
               <label className="flex items-center justify-between rounded-xl border border-border px-3.5 py-2.5 text-sm font-medium">
@@ -575,10 +575,10 @@ function UsageView({ data }: { data: AiAdminData }) {
               </Field>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Token" htmlFor="gr-tok">
-                  <Input id="gr-tok" inputMode="numeric" value={grant.tokens.toLocaleString("id-ID")} onChange={(e) => setGrant({ ...grant, tokens: numOnly(e.target.value) })} className="h-10 tabular-nums" />
+                  <Input id="gr-tok" placeholder="100.000" inputMode="numeric" value={grant.tokens.toLocaleString("id-ID")} onChange={(e) => setGrant({ ...grant, tokens: numOnly(e.target.value) })} className="h-10 tabular-nums" />
                 </Field>
                 <Field label="Berlaku (hari)" htmlFor="gr-days">
-                  <Input id="gr-days" inputMode="numeric" value={String(grant.days)} onChange={(e) => setGrant({ ...grant, days: numOnly(e.target.value) })} className="h-10" />
+                  <Input id="gr-days" placeholder="30" inputMode="numeric" value={String(grant.days)} onChange={(e) => setGrant({ ...grant, days: numOnly(e.target.value) })} className="h-10" />
                 </Field>
               </div>
               <Field label="Catatan" htmlFor="gr-note">

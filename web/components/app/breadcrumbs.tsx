@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { useT } from "@/components/i18n-provider";
+import { cn } from "@/lib/utils";
 
 // Label per segment route. Segmen tak dikenal: id (uuid/angka) → "Detail", lainnya Title Case.
 const LABELS: Record<string, string> = {
@@ -47,7 +48,17 @@ const LABELS: Record<string, string> = {
   automation: "Otomasi Sosial",
   checkout: "Checkout",
   profile: "Profil",
+  return: "Status Pembayaran",
+  referrals: "Referral",
 };
+
+// Segments that only group other routes: shown as text, a link would 404.
+const NO_PAGE = new Set(["tenants", "checkout", "faq", "docs", "facebook"]);
+
+// Full-bleed workspaces (chat panes, flow canvas) fill the screen instead of scrolling.
+export function isWorkspace(pathname: string): boolean {
+  return pathname.startsWith("/inbox") || pathname.startsWith("/flows/");
+}
 
 function labelFor(seg: string): string {
   if (LABELS[seg]) return LABELS[seg];
@@ -62,19 +73,25 @@ export function Breadcrumbs({ rootLabel = "ChatCepat" }: { rootLabel?: string })
   const t = useT();
   const segments = pathname.split("/").filter(Boolean);
   if (segments.length === 0) return null;
-  // Full-bleed workspaces (chat panes, flow canvas) have their own header.
-  if (segments[0] === "inbox" || (segments[0] === "flows" && segments.length > 1)) return null;
 
-  const crumbs = segments.map((seg, i) => ({
-    label: t(labelFor(seg)),
-    href: "/" + segments.slice(0, i + 1).join("/"),
-    last: i === segments.length - 1,
-  }));
+  const crumbs = segments.map((seg, i) => {
+    const label = segments[0] === "admin" && seg === "users" ? "Pengguna" : labelFor(seg);
+    return {
+      label: t(label),
+      href: "/" + segments.slice(0, i + 1).join("/"),
+      last: i === segments.length - 1,
+      // Record ids have no page of their own, only /edit or /pair below them.
+      link: label !== "Detail" && !NO_PAGE.has(seg),
+    };
+  });
 
   return (
     <nav
       aria-label="Breadcrumb"
-      className="-mb-4 flex flex-wrap items-center gap-1.5 px-6 pt-6 text-[12px]"
+      className={cn(
+        "flex flex-wrap items-center gap-1.5 text-[12px]",
+        isWorkspace(pathname) ? "shrink-0 border-b border-border bg-card px-4 py-2" : "-mb-4 px-6 pt-6",
+      )}
     >
       <Link href="/dashboard" className="text-muted-foreground/80 transition-colors hover:text-foreground">
         {rootLabel}
@@ -83,7 +100,9 @@ export function Breadcrumbs({ rootLabel = "ChatCepat" }: { rootLabel?: string })
         <span key={c.href} className="flex items-center gap-1.5">
           <ChevronRight className="size-3 text-muted-foreground/50" />
           {c.last ? (
-            <span className="font-medium text-foreground">{c.label}</span>
+            <span aria-current="page" className="font-medium text-foreground">{c.label}</span>
+          ) : !c.link ? (
+            <span className="text-muted-foreground">{c.label}</span>
           ) : (
             <Link href={c.href} className="text-muted-foreground transition-colors hover:text-foreground">
               {c.label}

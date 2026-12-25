@@ -171,14 +171,14 @@ export function WaEmbeddedSignup() {
           {t("PIN verifikasi dua langkah")} <span className="text-muted-foreground">{t("(untuk nomor baru)")}</span>
         </label>
         <div className="relative">
-          <KeyRound className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <KeyRound className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             id="wa-pin"
             value={pin}
             onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
             inputMode="numeric"
             placeholder={t("6 digit")}
-            className="h-11 w-full pl-10 pr-3 font-mono text-sm"
+            className="h-11 w-full pl-11 pr-4 font-mono text-sm"
           />
         </div>
         <p className="mt-1.5 text-xs text-muted-foreground">

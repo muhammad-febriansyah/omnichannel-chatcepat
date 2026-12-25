@@ -7,6 +7,7 @@ import { requirePageAbility } from "@/lib/session";
 import { normalizeBusinessHours } from "@/lib/business-hours";
 import { BusinessHoursForm } from "@/components/app/business-hours-form";
 import { T } from "@/components/t";
+import { PageHeader } from "@/components/app/page-header";
 
 export default async function BusinessHoursPage() {
   const session = await requirePageAbility("flow.manage");
@@ -30,6 +31,9 @@ export default async function BusinessHoursPage() {
         >
           <ArrowLeft className="size-4" /> <T>Kembali ke Pengaturan</T>
         </Link>
+        <div className="-mb-6 mt-4">
+          <PageHeader title="Jam Operasional" description="Atur kapan tim online dan pesan balasan di luar jam kerja." />
+        </div>
       </div>
       <BusinessHoursForm initial={initial} />
     </div>

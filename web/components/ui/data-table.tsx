@@ -20,7 +20,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { SimpleSelect } from "@/components/app/simple-select";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useT } from "@/components/i18n-provider";
 
@@ -112,15 +114,15 @@ export function DataTable<TData, TValue>({
         <div className="flex flex-wrap items-center justify-between gap-3">
           {searchable ? (
             <div className="relative w-full max-w-xs">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <input
+              <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
                 value={globalFilter}
                 onChange={(e) => {
                   setGlobalFilter(e.target.value);
                   table.setPageIndex(0);
                 }}
                 placeholder={searchPlaceholder}
-                className="h-9 w-full rounded-lg border border-border bg-card pl-9 pr-3 text-sm outline-none transition-shadow focus:border-brand-blue focus:ring-4 focus:ring-brand-blue/10"
+                className="pl-11"
               />
             </div>
           ) : (
@@ -206,18 +208,13 @@ export function DataTable<TData, TValue>({
             <span>
               {t("Menampilkan")} <b className="font-semibold text-foreground">{from}–{to}</b> {t("dari")} {total}
             </span>
-            <select
-              value={size}
-              onChange={(e) => table.setPageSize(Number(e.target.value))}
-              aria-label={t("Baris per halaman")}
-              className="h-8 rounded-lg border border-border bg-card px-2 text-xs outline-none focus:border-brand-blue"
-            >
-              {PAGE_SIZES.map((n) => (
-                <option key={n} value={n}>
-                  {n} / {t("halaman")}
-                </option>
-              ))}
-            </select>
+            <SimpleSelect
+              value={String(size)}
+              onChange={(v) => table.setPageSize(Number(v))}
+              ariaLabel={t("Baris per halaman")}
+              options={PAGE_SIZES.map((n) => ({ value: String(n), label: `${n} / ${t("halaman")}` }))}
+              className="h-9 w-auto text-xs"
+            />
           </div>
           <div className="flex items-center gap-1">
             <Button

@@ -30,7 +30,7 @@ export default async function PlatformSettingsPage() {
   ]);
 
   return (
-    <div className="p-6 sm:p-8">
+    <div className="p-6">
       <PageHeader
         title="Pengaturan Website"
         description="Branding situs publik ChatCepat: logo, SEO, kontak, peta, dan sosial media. Berlaku di landing, login, daftar, dan halaman legal."

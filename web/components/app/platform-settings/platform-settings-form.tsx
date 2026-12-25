@@ -212,8 +212,8 @@ function Field({
 function IconInput({ icon: Icon, className, ...props }: React.ComponentProps<typeof Input> & { icon: React.ElementType }) {
   return (
     <div className="relative">
-      <Icon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-      <Input {...props} className={cn("h-10 pl-9", className)} />
+      <Icon className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Input {...props} className={cn("pl-11 pr-4", className)} />
     </div>
   );
 }
@@ -298,7 +298,7 @@ export function PlatformSettingsForm({
   const icon = v.faviconUrl || v.logoUrl || PLATFORM_ICON;
 
   return (
-    <form onSubmit={handleSubmit(onValid, onInvalid)} noValidate className="grid gap-6 lg:grid-cols-[208px_minmax(0,1fr)] lg:gap-8">
+    <form onSubmit={handleSubmit(onValid, onInvalid)} noValidate className="grid grid-cols-1 gap-6 lg:grid-cols-[208px_minmax(0,1fr)] lg:gap-8">
       {/* Navigasi section — sidebar di desktop, pill bergulir di mobile */}
       <nav aria-label="Bagian pengaturan" className="lg:sticky lg:top-6 lg:self-start">
         <ul className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0 lg:pb-0">
@@ -341,10 +341,10 @@ export function PlatformSettingsForm({
         <Section id="identitas" icon={Building2} title="Identitas" description="Nama dan deskripsi yang mewakili situs di semua halaman publik.">
           <div className="grid gap-5 sm:grid-cols-2">
             <Field id="siteName" label="Nama situs" error={errors.siteName?.message} count={{ value: v.siteName?.length ?? 0, ideal: 60 }}>
-              <Input id="siteName" {...register("siteName")} aria-invalid={!!errors.siteName} className="h-10" />
+              <Input id="siteName" placeholder="ChatCepat" {...register("siteName")} aria-invalid={!!errors.siteName} />
             </Field>
             <Field id="tagline" label="Tagline" error={errors.tagline?.message} hint="Kalimat pendek di bawah nama, mis. di halaman login.">
-              <Input id="tagline" {...register("tagline")} aria-invalid={!!errors.tagline} className="h-10" />
+              <Input id="tagline" placeholder="Semua chat pelanggan di satu tempat" {...register("tagline")} aria-invalid={!!errors.tagline} />
             </Field>
           </div>
           <Field
@@ -354,7 +354,7 @@ export function PlatformSettingsForm({
             hint="Tampil di footer dan dipakai sebagai meta description bila kolom SEO kosong."
             count={{ value: v.description?.length ?? 0, ideal: 160 }}
           >
-            <Textarea id="description" rows={3} {...register("description")} aria-invalid={!!errors.description} className="resize-none" />
+            <Textarea id="description" placeholder="Jelaskan produk dalam 1–2 kalimat." rows={3} {...register("description")} aria-invalid={!!errors.description} className="resize-none" />
           </Field>
           <Field id="themeColor" label="Warna tema" error={errors.themeColor?.message} hint="Warna bilah browser di ponsel (Chrome Android, Safari).">
             <div className="flex max-w-xs items-center gap-2">
@@ -371,7 +371,7 @@ export function PlatformSettingsForm({
                   />
                 )}
               />
-              <Input id="themeColor" {...register("themeColor")} placeholder="#1d4ed8" aria-invalid={!!errors.themeColor} className="h-10 font-mono uppercase" />
+              <Input id="themeColor" {...register("themeColor")} placeholder="#1d4ed8" aria-invalid={!!errors.themeColor} className="h-11 font-mono uppercase" />
             </div>
           </Field>
         </Section>
@@ -413,7 +413,7 @@ export function PlatformSettingsForm({
                 hint="Ideal 50–60 karakter. Kosong = nama situs."
                 count={{ value: v.seo?.title?.length ?? 0, ideal: 60 }}
               >
-                <Input id="seo.title" {...register("seo.title")} aria-invalid={!!errors.seo?.title} className="h-10" />
+                <Input id="seo.title" placeholder="ChatCepat | Omnichannel WhatsApp & Instagram" {...register("seo.title")} aria-invalid={!!errors.seo?.title} />
               </Field>
               <Field
                 id="seo.description"
@@ -422,10 +422,10 @@ export function PlatformSettingsForm({
                 hint="Ideal 120–160 karakter. Ringkas manfaat utama."
                 count={{ value: v.seo?.description?.length ?? 0, ideal: 160 }}
               >
-                <Textarea id="seo.description" rows={4} {...register("seo.description")} aria-invalid={!!errors.seo?.description} className="resize-none" />
+                <Textarea id="seo.description" placeholder="Ringkasan yang tampil di hasil pencarian Google." rows={4} {...register("seo.description")} aria-invalid={!!errors.seo?.description} className="resize-none" />
               </Field>
               <Field id="seo.keywords" label="Keywords" error={errors.seo?.keywords?.message} hint="Pisahkan dengan koma.">
-                <Input id="seo.keywords" {...register("seo.keywords")} aria-invalid={!!errors.seo?.keywords} className="h-10" />
+                <Input id="seo.keywords" placeholder="omnichannel, whatsapp bisnis, chatbot" {...register("seo.keywords")} aria-invalid={!!errors.seo?.keywords} />
               </Field>
               <Controller
                 control={control}
@@ -593,13 +593,13 @@ export function PlatformSettingsForm({
         <Section id="tracking" icon={Activity} title="Tracking" description="Script analitik hanya dipasang di halaman publik bila ID diisi.">
           <div className="grid gap-5 sm:grid-cols-3">
             <Field id="tracking.ga4Id" label="Google Analytics 4" error={errors.tracking?.ga4Id?.message} hint="Measurement ID">
-              <Input id="tracking.ga4Id" {...register("tracking.ga4Id")} placeholder="G-XXXXXXXXXX" aria-invalid={!!errors.tracking?.ga4Id} className="h-10 font-mono uppercase" />
+              <Input id="tracking.ga4Id" {...register("tracking.ga4Id")} placeholder="G-XXXXXXXXXX" aria-invalid={!!errors.tracking?.ga4Id} className="h-11 font-mono uppercase" />
             </Field>
             <Field id="tracking.gtmId" label="Google Tag Manager" error={errors.tracking?.gtmId?.message} hint="Container ID">
-              <Input id="tracking.gtmId" {...register("tracking.gtmId")} placeholder="GTM-XXXXXXX" aria-invalid={!!errors.tracking?.gtmId} className="h-10 font-mono uppercase" />
+              <Input id="tracking.gtmId" {...register("tracking.gtmId")} placeholder="GTM-XXXXXXX" aria-invalid={!!errors.tracking?.gtmId} className="h-11 font-mono uppercase" />
             </Field>
             <Field id="tracking.metaPixelId" label="Meta Pixel" error={errors.tracking?.metaPixelId?.message} hint="Pixel ID (angka)">
-              <Input id="tracking.metaPixelId" inputMode="numeric" {...register("tracking.metaPixelId")} placeholder="123456789012345" aria-invalid={!!errors.tracking?.metaPixelId} className="h-10 font-mono" />
+              <Input id="tracking.metaPixelId" inputMode="numeric" {...register("tracking.metaPixelId")} placeholder="123456789012345" aria-invalid={!!errors.tracking?.metaPixelId} className="h-11 font-mono" />
             </Field>
           </div>
         </Section>
@@ -623,7 +623,7 @@ export function PlatformSettingsForm({
               )}
             </p>
             <div className="flex gap-2">
-              <Button type="button" variant="ghost" size="lg" onClick={() => reset()} disabled={!isDirty || pending}>
+              <Button type="button" variant="ghost" size="lg" className="px-3" onClick={() => reset()} disabled={!isDirty || pending}>
                 <RotateCcw className="size-4" /> Batalkan
               </Button>
               <Button type="submit" size="lg" disabled={!isDirty || pending} className="px-4">

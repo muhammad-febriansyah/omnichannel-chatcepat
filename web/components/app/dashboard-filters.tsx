@@ -4,7 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SimpleSelect } from "@/components/app/simple-select";
 import { useT } from "@/components/i18n-provider";
 
 type Opt = { id: string; label: string };
@@ -45,14 +45,13 @@ export function DashboardFilters({ ranges, channels, range, channel }: { ranges:
         ))}
       </div>
       <div className="w-40">
-        <NativeSelect aria-label={t("Filter channel")} value={channel ?? ""} onChange={(e) => go("ch", e.target.value || null)} className="h-9 text-xs">
-          <NativeSelectOption value="">{t("Semua channel")}</NativeSelectOption>
-          {channels.map((c) => (
-            <NativeSelectOption key={c.id} value={c.id}>
-              {c.label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+        <SimpleSelect
+          ariaLabel={t("Filter channel")}
+          value={channel ?? "all"}
+          onChange={(v) => go("ch", v === "all" ? null : v)}
+          options={[{ value: "all", label: t("Semua channel") }, ...channels.map((c) => ({ value: c.id, label: c.label }))]}
+          className="h-9 text-xs"
+        />
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import { rupiah } from "@/lib/format";
 import { getRevenueStats, listOrders } from "@/lib/platform-stats";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TransactionsTable } from "@/components/app/transactions-table";
+import { PageHeader } from "@/components/app/page-header";
 
 export default async function TransactionsPage() {
   await requireSession();
@@ -17,11 +18,8 @@ export default async function TransactionsPage() {
   ];
 
   return (
-    <div className="p-6 sm:p-8">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight">Transaksi</h1>
-        <p className="text-sm text-muted-foreground">Pembayaran paket seluruh tenant.</p>
-      </div>
+    <div className="p-6">
+      <PageHeader title="Transaksi" description="Pembayaran paket seluruh tenant." />
 
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {cards.map((c) => {

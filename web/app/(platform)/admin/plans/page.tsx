@@ -17,7 +17,7 @@ export default async function PlansPage() {
   const rows = await db.query.plans.findMany({ orderBy: [asc(plans.sortOrder)] });
 
   return (
-    <div className="p-6 sm:p-8">
+    <div className="p-6">
       <PageHeader
         title="Paket Harga"
         description={`${rows.length} paket · pricing global SaaS untuk seluruh tenant`}

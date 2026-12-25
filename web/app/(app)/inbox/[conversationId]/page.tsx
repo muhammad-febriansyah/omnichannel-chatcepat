@@ -167,7 +167,7 @@ export default async function ThreadPage({
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <span className="truncate text-sm font-semibold">{name}</span>
+              <h1 className="truncate text-sm font-semibold">{name}</h1>
               {sw && (
                 <span
                   className={cn(

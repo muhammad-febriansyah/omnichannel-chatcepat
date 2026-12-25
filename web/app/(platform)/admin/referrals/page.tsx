@@ -109,7 +109,7 @@ export default async function AdminReferralsPage({ searchParams }: { searchParam
   }
 
   return (
-    <div className="p-6 sm:p-8">
+    <div className="p-6">
       <PageHeader
         title="Referral"
         description={`Komisi ${settings.commissionPercent}% dari paket pertama, ditahan ${settings.holdDays} hari, minimal tarik ${rupiah(settings.minPayoutIdr)}.${settings.isEnabled ? "" : " Program sedang nonaktif."}`}

@@ -89,3 +89,16 @@ Object.assign(settings, {
   "Nama kamu": "Your name",
   "Ganti Password": "Change Password",
 });
+
+Object.assign(settings, {
+  "Atur kapan tim online dan pesan balasan di luar jam kerja.": "Set when your team is online and the reply sent outside those hours.",
+  "Logo, SEO, sosial media, dan info kontak publik.": "Logo, SEO, social media, and public contact info.",
+  "Pengaturan Website": "Website Settings",
+  "mis. Kopi Senja": "e.g. Sunset Coffee",
+  "mis. Kopi enak, harga teman": "e.g. Good coffee, friendly prices",
+  "Ceritakan bisnis Anda dalam 1–2 kalimat.": "Describe your business in 1–2 sentences.",
+  "mis. Kopi Senja | Kopi Susu di Bandung": "e.g. Sunset Coffee | Milk Coffee in Bandung",
+  "Ringkasan yang tampil di hasil pencarian Google.": "The summary shown in Google search results.",
+  "kopi, kopi susu, kedai kopi bandung": "coffee, milk coffee, bandung coffee shop",
+  "Jl. Merdeka No. 10, Bandung": "10 Merdeka Street, Bandung",
+});

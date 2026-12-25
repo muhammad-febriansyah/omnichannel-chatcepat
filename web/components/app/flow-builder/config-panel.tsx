@@ -2,7 +2,7 @@
 
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SimpleSelect } from "@/components/app/simple-select";
 import { useState } from "react";
 import { Plus, Trash2, X, AlertCircle, Copy, SlidersHorizontal, FlaskConical, Power } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -49,12 +49,12 @@ function VarInput({ value, onChange, placeholder }: { value: string; onChange: (
   const t = useT();
   return (
     <div className="relative">
-      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-xs text-muted-foreground">{"{{"}</span>
+      <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-mono text-xs text-muted-foreground">{"{{"}</span>
       <Input
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/[^a-zA-Z0-9_]/g, "_"))}
         placeholder={placeholder && t(placeholder)}
-        className={cn(inputCls, "pl-8 pr-8 font-mono")}
+        className={cn(inputCls, "pl-9 pr-8 font-mono")}
       />
       <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-xs text-muted-foreground">{"}}"}</span>
     </div>
@@ -83,7 +83,7 @@ function KeywordInput({
     setDraft("");
   };
   return (
-    <div className="rounded-lg border border-border bg-background p-2 focus-within:border-brand-blue focus-within:ring-4 focus-within:ring-brand-blue/10">
+    <div className="rounded-[16px] border border-field-border bg-field p-2 focus-within:border-brand-blue focus-within:ring-4 focus-within:ring-brand-blue/10">
       <div className="flex flex-wrap gap-1.5">
         {value.map((k) => (
           <span key={k} className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
@@ -324,17 +324,12 @@ export function ConfigPanel({
           </Field>
           {d.kind === "welcome" && (
             <Field label="Mulai lagi" hint="Pelanggan lama yang menyapa lagi ikut mendapat sambutan, bukan cuma kontak baru.">
-              <NativeSelect
+              <SimpleSelect
                 value={String(d.idleHours ?? 0)}
-                onChange={(e) => set<"trigger">({ idleHours: Number(e.target.value) || undefined })}
+                onChange={(v) => set<"trigger">({ idleHours: Number(v) || undefined })}
+                options={IDLE_OPTIONS.map((o) => ({ value: String(o.value), label: t(o.label) }))}
                 className={inputCls}
-              >
-                {IDLE_OPTIONS.map((o) => (
-                  <NativeSelectOption key={o.value} value={String(o.value)}>
-                    {t(o.label)}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+              />
             </Field>
           )}
           {d.kind === "broadcast" && <BroadcastTriggerFields d={d} set={(patch) => set<"trigger">(patch)} channels={channels} tags={tags} />}
@@ -481,7 +476,7 @@ export function ConfigPanel({
             <Input value={d.url} onChange={(e) => set<"send_media">({ url: e.target.value })} placeholder="https://…/brosur.jpg" className={inputCls} />
           </Field>
           <Field label="Caption (opsional)">
-            <WaMessageEditor value={d.caption} onChange={(caption) => set<"send_media">({ caption })} variables={waVars} rows={3} />
+            <WaMessageEditor value={d.caption} placeholder="mis. Ini brosur terbaru kami, kak" onChange={(caption) => set<"send_media">({ caption })} variables={waVars} rows={3} />
           </Field>
         </>
       );
@@ -495,7 +490,7 @@ export function ConfigPanel({
             <Input value={d.category} onChange={(e) => set<"send_catalog">({ category: e.target.value })} placeholder="mis. Minuman" className={inputCls} />
           </Field>
           <Field label="Pesan pembuka (opsional)">
-            <WaMessageEditor value={d.intro} onChange={(intro) => set<"send_catalog">({ intro })} variables={waVars} rows={3} />
+            <WaMessageEditor value={d.intro} placeholder="mis. Berikut katalog kami, kak {{nama}}" onChange={(intro) => set<"send_catalog">({ intro })} variables={waVars} rows={3} />
           </Field>
         </>
       );
@@ -549,11 +544,12 @@ export function ConfigPanel({
       body = (
         <>
           <Field label="Variabel yang dicek" hint="{{pesan}} = isi pesan terakhir pelanggan.">
-            <NativeSelect value={d.variable} onChange={(e) => set<"condition">({ variable: e.target.value })} className={inputCls}>
-              {[...new Set([d.variable, ...variables])].filter(Boolean).map((v) => (
-                <NativeSelectOption key={v} value={v}>{`{{${v}}}`}</NativeSelectOption>
-              ))}
-            </NativeSelect>
+            <SimpleSelect
+              value={d.variable}
+              onChange={(v) => set<"condition">({ variable: v })}
+              options={[...new Set([d.variable, ...variables])].filter(Boolean).map((v) => ({ value: v, label: `{{${v}}}` }))}
+              className={inputCls}
+            />
           </Field>
           <Field label="Aturan" hint="Dicek berurutan dari atas. Yang pertama cocok dipakai; tidak ada yang cocok → cabang Lainnya.">
             <div className="space-y-2">
@@ -562,15 +558,12 @@ export function ConfigPanel({
                 return (
                   <div key={r.id} className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 p-2">
                     <span className="grid size-6 shrink-0 place-items-center rounded-md bg-background text-[11px] font-semibold text-muted-foreground">{i + 1}</span>
-                    <NativeSelect
+                    <SimpleSelect
                       value={r.op}
-                      onChange={(e) => update(d.rules.map((x, j) => (j === i ? { ...x, op: e.target.value as ConditionOp } : x)))}
+                      onChange={(v) => update(d.rules.map((x, j) => (j === i ? { ...x, op: v as ConditionOp } : x)))}
+                      options={CONDITION_OPS.map((o) => ({ value: o.value, label: t(o.label) }))}
                       className={cn(inputCls, "h-9 w-[44%] px-2 text-xs")}
-                    >
-                      {CONDITION_OPS.map((o) => (
-                        <NativeSelectOption key={o.value} value={o.value}>{t(o.label)}</NativeSelectOption>
-                      ))}
-                    </NativeSelect>
+                    />
                     {needsValue ? (
                       <Input
                         value={r.value}
@@ -602,7 +595,7 @@ export function ConfigPanel({
       body = (
         <>
           <Field label="Pesan menu">
-            <WaMessageEditor value={d.prompt} onChange={(prompt) => set<"menu">({ prompt })} variables={waVars} rows={5} />
+            <WaMessageEditor value={d.prompt} placeholder="Halo {{nama}}, mau dibantu apa? Ketik angkanya ya." onChange={(prompt) => set<"menu">({ prompt })} variables={waVars} rows={5} />
           </Field>
           <Field label="Pilihan" hint="Di WhatsApp Official tampil sebagai tombol (≤3) atau list (≤10). Di channel lain, pelanggan membalas kode atau labelnya.">
             <div className="space-y-2">
@@ -643,7 +636,7 @@ export function ConfigPanel({
             <VarInput value={d.saveAs} onChange={(saveAs) => set<"menu">({ saveAs })} placeholder="pilihan" />
           </Field>
           <Field label="Balasan jika tidak dikenali" hint="Dikirim lalu menu diulang, kecuali cabang “Tidak dikenali” disambungkan ke langkah lain.">
-            <WaMessageEditor value={d.invalidText} onChange={(invalidText) => set<"menu">({ invalidText })} rows={2} />
+            <WaMessageEditor value={d.invalidText} placeholder="mis. Maaf, pilih salah satu angka di menu ya" onChange={(invalidText) => set<"menu">({ invalidText })} rows={2} />
           </Field>
         </>
       );

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Loader2, MessageSquareText, Save } from "lucide-react";
+import { ArrowLeft, Loader2, Save } from "lucide-react";
 import { errorMessage } from "@/lib/action-error";
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ActionLink } from "@/components/app/action-link";
 import { saveFaq } from "@/lib/knowledge-actions";
 import { useT } from "@/components/i18n-provider";
+import { PageHeader } from "@/components/app/page-header";
 
 const BACK = "/flows?tab=pengetahuan";
 
@@ -48,21 +49,15 @@ export function FaqForm({
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl p-4 sm:p-6">
-      <ActionLink href={BACK} variant="ghost" size="sm" className="mb-4">
+    <div className="w-full p-6">
+      <ActionLink href={BACK} variant="ghost" size="sm" className="-ml-4 mb-4">
         <ArrowLeft className="size-4" /> {t("Pengetahuan")}
       </ActionLink>
+      <PageHeader
+        title={faqId ? t("Ubah tanya-jawab") : t("Tambah tanya-jawab")}
+        description={t("AI memakai jawaban ini untuk pertanyaan yang mirip, dengan bahasanya sendiri.")}
+      />
       <form onSubmit={submit} className="space-y-5 rounded-[16px] border border-border bg-card p-5 shadow-sm sm:p-6">
-        <div className="flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300">
-            <MessageSquareText className="size-5" />
-          </span>
-          <div>
-            <h1 className="text-base font-semibold">{faqId ? t("Ubah tanya-jawab") : t("Tambah tanya-jawab")}</h1>
-            <p className="text-xs text-muted-foreground">{t("AI memakai jawaban ini untuk pertanyaan yang mirip, dengan bahasanya sendiri.")}</p>
-          </div>
-        </div>
-
         <label className="block space-y-1.5">
           <span className="block text-sm font-medium">{t("Pertanyaan pelanggan")}</span>
           <Input value={question} maxLength={300} onChange={(e) => setQuestion(e.target.value)} placeholder={t("mis. Bisa bayar COD?")} className="h-10" autoFocus={!question} />

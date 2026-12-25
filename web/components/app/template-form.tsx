@@ -2,7 +2,7 @@
 
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SimpleSelect } from "@/components/app/simple-select";
 import { errorMessage } from "@/lib/action-error";
 import { useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
@@ -23,13 +23,14 @@ import {
   Phone,
 } from "lucide-react";
 import { gooeyToast } from "@/components/ui/goey-toaster";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ActionLink } from "@/components/app/action-link";
 import { WaTemplatePreview } from "@/components/app/wa-template-preview";
 import { cn } from "@/lib/utils";
 import { createTemplate, updateTemplate, createWaTemplate, uploadWaTemplateSample } from "@/lib/actions";
 import { useT } from "@/components/i18n-provider";
+import { PageHeader } from "@/components/app/page-header";
 
 type Kind = "quick_reply" | "hsm";
 type HeaderFormat = "NONE" | "TEXT" | "IMAGE" | "VIDEO" | "DOCUMENT";
@@ -207,18 +208,17 @@ export function TemplateForm({
         <ArrowLeft className="size-4" /> {t("Kembali ke Template")}
       </Link>
 
+      <PageHeader
+        title={isEdit ? t("Edit Template") : t("Template Baru")}
+        description={
+          isHsm
+            ? t("Template WhatsApp bisa memuat gambar, variabel, dan tombol yang bisa diklik pelanggan.")
+            : t("Simpan balasan cepat untuk membantu agen menjawab pelanggan.")
+        }
+      />
       <form onSubmit={submit}>
         <div className={cn("grid gap-6", isHsm && "xl:grid-cols-[minmax(0,1fr)_360px]")}>
           <Card>
-            <CardHeader>
-              <CardTitle className="text-xl">{isEdit ? t("Edit Template") : t("Template Baru")}</CardTitle>
-              <CardDescription>
-                {isHsm
-                  ? t("Template WhatsApp bisa memuat gambar, variabel, dan tombol yang bisa diklik pelanggan.")
-                  : t("Simpan balasan cepat untuk membantu agen menjawab pelanggan.")}
-              </CardDescription>
-            </CardHeader>
-
             <CardContent className="space-y-6">
               {!isEdit && (
                 <div>
@@ -261,20 +261,12 @@ export function TemplateForm({
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
                       <label htmlFor="waChannel" className="mb-1.5 block text-sm font-medium">{t("Channel WhatsApp Official")}</label>
-                      <NativeSelect id="waChannel" value={waChannelId} onChange={(e) => setWaChannelId(e.target.value)} className={inputCls}>
-                        {waChannels.map((c) => (
-                          <NativeSelectOption key={c.id} value={c.id}>{c.name}</NativeSelectOption>
-                        ))}
-                      </NativeSelect>
+                      <SimpleSelect id="waChannel" value={waChannelId} onChange={setWaChannelId} options={waChannels.map((c) => ({ value: c.id, label: c.name }))} className={inputCls} />
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label htmlFor="category" className="mb-1.5 block text-sm font-medium">{t("Kategori")}</label>
-                        <NativeSelect id="category" value={category} onChange={(e) => setCategory(e.target.value)} className={inputCls}>
-                          {HSM_CATEGORIES.map((c) => (
-                            <NativeSelectOption key={c} value={c}>{c}</NativeSelectOption>
-                          ))}
-                        </NativeSelect>
+                        <SimpleSelect id="category" value={category} onChange={setCategory} options={HSM_CATEGORIES.map((c) => ({ value: c, label: c }))} className={inputCls} />
                       </div>
                       <div>
                         <label htmlFor="language" className="mb-1.5 block text-sm font-medium">{t("Bahasa")}</label>
@@ -288,13 +280,13 @@ export function TemplateForm({
               <div>
                 <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">{t("Nama Template")}</label>
                 <div className="relative">
-                  <MessageSquareText className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <MessageSquareText className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     id="name"
                     value={name}
                     onChange={(e) => setName(isHsm ? e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "_") : e.target.value)}
                     placeholder={isHsm ? "undangan_event_nov" : t("Salam pembuka")}
-                    className={cn(inputCls, "pl-10")}
+                    className={cn(inputCls, "pl-11 pr-4")}
                   />
                 </div>
                 {isHsm && <p className="mt-1.5 text-xs text-muted-foreground">{t("Huruf kecil, angka, underscore. Unik per bahasa.")}</p>}

@@ -35,7 +35,7 @@ export interface ProfileInitial {
 }
 
 const inputCls =
-  "h-11 w-full pl-10 pr-3 text-sm disabled:cursor-not-allowed disabled:opacity-60";
+  "h-11 w-full pl-11 pr-4 text-sm disabled:cursor-not-allowed disabled:opacity-60";
 
 export function ProfileForm({ initial }: { initial: ProfileInitial }) {
   const [pending, start] = useTransition();
@@ -162,7 +162,7 @@ export function ProfileForm({ initial }: { initial: ProfileInitial }) {
             <div>
               <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">{t("Nama")}</label>
               <div className="relative">
-                <User className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <User className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input id="name" {...register("name")} placeholder={t("Nama kamu")} className={inputCls} />
               </div>
               {errors.name && <p className="mt-1.5 text-xs font-medium text-danger">{t(errors.name.message ?? "")}</p>}
@@ -170,8 +170,8 @@ export function ProfileForm({ initial }: { initial: ProfileInitial }) {
             <div>
               <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-foreground">Email</label>
               <div className="relative">
-                <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input id="email" value={initial.email} disabled type="email" className={inputCls} />
+                <Mail className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input id="email" placeholder="nama@bisnis.com" value={initial.email} disabled type="email" className={inputCls} />
               </div>
               <p className="mt-1.5 text-xs text-muted-foreground">{t("Email tidak bisa diubah.")}</p>
             </div>
@@ -182,7 +182,7 @@ export function ProfileForm({ initial }: { initial: ProfileInitial }) {
             <div className="sm:max-w-sm">
               <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-foreground">{t("Password baru")}</label>
               <div className="relative">
-                <KeyRound className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <KeyRound className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input id="password" {...register("password")} type="password" placeholder="••••••••" className={inputCls} />
               </div>
               {errors.password && <p className="mt-1.5 text-xs font-medium text-danger">{t(errors.password.message ?? "")}</p>}

@@ -31,7 +31,7 @@ export function OptInForm({ slug, workspaceName }: { slug: string; workspaceName
   }
 
   const inputCls =
-    "h-11 w-full pl-10 pr-3 text-sm text-brand-navy dark:text-foreground";
+    "h-11 w-full pl-11 pr-4 text-sm text-brand-navy dark:text-foreground";
 
   if (done) {
     return (
@@ -52,20 +52,20 @@ export function OptInForm({ slug, workspaceName }: { slug: string; workspaceName
       <div>
         <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-brand-navy dark:text-foreground">Nama</label>
         <div className="relative">
-          <User className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <User className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nama kamu" className={inputCls} />
         </div>
       </div>
       <div>
         <label htmlFor="phone" className="mb-1.5 block text-sm font-medium text-brand-navy dark:text-foreground">Nomor WhatsApp</label>
         <div className="relative">
-          <Phone className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Phone className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="0812xxxxxxx" className={inputCls} />
         </div>
       </div>
 
       <label className="flex cursor-pointer items-start gap-2.5 text-sm text-muted-foreground">
-        <Checkbox checked={consent} onCheckedChange={setConsent} className="mt-0.5 size-[18px] border-muted-foreground/40" />
+        <Checkbox checked={consent} onCheckedChange={setConsent} className="mt-0.5 size-[18px]" />
         <span>Saya setuju dihubungi oleh <b className="font-semibold text-brand-navy dark:text-foreground">{workspaceName}</b> via WhatsApp untuk update & promo.</span>
       </label>
 

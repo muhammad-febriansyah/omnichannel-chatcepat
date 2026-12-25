@@ -29,6 +29,8 @@
   --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
   --color-input: var(--input);
+  --color-field: var(--field);
+  --color-field-border: var(--field-border);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
@@ -139,6 +141,10 @@
   --border: #eaedf7;
   --input: #e3e7f3;
   --ring: #9aabfc;
+  /* Text fields, dropdowns and editors. */
+  --field: var(--background);
+  --field-border: var(--input);
+  --field-radius: var(--radius);
   --chart-1: #2547f9;
   --chart-2: #10b981;
   --chart-3: #f59e0b;
@@ -175,6 +181,7 @@
   --border: rgb(255 255 255 / 0.08);
   --input: rgb(255 255 255 / 0.12);
   --ring: #4766fa;
+  --field: rgb(255 255 255 / 0.05);
   --chart-1: #60a5fa;
   --chart-2: #34d399;
   --chart-3: #fbbf24;
@@ -188,6 +195,27 @@
   --sidebar-accent-foreground: #e6eaf6;
   --sidebar-border: rgb(255 255 255 / 0.08);
   --sidebar-ring: #4766fa;
+}
+
+/* Signed-in panel (AppShell sets data-panel). On :root so dialogs and menus rendered in <body> match. */
+:root:has([data-panel]) {
+  --field-border: transparent;
+  --field-radius: 9999px;
+}
+:root:not(.dark):has([data-panel]) {
+  --background: #f6f8fd;
+  --foreground: #34364a;
+  --card-foreground: #34364a;
+  --popover-foreground: #34364a;
+  --secondary-foreground: #34364a;
+  --accent-foreground: #34364a;
+  --sidebar-foreground: #34364a;
+  --sidebar-accent-foreground: #34364a;
+  --muted-foreground: #62647a;
+  --field: #e5e9f2;
+}
+.dark:has([data-panel]) {
+  --field: rgb(255 255 255 / 0.08);
 }
 
 @layer base {

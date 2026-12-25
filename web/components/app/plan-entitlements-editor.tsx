@@ -59,7 +59,7 @@ export function PlanEntitlementsEditor({ value: v, onChange }: { value: PlanEnti
           <div className="space-y-1.5">
             <Label htmlFor="aiTokens">Token AI / bulan</Label>
             <Input
-              id="aiTokens"
+              id="aiTokens" placeholder="1.000.000"
               inputMode="numeric"
               value={v.aiTokensMonthly.toLocaleString("id-ID")}
               onChange={(e) => onChange({ ...v, aiTokensMonthly: Number(e.target.value.replace(/\D/g, "") || 0) })}

@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/app/date-picker";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -320,18 +321,18 @@ export function PromoManager({ promos, enabled, onEnabledChange }: { promos: Pro
                 placeholder={t("Detail & syarat, mis. min. belanja 100rb")}
                 className="w-full p-2.5 text-sm"
               />
-              <div className="grid grid-cols-3 gap-2">
-                <label className="text-[11px] font-medium text-muted-foreground">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <label className="text-[11px] font-medium text-muted-foreground max-sm:col-span-2">
                   {t("Kode")}
                   <Input value={editing.v.code} maxLength={40} onChange={(e) => set("code", e.target.value.toUpperCase())} placeholder="KAOS20" className={cn(inputCls, "mt-1 font-mono")} />
                 </label>
                 <label className="text-[11px] font-medium text-muted-foreground">
                   {t("Mulai")}
-                  <Input type="date" value={editing.v.startsAt} onChange={(e) => set("startsAt", e.target.value)} className={cn(inputCls, "mt-1 px-2")} />
+                  <DatePicker label={t("Mulai")} value={editing.v.startsAt} onChange={(v) => set("startsAt", v)} className={cn(inputCls, "mt-1")} />
                 </label>
                 <label className="text-[11px] font-medium text-muted-foreground">
                   {t("Selesai")}
-                  <Input type="date" value={editing.v.endsAt} onChange={(e) => set("endsAt", e.target.value)} className={cn(inputCls, "mt-1 px-2")} />
+                  <DatePicker label={t("Selesai")} value={editing.v.endsAt} onChange={(v) => set("endsAt", v)} className={cn(inputCls, "mt-1")} />
                 </label>
               </div>
               <label className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">

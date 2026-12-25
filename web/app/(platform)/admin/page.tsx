@@ -47,7 +47,7 @@ export default async function PlatformAdminPage({ searchParams }: { searchParams
   const periodLabel = `${days} hari terakhir`;
 
   return (
-    <div className="space-y-6 p-6 sm:p-8">
+    <div className="space-y-6 p-6">
       <PageHeader
         title="Ringkasan Platform"
         description={`Rekap transaksi, pendapatan, token AI, dan aktivitas tenant · ${periodLabel}`}

@@ -6,12 +6,13 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowLeft, Save, Tag as TagIcon, Check } from "lucide-react";
 import { gooeyToast } from "@/components/ui/goey-toaster";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ActionLink } from "@/components/app/action-link";
 import { cn } from "@/lib/utils";
 import { createTag, updateTag } from "@/lib/actions";
 import { useT } from "@/components/i18n-provider";
+import { PageHeader } from "@/components/app/page-header";
 
 export const TAG_COLORS = [
   "#2547f9",
@@ -61,24 +62,23 @@ export function TagForm({
         <ArrowLeft className="size-4" /> {t("Kembali ke Tag")}
       </Link>
 
+      <PageHeader
+        title={isEdit ? t("Edit Tag") : t("Tag Baru")}
+        description={t("Label untuk segmentasi kontak (broadcast & filter inbox).")}
+      />
       <form onSubmit={submit}>
         <Card>
-          <CardHeader>
-            <CardTitle className="text-xl">{isEdit ? t("Edit Tag") : t("Tag Baru")}</CardTitle>
-            <CardDescription>{t("Label untuk segmentasi kontak (broadcast & filter inbox).")}</CardDescription>
-          </CardHeader>
-
           <CardContent className="space-y-5">
             <div>
               <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">{t("Nama Tag")}</label>
               <div className="relative">
-                <TagIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <TagIcon className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="VIP, Reseller, Jakarta…"
-                  className="h-11 w-full pl-10 pr-3 text-sm"
+                  className="h-11 w-full pl-11 pr-4 text-sm"
                 />
               </div>
             </div>

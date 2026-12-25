@@ -2,7 +2,7 @@
 
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SimpleSelect } from "@/components/app/simple-select";
 import { errorMessage } from "@/lib/action-error";
 import { useState, useTransition } from "react";
 import { Plus, Trash2, Send, Loader2, Layers, Palette, NotebookPen, BookOpen, Headset, UserRound, Store, WandSparkles } from "lucide-react";
@@ -188,13 +188,12 @@ export function AiConfigEditor({
 
       <Section value="gaya" icon={Palette} title="Peran & gaya" hint={`${tr(roleLabel(v.role))} · ${toneMeta(v.tone).emoji} ${tr(toneMeta(v.tone).label)}`}>
         <Group title="Peran">
-          <NativeSelect value={v.role} onChange={(e) => set("role", e.target.value as AiConfig["role"])} className={inputCls}>
-            {ROLES.map((r) => (
-              <NativeSelectOption key={r.value} value={r.value}>
-                {tr(r.label)} — {tr(r.desc)}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          <SimpleSelect
+            value={v.role}
+            onChange={(x) => set("role", x as AiConfig["role"])}
+            options={ROLES.map((r) => ({ value: r.value, label: `${tr(r.label)} — ${tr(r.desc)}` }))}
+            className={inputCls}
+          />
           <Input value={v.goal} maxLength={200} onChange={(e) => set("goal", e.target.value)} placeholder={tr("Tujuan (opsional), mis. arahkan sampai checkout")} className={inputCls} />
         </Group>
 

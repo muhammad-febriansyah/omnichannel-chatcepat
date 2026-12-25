@@ -6,11 +6,13 @@ import { AlertTriangle, ArrowLeft, Download, FileSpreadsheet, Loader2, Upload, X
 import { errorMessage } from "@/lib/action-error";
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ActionLink } from "@/components/app/action-link";
 import { importFaqs } from "@/lib/knowledge-actions";
 import { importProducts } from "@/lib/import-actions";
 import { FIELD_LABEL, TEMPLATE_CSV, rowsToFaqs, rowsToProducts, type ImportKind } from "@/lib/table-import";
 import { useT } from "@/components/i18n-provider";
+import { PageHeader } from "@/components/app/page-header";
 
 const COPY: Record<ImportKind, { title: string; back: string; backLabel: string; columns: string; note: string }> = {
   products: {
@@ -99,26 +101,20 @@ export function TableImport({ kind }: { kind: ImportKind }) {
   const preview = mapped?.items.slice(0, 8) ?? [];
 
   return (
-    <div className="mx-auto w-full max-w-4xl p-4 sm:p-6">
-      <ActionLink href={copy.back} variant="ghost" size="sm" className="mb-4">
+    <div className="w-full p-6">
+      <ActionLink href={copy.back} variant="ghost" size="sm" className="-ml-4 mb-4">
         <ArrowLeft className="size-4" /> {t(copy.backLabel)}
       </ActionLink>
-      <div className="space-y-5 rounded-[16px] border border-border bg-card p-5 shadow-sm sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="grid size-10 place-items-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300">
-              <FileSpreadsheet className="size-5" />
-            </span>
-            <div>
-              <h1 className="text-base font-semibold">{t(copy.title)}</h1>
-              <p className="text-xs text-muted-foreground">{t(copy.columns)}</p>
-            </div>
-          </div>
-          <Button type="button" variant="outline" size="sm" onClick={downloadTemplate}>
-            <Download className="size-3.5" /> {t("Unduh contoh")}
+      <PageHeader
+        title={t(copy.title)}
+        description={t(copy.columns)}
+        actions={
+          <Button type="button" variant="outline" onClick={downloadTemplate}>
+            <Download className="size-4" /> {t("Unduh contoh")}
           </Button>
-        </div>
-
+        }
+      />
+      <div className="space-y-5 rounded-[16px] border border-border bg-card p-5 shadow-sm sm:p-6">
         <input ref={fileRef} type="file" accept=".xlsx,.csv" className="hidden" onChange={(e) => read(e.target.files?.[0] ?? null)} />
         {file ? (
           <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/40 p-3">
@@ -163,37 +159,37 @@ export function TableImport({ kind }: { kind: ImportKind }) {
         {mapped && mapped.missing.length === 0 && (
           <>
             <div className="overflow-x-auto rounded-xl border border-border">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
-                  <tr>
+              <Table className="w-full text-sm">
+                <TableHeader className="bg-muted/50 text-left text-xs text-muted-foreground">
+                  <TableRow>
                     {(kind === "products" ? ["name", "priceIdr", "stock", "sku", "category"] : ["question", "answer"]).map((f) => (
-                      <th key={f} className="px-3 py-2 font-medium">
+                      <TableHead key={f} className="px-3 py-2 font-medium">
                         {t(FIELD_LABEL[f])}
-                      </th>
+                      </TableHead>
                     ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="divide-y divide-border">
                   {preview.map((item, i) => (
-                    <tr key={i}>
+                    <TableRow key={i}>
                       {kind === "products" ? (
                         <>
-                          <td className="px-3 py-2">{(item as { name: string }).name}</td>
-                          <td className="px-3 py-2 whitespace-nowrap">{rupiah((item as { priceIdr: number }).priceIdr)}</td>
-                          <td className="px-3 py-2">{(item as { stock: number }).stock}</td>
-                          <td className="px-3 py-2 text-muted-foreground">{(item as { sku: string }).sku || "—"}</td>
-                          <td className="px-3 py-2 text-muted-foreground">{(item as { category: string }).category || "—"}</td>
+                          <TableCell className="px-3 py-2">{(item as { name: string }).name}</TableCell>
+                          <TableCell className="px-3 py-2 whitespace-nowrap">{rupiah((item as { priceIdr: number }).priceIdr)}</TableCell>
+                          <TableCell className="px-3 py-2">{(item as { stock: number }).stock}</TableCell>
+                          <TableCell className="px-3 py-2 text-muted-foreground">{(item as { sku: string }).sku || "—"}</TableCell>
+                          <TableCell className="px-3 py-2 text-muted-foreground">{(item as { category: string }).category || "—"}</TableCell>
                         </>
                       ) : (
                         <>
-                          <td className="px-3 py-2 align-top font-medium">{(item as { question: string }).question}</td>
-                          <td className="px-3 py-2 text-muted-foreground">{(item as { answer: string }).answer}</td>
+                          <TableCell className="px-3 py-2 align-top font-medium">{(item as { question: string }).question}</TableCell>
+                          <TableCell className="px-3 py-2 text-muted-foreground">{(item as { answer: string }).answer}</TableCell>
                         </>
                       )}
-                    </tr>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
             <p className="text-xs text-muted-foreground">
               {mapped.items.length > preview.length ? t("Menampilkan {a} dari {b} baris. ", { a: preview.length, b: mapped.items.length }) : ""}

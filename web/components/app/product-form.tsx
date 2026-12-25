@@ -7,7 +7,7 @@ import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowLeft, Save, Package, Tag, Hash, Boxes, ImagePlus, Loader2, X, Star } from "lucide-react";
 import { gooeyToast } from "@/components/ui/goey-toaster";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ActionLink } from "@/components/app/action-link";
 import { RupiahInput } from "@/components/app/rupiah-input";
@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { createProduct, updateProduct, type ProductInput } from "@/lib/actions";
 import { useT } from "@/components/i18n-provider";
+import { PageHeader } from "@/components/app/page-header";
 
 const MAX_PHOTOS = 10;
 const inputCls =
@@ -106,15 +107,12 @@ export function ProductForm({
         <ArrowLeft className="size-4" /> {t("Kembali ke Produk")}
       </Link>
 
+      <PageHeader
+        title={isEdit ? t("Edit Produk") : t("Produk Baru")}
+        description={t("Produk aktif dikirim otomatis saat pelanggan minta katalog & jadi acuan jawaban AI.")}
+      />
       <form onSubmit={submit}>
         <Card>
-          <CardHeader>
-            <CardTitle className="text-xl">{isEdit ? t("Edit Produk") : t("Produk Baru")}</CardTitle>
-            <CardDescription>
-              {t("Produk aktif dikirim otomatis saat pelanggan minta katalog & jadi acuan jawaban AI.")}
-            </CardDescription>
-          </CardHeader>
-
           <CardContent className="space-y-5">
             {/* Foto */}
             <div>
@@ -170,8 +168,8 @@ export function ProductForm({
             <div>
               <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">{t("Nama Produk")}</label>
               <div className="relative">
-                <Package className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("mis. Kaos Polos Hitam")} className={cn(inputCls, "pl-10")} />
+                <Package className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("mis. Kaos Polos Hitam")} className={cn(inputCls, "pl-11 pr-4")} />
               </div>
             </div>
 
@@ -184,8 +182,8 @@ export function ProductForm({
               <div>
                 <label htmlFor="stock" className="mb-1.5 block text-sm font-medium text-foreground">{t("Stok")}</label>
                 <div className="relative">
-                  <Boxes className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input id="stock" inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value.replace(/[^0-9]/g, ""))} placeholder="0" className={cn(inputCls, "pl-10")} />
+                  <Boxes className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input id="stock" inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value.replace(/[^0-9]/g, ""))} placeholder="0" className={cn(inputCls, "pl-11 pr-4")} />
                 </div>
               </div>
             </div>
@@ -195,15 +193,15 @@ export function ProductForm({
               <div>
                 <label htmlFor="sku" className="mb-1.5 block text-sm font-medium text-foreground">{t("SKU / Kode")} <span className="text-muted-foreground">{t("(opsional)")}</span></label>
                 <div className="relative">
-                  <Hash className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input id="sku" value={sku} onChange={(e) => setSku(e.target.value)} placeholder="KAOS-HTM-01" className={cn(inputCls, "pl-10")} />
+                  <Hash className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input id="sku" value={sku} onChange={(e) => setSku(e.target.value)} placeholder="KAOS-HTM-01" className={cn(inputCls, "pl-11 pr-4")} />
                 </div>
               </div>
               <div>
                 <label htmlFor="category" className="mb-1.5 block text-sm font-medium text-foreground">{t("Kategori")} <span className="text-muted-foreground">{t("(opsional)")}</span></label>
                 <div className="relative">
-                  <Tag className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input id="category" value={category} onChange={(e) => setCategory(e.target.value)} placeholder={t("Pakaian")} className={cn(inputCls, "pl-10")} />
+                  <Tag className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input id="category" value={category} onChange={(e) => setCategory(e.target.value)} placeholder={t("Pakaian")} className={cn(inputCls, "pl-11 pr-4")} />
                 </div>
               </div>
             </div>

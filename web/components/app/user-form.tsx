@@ -1,20 +1,21 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SimpleSelect } from "@/components/app/simple-select";
 import { errorMessage } from "@/lib/action-error";
 import { useTransition } from "react";
 import Link from "next/link";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Save, ArrowLeft, User, Mail, KeyRound, Activity } from "lucide-react";
 import { gooeyToast } from "@/components/ui/goey-toaster";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { ActionLink } from "@/components/app/action-link";
 import { Button } from "@/components/ui/button";
 import { createUser, updateUser } from "@/lib/actions";
 import { useT } from "@/components/i18n-provider";
+import { PageHeader } from "@/components/app/page-header";
 
 function makeSchema(isEdit: boolean) {
   return z
@@ -48,7 +49,7 @@ export interface UserInitial {
 }
 
 const inputCls =
-  "h-11 w-full pl-10 pr-3 text-sm disabled:cursor-not-allowed disabled:opacity-60";
+  "h-11 w-full pl-11 pr-4 text-sm disabled:cursor-not-allowed disabled:opacity-60";
 
 export function UserForm({
   mode,
@@ -64,6 +65,7 @@ export function UserForm({
   const isEdit = mode === "edit";
 
   const {
+    control,
     register,
     handleSubmit,
     formState: { errors },
@@ -101,15 +103,12 @@ export function UserForm({
         <ArrowLeft className="size-4" /> {t("Kembali ke Tim")}
       </Link>
 
+      <PageHeader
+        title={isEdit ? t("Edit Anggota Tim") : t("Undang Anggota Tim")}
+        description={isEdit ? t("Ubah status atau reset password anggota.") : t("Buat akun untuk anggota tim baru.")}
+      />
       <form onSubmit={handleSubmit(onSubmit)}>
         <Card>
-          <CardHeader>
-            <CardTitle className="text-xl">{isEdit ? t("Edit Anggota Tim") : t("Undang Anggota Tim")}</CardTitle>
-            <CardDescription>
-              {isEdit ? t("Ubah status atau reset password anggota.") : t("Buat akun untuk anggota tim baru.")}
-            </CardDescription>
-          </CardHeader>
-
           <CardContent className="space-y-6">
             <div>
               <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("Identitas")}</h3>
@@ -117,7 +116,7 @@ export function UserForm({
                 <div>
                   <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">{t("Nama")}</label>
                   <div className="relative">
-                    <User className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <User className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                     <Input id="name" {...register("name")} placeholder="Budi Santoso" className={inputCls} />
                   </div>
                   {errors.name && <p className="mt-1.5 text-xs font-medium text-danger">{t(errors.name.message ?? "")}</p>}
@@ -125,7 +124,7 @@ export function UserForm({
                 <div>
                   <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-foreground">Email</label>
                   <div className="relative">
-                    <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Mail className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                     <Input id="email" {...register("email")} disabled={isEdit} type="email" placeholder="budi@bisnis.com" className={inputCls} />
                   </div>
                   {errors.email && <p className="mt-1.5 text-xs font-medium text-danger">{t(errors.email.message ?? "")}</p>}
@@ -140,12 +139,24 @@ export function UserForm({
                 <div className="sm:max-w-sm">
                   <label htmlFor="status" className="mb-1.5 block text-sm font-medium text-foreground">Status</label>
                   <div className="relative">
-                    <Activity className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <NativeSelect id="status" {...register("status")} className={`${inputCls} pr-8`}>
-                      <NativeSelectOption value="active">{t("Aktif")}</NativeSelectOption>
-                      <NativeSelectOption value="invited">{t("Diundang")}</NativeSelectOption>
-                      <NativeSelectOption value="disabled">{t("Nonaktif")}</NativeSelectOption>
-                    </NativeSelect>
+                    <Activity className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Controller
+                      control={control}
+                      name="status"
+                      render={({ field }) => (
+                        <SimpleSelect
+                          id="status"
+                          value={field.value}
+                          onChange={field.onChange}
+                          options={[
+                            { value: "active", label: t("Aktif") },
+                            { value: "invited", label: t("Diundang") },
+                            { value: "disabled", label: t("Nonaktif") },
+                          ]}
+                          className={inputCls}
+                        />
+                      )}
+                    />
                   </div>
                 </div>
               </div>
@@ -160,7 +171,7 @@ export function UserForm({
                   {isEdit ? t("Password baru") : t("Password awal")}
                 </label>
                 <div className="relative">
-                  <KeyRound className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <KeyRound className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input id="password" {...register("password")} type="password" placeholder="••••••••" className={inputCls} />
                 </div>
                 {errors.password && <p className="mt-1.5 text-xs font-medium text-danger">{t(errors.password.message ?? "")}</p>}

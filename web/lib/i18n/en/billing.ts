@@ -138,3 +138,7 @@ Object.assign(billing, {
   "Nama terlalu panjang": "Name is too long",
   "Lengkapi nama bank, nomor rekening, dan nama pemilik rekening": "Fill in the bank name, account number, and account holder name",
 });
+
+Object.assign(billing, {
+  "mis. KOPISENJA": "e.g. SUNSETCOFFEE",
+});

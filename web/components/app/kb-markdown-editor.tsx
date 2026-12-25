@@ -86,7 +86,7 @@ export function KbMarkdownEditor({ value, onChange, placeholder, rows = 5, id, d
   return (
     <div
       className={cn(
-        "rounded-lg border border-border bg-background transition-shadow focus-within:border-brand-blue focus-within:ring-4 focus-within:ring-brand-blue/10",
+        "rounded-[16px] border border-field-border bg-field transition-shadow focus-within:border-brand-blue focus-within:ring-4 focus-within:ring-brand-blue/10",
         disabled && "bg-muted/50",
         className,
       )}

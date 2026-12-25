@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ArrowLeft, Building2, CreditCard, Gift, Save, User } from "lucide-react";
 import { gooeyToast } from "@/components/ui/goey-toaster";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ActionLink } from "@/components/app/action-link";
@@ -15,6 +15,7 @@ import { errorMessage } from "@/lib/action-error";
 import { saveReferralAccount, type ReferralAccountInput } from "@/lib/referral-actions";
 import { useT } from "@/components/i18n-provider";
 import { T } from "@/components/t";
+import { PageHeader } from "@/components/app/page-header";
 
 const schema = z
   .object({
@@ -60,7 +61,7 @@ export function ReferralAccountForm({ initial }: { initial: ReferralAccountInput
     });
   }
 
-  const iconCls = "pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground";
+  const iconCls = "pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground";
 
   return (
     <div className="w-full p-6">
@@ -68,13 +69,12 @@ export function ReferralAccountForm({ initial }: { initial: ReferralAccountInput
         <ArrowLeft className="size-4" /> {t("Kembali ke Referral")}
       </Link>
 
+      <PageHeader
+        title={t("Kode & Rekening Referral")}
+        description={t("Kode dipakai calon pelanggan saat daftar. Rekening dipakai admin untuk transfer komisi.")}
+      />
       <form onSubmit={handleSubmit(onSubmit)} noValidate>
         <Card>
-          <CardHeader>
-            <CardTitle className="text-xl">{t("Kode & Rekening Referral")}</CardTitle>
-            <CardDescription>{t("Kode dipakai calon pelanggan saat daftar. Rekening dipakai admin untuk transfer komisi.")}</CardDescription>
-          </CardHeader>
-
           <CardContent className="space-y-5">
             <div>
               <label htmlFor="code" className="mb-1.5 block text-sm font-medium text-foreground">
@@ -82,7 +82,7 @@ export function ReferralAccountForm({ initial }: { initial: ReferralAccountInput
               </label>
               <div className="relative">
                 <Gift className={iconCls} />
-                <Input id="code" {...register("code")} className="h-11 pl-10 font-mono uppercase tracking-wider" aria-invalid={!!errors.code} />
+                <Input id="code" placeholder={t("mis. KOPISENJA")} {...register("code")} className="h-11 pl-11 pr-4 font-mono uppercase tracking-wider" aria-invalid={!!errors.code} />
               </div>
               <p className="mt-1.5 text-xs text-muted-foreground">{t("4–20 huruf atau angka. Kalau diganti, link lama tidak berlaku lagi.")}</p>
               <FieldError msg={errors.code?.message} />
@@ -95,7 +95,7 @@ export function ReferralAccountForm({ initial }: { initial: ReferralAccountInput
                 </label>
                 <div className="relative">
                   <Building2 className={iconCls} />
-                  <Input id="bankName" {...register("bankName")} placeholder="BCA" className="h-11 pl-10" aria-invalid={!!errors.bankName} />
+                  <Input id="bankName" {...register("bankName")} placeholder="BCA" className="h-11 pl-11 pr-4" aria-invalid={!!errors.bankName} />
                 </div>
                 <FieldError msg={errors.bankName?.message} />
               </div>
@@ -105,7 +105,7 @@ export function ReferralAccountForm({ initial }: { initial: ReferralAccountInput
                 </label>
                 <div className="relative">
                   <CreditCard className={iconCls} />
-                  <Input id="accountNumber" inputMode="numeric" {...register("accountNumber")} placeholder="1234567890" className="h-11 pl-10 tabular-nums" aria-invalid={!!errors.accountNumber} />
+                  <Input id="accountNumber" inputMode="numeric" {...register("accountNumber")} placeholder="1234567890" className="h-11 pl-11 pr-4 tabular-nums" aria-invalid={!!errors.accountNumber} />
                 </div>
                 <FieldError msg={errors.accountNumber?.message} />
               </div>
@@ -117,7 +117,7 @@ export function ReferralAccountForm({ initial }: { initial: ReferralAccountInput
               </label>
               <div className="relative">
                 <User className={iconCls} />
-                <Input id="accountName" {...register("accountName")} placeholder={t("Sesuai buku tabungan")} className="h-11 pl-10" aria-invalid={!!errors.accountName} />
+                <Input id="accountName" {...register("accountName")} placeholder={t("Sesuai buku tabungan")} className="h-11 pl-11 pr-4" aria-invalid={!!errors.accountName} />
               </div>
               <FieldError msg={errors.accountName?.message} />
             </div>

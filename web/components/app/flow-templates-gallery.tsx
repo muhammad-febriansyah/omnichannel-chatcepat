@@ -96,13 +96,13 @@ export function FlowTemplatesGallery({ category: initialCategory, allowedNodes =
       {/* Search + filters on one white card. */}
       <div className="space-y-3 rounded-[16px] border border-border bg-card p-4 shadow-sm">
         <label className="relative block max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={tr("Cari template… mis. komentar, ongkir, booking")}
             aria-label={tr("Cari template")}
-            className="h-10 pl-9 pr-9"
+            className="h-10 pl-11 pr-9"
           />
           {query && (
             <button type="button" aria-label={tr("Hapus pencarian")} onClick={() => setQuery("")} className="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-muted">

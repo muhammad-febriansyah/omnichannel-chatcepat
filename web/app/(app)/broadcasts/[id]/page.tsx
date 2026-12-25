@@ -135,7 +135,7 @@ export default async function BroadcastDetailPage({ params }: { params: Promise<
 
   return (
     <div className="p-6">
-      <ActionLink href="/flows?tab=broadcast" variant="ghost" size="sm" className="mb-4 -ml-2 text-muted-foreground">
+      <ActionLink href="/flows?tab=broadcast" variant="ghost" size="sm" className="mb-4 -ml-4 text-muted-foreground">
         <ArrowLeft className="size-4" /> {t("Kembali ke Riwayat Broadcast")}
       </ActionLink>
 

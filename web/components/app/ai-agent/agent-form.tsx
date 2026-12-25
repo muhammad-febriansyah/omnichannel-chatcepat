@@ -12,6 +12,7 @@ import { ActionLink } from "@/components/app/action-link";
 import { AiConfigEditor, AiSimulator } from "@/components/app/ai-config/ai-config-editor";
 import { saveAgent } from "@/lib/ai-agent-actions";
 import type { AgentInput, AiConfig, KnowledgeDoc, PromoItem } from "@/lib/ai-agent-options";
+import { PageHeader } from "@/components/app/page-header";
 
 // Create/edit one assistant (menu Asisten AI): identity, prompt, style, knowledge,
 // handoff — with a live simulator next to it.
@@ -51,16 +52,20 @@ export function AgentForm({
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl p-4 sm:p-6">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <ActionLink href="/ai-agent" variant="ghost" size="sm">
-          <ArrowLeft className="size-4" /> Semua asisten
-        </ActionLink>
-        <Button onClick={save} disabled={pending} size="lg">
-          {pending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-          {agentId ? "Simpan perubahan" : "Buat asisten"}
-        </Button>
-      </div>
+    <div className="w-full p-6">
+      <ActionLink href="/ai-agent" variant="ghost" size="sm" className="-ml-4 mb-4">
+        <ArrowLeft className="size-4" /> Semua asisten
+      </ActionLink>
+      <PageHeader
+        title={agentId ? "Edit asisten AI" : "Asisten AI baru"}
+        description="Atur nama, prompt, gaya bahasa, dan pengetahuan yang dipakai saat membalas pelanggan."
+        actions={
+          <Button onClick={save} disabled={pending} size="lg">
+            {pending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+            {agentId ? "Simpan perubahan" : "Buat asisten"}
+          </Button>
+        }
+      />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-4">

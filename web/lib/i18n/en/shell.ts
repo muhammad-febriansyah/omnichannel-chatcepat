@@ -149,3 +149,8 @@ Object.assign(shell, {
   "Halaman berikutnya": "Next page",
   "Pilih…": "Select…",
 });
+
+Object.assign(shell, {
+  "Status Pembayaran": "Payment Status",
+  "Referral": "Referral",
+});

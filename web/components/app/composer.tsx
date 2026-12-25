@@ -124,7 +124,7 @@ export function Composer({ conversationId, blockedReason }: { conversationId: st
         </div>
       )}
 
-      <div className="rounded-xl border border-border bg-background focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10">
+      <div className="rounded-xl border border-field-border bg-field focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10">
         <div className="flex items-center border-b border-border px-1.5 py-1">
           <WaFormatToolbar textareaRef={taRef} value={text} onChange={setText} disabled={pending} />
           <Button

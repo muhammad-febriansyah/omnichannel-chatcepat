@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { Eye, LogOut } from "lucide-react";
 import { Sidebar } from "@/components/app/sidebar";
 import { Topbar } from "@/components/app/topbar";
-import { Breadcrumbs } from "@/components/app/breadcrumbs";
+import { Breadcrumbs, isWorkspace } from "@/components/app/breadcrumbs";
 import { navFor } from "@/lib/nav";
 import { stopImpersonation } from "@/lib/actions";
 import { cn } from "@/lib/utils";
@@ -54,7 +54,7 @@ export function AppShell({
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div data-panel className="flex h-screen overflow-hidden bg-background">
       {/* Backdrop (mobile) */}
       {mobileOpen && (
         <div
@@ -97,10 +97,11 @@ export function AppShell({
           tenants={tenants}
           navSections={navFor({ role: session.role, plan: stats.plan, impersonating: !!session.impersonating })}
         />
-        <main className="flex-1 overflow-y-auto">
+        <main className="flex flex-1 flex-col overflow-y-auto">
           {banner}
           <Breadcrumbs rootLabel={siteName || "ChatCepat"} />
-          {children}
+          {/* Workspaces get exactly the space that is left; other pages grow and scroll. */}
+          <div className={cn("flex-1", isWorkspace(pathname) && "min-h-0")}>{children}</div>
         </main>
       </div>
     </div>

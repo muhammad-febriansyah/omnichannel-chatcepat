@@ -169,11 +169,11 @@ export function WebSettingsForm({
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Nama Situs"><Input value={v.siteName} onChange={(e) => set({ siteName: e.target.value })} className={inputCls} /></Field>
-            <Field label="Tagline"><Input value={v.tagline} onChange={(e) => set({ tagline: e.target.value })} className={inputCls} /></Field>
+            <Field label="Nama Situs"><Input value={v.siteName} placeholder={t("mis. Kopi Senja")} onChange={(e) => set({ siteName: e.target.value })} className={inputCls} /></Field>
+            <Field label="Tagline"><Input value={v.tagline} placeholder={t("mis. Kopi enak, harga teman")} onChange={(e) => set({ tagline: e.target.value })} className={inputCls} /></Field>
           </div>
           <Field label="Deskripsi">
-            <Textarea value={v.description} onChange={(e) => set({ description: e.target.value })} rows={2} className="w-full p-3 text-sm" />
+            <Textarea value={v.description} placeholder={t("Ceritakan bisnis Anda dalam 1–2 kalimat.")} onChange={(e) => set({ description: e.target.value })} rows={2} className="w-full p-3 text-sm" />
           </Field>
         </CardContent>
       </Card>
@@ -213,12 +213,12 @@ export function WebSettingsForm({
           <CardDescription>{t("Judul, deskripsi, dan gambar share (Open Graph).")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <Field label="Meta Title"><Input value={v.seo.title} onChange={(e) => setSeo({ title: e.target.value })} className={inputCls} /></Field>
+          <Field label="Meta Title"><Input value={v.seo.title} placeholder={t("mis. Kopi Senja | Kopi Susu di Bandung")} onChange={(e) => setSeo({ title: e.target.value })} className={inputCls} /></Field>
           <Field label="Meta Description" hint="±150–160 karakter ideal.">
-            <Textarea value={v.seo.description} onChange={(e) => setSeo({ description: e.target.value })} rows={2} className="w-full p-3 text-sm" />
+            <Textarea value={v.seo.description} placeholder={t("Ringkasan yang tampil di hasil pencarian Google.")} onChange={(e) => setSeo({ description: e.target.value })} rows={2} className="w-full p-3 text-sm" />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Keywords" hint="Pisahkan dengan koma."><Input value={v.seo.keywords} onChange={(e) => setSeo({ keywords: e.target.value })} className={inputCls} /></Field>
+            <Field label="Keywords" hint="Pisahkan dengan koma."><Input value={v.seo.keywords} placeholder={t("kopi, kopi susu, kedai kopi bandung")} onChange={(e) => setSeo({ keywords: e.target.value })} className={inputCls} /></Field>
             <ImageUpload
               label="OG Image"
               hint="Gambar share sosmed, ideal 1200×630. Maks 2 MB."
@@ -240,12 +240,12 @@ export function WebSettingsForm({
         <CardContent className="grid gap-3 sm:grid-cols-2">
           {SOCIALS.map(({ key, label, icon: Icon, ph }) => (
             <div key={key} className="relative">
-              <Icon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Icon className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={v.social[key]}
                 onChange={(e) => setSocial({ [key]: e.target.value })}
                 placeholder={`${label} — ${ph}`}
-                className={`${inputCls} pl-10`}
+                className={`${inputCls} pl-11 pr-4`}
               />
             </div>
           ))}
@@ -262,21 +262,21 @@ export function WebSettingsForm({
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Email">
               <div className="relative">
-                <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input value={v.contact.email} onChange={(e) => setContact({ email: e.target.value })} className={`${inputCls} pl-10`} />
+                <Mail className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input value={v.contact.email} placeholder="halo@bisnis.com" onChange={(e) => setContact({ email: e.target.value })} className={`${inputCls} pl-11 pr-4`} />
               </div>
             </Field>
             <Field label="Telepon">
               <div className="relative">
-                <Phone className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input value={v.contact.phone} onChange={(e) => setContact({ phone: e.target.value })} className={`${inputCls} pl-10`} />
+                <Phone className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input value={v.contact.phone} placeholder="0812 3456 7890" onChange={(e) => setContact({ phone: e.target.value })} className={`${inputCls} pl-11 pr-4`} />
               </div>
             </Field>
           </div>
           <Field label="Alamat">
             <div className="relative">
-              <MapPin className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={v.contact.address} onChange={(e) => setContact({ address: e.target.value })} className={`${inputCls} pl-10`} />
+              <MapPin className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input value={v.contact.address} placeholder={t("Jl. Merdeka No. 10, Bandung")} onChange={(e) => setContact({ address: e.target.value })} className={`${inputCls} pl-11 pr-4`} />
             </div>
           </Field>
         </CardContent>

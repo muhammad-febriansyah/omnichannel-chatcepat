@@ -94,7 +94,7 @@ export function ConversationList({ items, accounts = [] }: { items: ConvItem[]; 
       {/* Header */}
       <div className="flex items-center justify-between px-4 pb-2 pt-3.5">
         <div className="flex items-center gap-2">
-          <h2 className="text-base font-semibold">Inbox</h2>
+          <h1 className="text-base font-semibold">Inbox</h1>
           <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
             {unreadTotal > 0 ? t("{n} belum dibaca", { n: unreadTotal }) : t("{n} percakapan", { n: items.length })}
           </span>
@@ -106,6 +106,8 @@ export function ConversationList({ items, accounts = [] }: { items: ConvItem[]; 
           <PenLine className="size-3.5" /> {t("Pesan Baru")}
         </Link>
       </div>
+
+      <p className="-mt-1 px-4 pb-2.5 text-xs text-muted-foreground">{t("Balas chat pelanggan dari semua channel di satu tempat.")}</p>
 
       {/* Filter akun tertaut (multi akun WA/IG/FB/Telegram) */}
       <div className="px-3 pb-2">
@@ -131,7 +133,7 @@ export function ConversationList({ items, accounts = [] }: { items: ConvItem[]; 
 
       {/* Search */}
       <div className="px-3 pb-2">
-        <div className="flex h-9 items-center gap-2 rounded-lg border border-border bg-background px-2.5 text-muted-foreground transition focus-within:border-brand-blue focus-within:ring-4 focus-within:ring-brand-blue/10">
+        <div className="flex h-10 items-center gap-2 rounded-full border border-field-border bg-field px-3.5 text-muted-foreground transition focus-within:border-brand-blue focus-within:ring-4 focus-within:ring-brand-blue/10">
           <Search className="size-4 shrink-0" />
           <input
             value={query}

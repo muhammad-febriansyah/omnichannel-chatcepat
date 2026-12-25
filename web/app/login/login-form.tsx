@@ -4,6 +4,7 @@ import { errorMessage } from "@/lib/action-error";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { LogIn } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { login } from "@/lib/actions";
 import { AuthField, AuthShell, AuthSubmit, authLink, useAuthLang, type AuthBrand } from "@/components/auth/auth-shell";
@@ -145,12 +146,7 @@ export default function LoginForm({
       />
 
       <label className="flex min-h-7 cursor-pointer select-none items-center gap-2.5 text-sm text-muted-foreground">
-        <input
-          type="checkbox"
-          checked={remember}
-          onChange={(e) => setRemember(e.target.checked)}
-          className="size-[18px] accent-brand-blue"
-        />
+        <Checkbox checked={remember} onCheckedChange={setRemember} className="size-[18px]" />
         {t.remember}
       </label>
 

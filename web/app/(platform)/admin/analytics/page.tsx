@@ -30,7 +30,7 @@ export default async function PlatformAnalyticsPage() {
   const top = a.funnel[0]?.n ?? 0;
 
   return (
-    <div className="space-y-6 p-6 sm:p-8">
+    <div className="space-y-6 p-6">
       <PageHeader
         title="Analitik Platform"
         description="Kesehatan bisnis langganan: MRR, konversi trial, perpanjangan, aktivasi, dan fitur yang dipakai per paket."

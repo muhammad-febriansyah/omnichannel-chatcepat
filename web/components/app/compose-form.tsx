@@ -1,26 +1,27 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SimpleSelect } from "@/components/app/simple-select";
 import { errorMessage } from "@/lib/action-error";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Send, ArrowLeft, Phone, User, Radio, Info } from "lucide-react";
 import { gooeyToast } from "@/components/ui/goey-toaster";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { WaMessageEditor } from "@/components/app/wa-message-editor";
 import { CHANNEL_META, type ChannelType } from "@/lib/format";
 import { startConversation } from "@/lib/actions";
 import { useT } from "@/components/i18n-provider";
+import { PageHeader } from "@/components/app/page-header";
 
 export type ComposeChannel = { id: string; name: string; type: string; status: string };
 // channelId = channel (WABA) pemilik template; template hanya valid untuk channel itu.
 export type ComposeTemplate = { name: string; body: string; language: string; channelId: string };
 
 const inputCls =
-  "h-11 w-full pl-10 pr-3 text-sm";
+  "h-11 w-full pl-11 pr-4 text-sm";
 
 export function ComposeForm({
   channels,
@@ -92,11 +93,11 @@ export function ComposeForm({
         <ArrowLeft className="size-4" /> {tr("Kembali ke Inbox")}
       </Link>
 
-      <Card className="mx-auto max-w-2xl">
-        <CardHeader>
-          <CardTitle>{tr("Pesan Baru")}</CardTitle>
-          <CardDescription>{tr("Mulai percakapan baru ke satu nomor.")}</CardDescription>
-        </CardHeader>
+      <PageHeader
+        title={tr("Pesan Baru")}
+        description={tr("Mulai percakapan baru ke satu nomor.")}
+      />
+      <Card className="max-w-2xl">
         <CardContent className="space-y-5">
           {channels.length === 0 ? (
             <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
@@ -111,19 +112,14 @@ export function ComposeForm({
                   {tr("Kirim dari Channel")}
                 </label>
                 <div className="relative">
-                  <Radio className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <NativeSelect
+                  <Radio className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <SimpleSelect
                     id="channel"
                     value={channelId}
-                    onChange={(e) => setChannelId(e.target.value)}
-                    className={`${inputCls} appearance-none pr-8`}
-                  >
-                    {channels.map((c) => (
-                      <NativeSelectOption key={c.id} value={c.id}>
-                        {c.name} · {CHANNEL_META[c.type as ChannelType]?.label ?? c.type}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
+                    onChange={setChannelId}
+                    options={channels.map((c) => ({ value: c.id, label: `${c.name} · ${CHANNEL_META[c.type as ChannelType]?.label ?? c.type}` }))}
+                    className={inputCls}
+                  />
                 </div>
               </div>
 
@@ -134,7 +130,7 @@ export function ComposeForm({
                     {tr("Nomor Tujuan")}
                   </label>
                   <div className="relative">
-                    <Phone className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Phone className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       id="phone"
                       value={phone}
@@ -151,7 +147,7 @@ export function ComposeForm({
                     {tr("Nama")} <span className="text-muted-foreground">{tr("(opsional)")}</span>
                   </label>
                   <div className="relative">
-                    <User className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <User className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       id="name"
                       value={name}
@@ -207,18 +203,13 @@ export function ComposeForm({
                   <label htmlFor="template" className="mb-1.5 block text-sm font-medium text-foreground">
                     Template
                   </label>
-                  <NativeSelect
+                  <SimpleSelect
                     id="template"
                     value={templateName}
-                    onChange={(e) => setTemplateName(e.target.value)}
+                    onChange={setTemplateName}
+                    options={templates.map((t) => ({ value: t.name, label: t.name }))}
                     className="h-11 w-full text-sm"
-                  >
-                    {templates.map((t) => (
-                      <NativeSelectOption key={t.name} value={t.name}>
-                        {t.name}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
+                  />
                   {tpl && (
                     <p className="mt-2 whitespace-pre-wrap rounded-lg bg-muted p-3 text-xs text-muted-foreground">
                       {tpl.body}

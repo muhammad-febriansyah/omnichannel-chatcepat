@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, BookOpen, FileUp, Globe, Loader2, PenLine, Save, X } from "lucide-react";
+import { ArrowLeft, FileUp, Globe, Loader2, PenLine, Save, X } from "lucide-react";
 import { errorMessage } from "@/lib/action-error";
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { addKnowledge } from "@/lib/actions";
 import { importKnowledgeUrl } from "@/lib/knowledge-actions";
 import { cn } from "@/lib/utils";
 import { useT } from "@/components/i18n-provider";
+import { PageHeader } from "@/components/app/page-header";
 
 const BACK = "/flows?tab=pengetahuan";
 const ACCEPT = ".pdf,.docx,.txt,.md";
@@ -75,21 +76,15 @@ export function DocForm() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl p-4 sm:p-6">
-      <ActionLink href={BACK} variant="ghost" size="sm" className="mb-4">
+    <div className="w-full p-6">
+      <ActionLink href={BACK} variant="ghost" size="sm" className="-ml-4 mb-4">
         <ArrowLeft className="size-4" /> {t("Pengetahuan")}
       </ActionLink>
+      <PageHeader
+        title={t("Tambah dokumen pengetahuan")}
+        description={t("Untuk teks panjang. Pertanyaan singkat lebih baik dibuat sebagai Tanya-jawab.")}
+      />
       <form onSubmit={submit} className="space-y-5 rounded-[16px] border border-border bg-card p-5 shadow-sm sm:p-6">
-        <div className="flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300">
-            <BookOpen className="size-5" />
-          </span>
-          <div>
-            <h1 className="text-base font-semibold">{t("Tambah dokumen pengetahuan")}</h1>
-            <p className="text-xs text-muted-foreground">{t("Untuk teks panjang. Pertanyaan singkat lebih baik dibuat sebagai Tanya-jawab.")}</p>
-          </div>
-        </div>
-
         <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t("Sumber dokumen")}>
           {MODES.map((m) => (
             <button

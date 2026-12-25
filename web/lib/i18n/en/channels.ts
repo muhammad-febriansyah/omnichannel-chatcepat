@@ -166,3 +166,7 @@ Object.assign(channels, {
 Object.assign(channels, {
   "Cara menyambungkan": "How to connect",
 });
+
+Object.assign(channels, {
+  "mis. WhatsApp Toko Utama": "e.g. Main Store WhatsApp",
+});

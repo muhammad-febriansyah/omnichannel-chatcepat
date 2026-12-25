@@ -10,7 +10,7 @@ export default async function NewPlanPage() {
   if (!can(session, "tenant.manage")) notFound();
 
   return (
-    <div className="w-full p-6 sm:p-8">
+    <div className="w-full p-6">
       <Link
         href="/admin/plans"
         className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"

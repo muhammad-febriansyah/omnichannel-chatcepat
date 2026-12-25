@@ -134,7 +134,7 @@ export default async function ReferralPage() {
         </p>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-[1.1fr_1fr]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.1fr_1fr]">
         <Card>
           <CardHeader>
             <CardDescription>{t("Kode referral Anda")}</CardDescription>
@@ -202,7 +202,7 @@ export default async function ReferralPage() {
         </Card>
       </section>
 
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <section>
           <h2 className="mb-3 text-sm font-semibold">{t("Bisnis yang Anda ajak")}</h2>
           <Card>

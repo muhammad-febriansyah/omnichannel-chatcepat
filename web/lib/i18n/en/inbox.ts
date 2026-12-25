@@ -125,3 +125,7 @@ Object.assign(inbox, {
   "Komentar tidak valid": "Invalid comment",
   "Jenis balasan tidak valid": "Invalid reply type",
 });
+
+Object.assign(inbox, {
+  "Balas chat pelanggan dari semua channel di satu tempat.": "Reply to customer chats from every channel in one place.",
+});

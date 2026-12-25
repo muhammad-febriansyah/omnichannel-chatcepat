@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, ChevronDown, Lightbulb, MousePointerClick, Plug, Rocket, Variable } from "lucide-react";
+import { AlertTriangle, Lightbulb, MousePointerClick, Plug, Rocket, Variable } from "lucide-react";
 import { NODE_META } from "@/components/app/flow-builder/meta";
 import type { NodeKind } from "@/lib/flow-graph";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { useT } from "@/components/i18n-provider";
 
 type NodeDoc = { kind: NodeKind; what: string; when: string; tips?: string };
@@ -65,13 +66,12 @@ const STEPS = [
 function Section({ title, children, defaultOpen }: { title: string; children: React.ReactNode; defaultOpen?: boolean }) {
   const t = useT();
   return (
-    <details open={defaultOpen} className="group rounded-[16px] bg-card">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 font-semibold [&::-webkit-details-marker]:hidden">
-        {t(title)}
-        <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
-      </summary>
-      <div className="space-y-4 border-t border-border px-5 py-4 text-sm leading-relaxed text-muted-foreground">{children}</div>
-    </details>
+    <Accordion defaultValue={defaultOpen ? [title] : []} className="rounded-[16px] bg-card">
+      <AccordionItem value={title}>
+        <AccordionTrigger className="items-center rounded-[16px] px-5 py-4 text-base font-semibold hover:no-underline">{t(title)}</AccordionTrigger>
+        <AccordionContent className="space-y-4 border-t border-border px-5 py-4 leading-relaxed text-muted-foreground [&_p:not(:last-child)]:mb-0">{children}</AccordionContent>
+      </AccordionItem>
+    </Accordion>
   );
 }
 
