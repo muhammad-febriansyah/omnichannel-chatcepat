@@ -28,7 +28,7 @@ export interface ConversationActionsProps {
 }
 
 const btn =
-  "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors disabled:opacity-50";
+  "inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[13px] font-medium transition-colors disabled:opacity-50 @max-sm:flex-1 @max-sm:px-2 @max-sm:text-xs @max-sm:[&>svg:first-child]:hidden";
 
 export function ConversationActions({ conversationId, status, handler, canAssign, agents }: ConversationActionsProps) {
   const t = useT();
@@ -47,7 +47,7 @@ export function ConversationActions({ conversationId, status, handler, canAssign
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {handler === "bot" ? (
         <button
           disabled={pending}

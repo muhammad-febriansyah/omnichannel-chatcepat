@@ -148,7 +148,7 @@ export default async function ThreadPage({
       {!session.impersonating && <MarkRead conversationId={conversationId} unread={conv.unreadCount} />}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* header: identitas kontak */}
-        <div className="flex h-16 items-center gap-3 border-b border-border bg-card px-4 sm:px-5">
+        <div className="@container flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-card px-4 py-2 sm:px-5">
           <Link
             href="/inbox"
             aria-label={t("Kembali ke daftar")}
@@ -187,7 +187,7 @@ export default async function ThreadPage({
               {conv.handler === "agent" && ` · ${t("ditangani agen")}`}
             </div>
           </div>
-          <div className="hidden items-center gap-2 md:flex">
+          <div className="order-last w-full @xl:order-none @xl:w-auto">
             <ConversationActions
               conversationId={conversationId}
               status={conv.status}

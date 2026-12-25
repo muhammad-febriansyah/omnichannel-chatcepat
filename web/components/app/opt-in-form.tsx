@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { errorMessage } from "@/lib/action-error";
 import { useState, useTransition } from "react";
@@ -64,10 +65,7 @@ export function OptInForm({ slug, workspaceName }: { slug: string; workspaceName
       </div>
 
       <label className="flex cursor-pointer items-start gap-2.5 text-sm text-muted-foreground">
-        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="peer absolute size-0 opacity-0" />
-        <span className="mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-md border-[1.5px] border-muted-foreground/40 bg-background transition-colors peer-checked:border-brand-blue peer-checked:bg-brand-blue">
-          <CheckCircle2 className="size-3 text-white opacity-0 transition-opacity peer-checked:opacity-100" />
-        </span>
+        <Checkbox checked={consent} onCheckedChange={setConsent} className="mt-0.5 size-[18px] border-muted-foreground/40" />
         <span>Saya setuju dihubungi oleh <b className="font-semibold text-brand-navy dark:text-foreground">{workspaceName}</b> via WhatsApp untuk update & promo.</span>
       </label>
 
