@@ -31,7 +31,7 @@ import { createWaTemplateOnMeta, listWaChannelCreds, uploadTemplateSample, type 
 import { getConversation } from "./queries";
 import { compileGraph, starterGraph, validateRuntimeNodes, type RuntimeNode } from "./flow-graph";
 import { applyFlowBroadcast, prepareFlowBroadcast, type FlowBroadcastInfo, type FlowBroadcastResult } from "./flow-broadcast";
-import { conflictMessage, findFlowConflicts, triggerInfo, type FlowTriggerInfo } from "./flow-conflicts";
+import { conflictMessage, findFlowConflicts, PICK_ACCOUNT, triggerInfo, type FlowTriggerInfo } from "./flow-conflicts";
 import { ACTING_TENANT_COOKIE, COOKIE_MAX_AGE, IMPERSONATE_COOKIE, SESSION_COOKIE, signSession, authCookieOptions, authCookieDelete } from "./auth";
 import { normalizeBusinessHours, type BusinessHours } from "./business-hours";
 import { prepareWebSettings, tenantWebDefaults, type WebSettings } from "./web-settings";
@@ -1075,7 +1075,7 @@ export async function createFlowFromTemplate(templateId: string) {
   redirect(`/flows/${row.id}`);
 }
 
-export type FlowClash = { name: string; reason: string };
+export type FlowClash = { name: string; account: string };
 
 // Active flows of this workspace as trigger info (for the one-account-one-flow rule).
 async function activeFlowTriggers(tenantId: string): Promise<FlowTriggerInfo[]> {
@@ -1086,38 +1086,28 @@ async function activeFlowTriggers(tenantId: string): Promise<FlowTriggerInfo[]> 
   return rows.map(triggerInfo);
 }
 
-async function accountNamer(tenantId: string): Promise<(id: string) => string> {
+async function accountNames(tenantId: string): Promise<Map<string, string>> {
   const rows = await db
     .select({ id: channels.id, name: channels.name })
     .from(channels)
     .where(eq(channels.tenantId, tenantId));
-  const names = new Map(rows.map((r) => [r.id, r.name]));
-  return (id) => (names.has(id) ? `"${names.get(id)}"` : "terpilih");
+  return new Map(rows.map((r) => [r.id, `"${r.name}"`]));
 }
 
-// Other ACTIVE flows that answer the same messages on the same account (save dialog).
+// Other ACTIVE flows on the same account (save dialog).
 export async function flowTriggerClashes(
   id: string,
   trigger: "keyword" | "button" | "welcome" | "fallback" | "comment" | "broadcast",
-  keywords: string[],
-  accounts: string[] = [],
-  posts: string[] = [],
+  accounts: string[],
 ): Promise<FlowClash[]> {
   const session = await requireSession();
   requireAbility(session, "flow.manage");
   if (!session.tenantId) return [];
-  const mine: FlowTriggerInfo = {
-    id,
-    name: "",
-    kind: trigger,
-    channels: accounts,
-    keywords: keywords.map((k) => k.trim().toLowerCase()).filter(Boolean),
-    posts,
-  };
-  const [others, name] = await Promise.all([activeFlowTriggers(session.tenantId), accountNamer(session.tenantId)]);
-  return findFlowConflicts(mine, others, name)
+  const mine: FlowTriggerInfo = { id, name: "", kind: trigger, channels: accounts };
+  const [others, names] = await Promise.all([activeFlowTriggers(session.tenantId), accountNames(session.tenantId)]);
+  return findFlowConflicts(mine, others, (acc) => names.get(acc) ?? "terpilih")
     .slice(0, 5)
-    .map((c) => ({ name: c.flowName, reason: `akun ${c.account} — ${c.reason}` }));
+    .map((c) => ({ name: c.flowName, account: c.account }));
 }
 
 // --- Aktif/nonaktifkan flow dari daftar Automation. Aktivasi lewat saveFlow supaya
@@ -1214,12 +1204,14 @@ export async function saveFlow(
       labels.add(label.toLowerCase());
     }
   }
-  // One account, one flow per trigger: an active flow may not answer the same
-  // messages on the same account as another active flow.
+  // One account, one flow: an active flow answers exactly one linked account of this
+  // workspace, and that account has no other active flow.
   if (input.status === "active" && input.trigger !== "broadcast") {
     const mine = triggerInfo({ id, name: input.name, trigger: input.trigger, definition: input.definition });
-    const [others, name] = await Promise.all([activeFlowTriggers(session.tenantId), accountNamer(session.tenantId)]);
-    const conflict = findFlowConflicts(mine, others, name)[0];
+    const [others, names] = await Promise.all([activeFlowTriggers(session.tenantId), accountNames(session.tenantId)]);
+    const account = mine.channels.length === 1 ? names.get(mine.channels[0]) : undefined;
+    if (!account) throw userError(PICK_ACCOUNT);
+    const conflict = findFlowConflicts(mine, others, () => account)[0];
     if (conflict) throw userError(conflictMessage(conflict));
   }
   // Broadcast trigger: validate + snapshot before anything is written.

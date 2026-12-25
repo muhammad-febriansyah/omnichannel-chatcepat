@@ -176,8 +176,8 @@ const CHANNEL_LABEL: Record<string, string> = {
   telegram: "Telegram",
 };
 
-// Pick the ONE account a trigger listens to ("Semua akun" = every account). Stored as
-// a list for compatibility: [] = all, [id] = that account only.
+// Pick the ONE account a trigger listens to. Stored as a list for compatibility:
+// [] = not picked yet (drafts), [id] = that account.
 function ChannelPicker({
   value,
   onChange,
@@ -196,9 +196,8 @@ function ChannelPicker({
   }
   // Older flows may list several accounts; show the first and save a single one on change.
   const selected = value.find((id) => options.some((o) => o.id === id)) ?? null;
-  // Another flow holds every account → each one is taken; "Semua akun" needs all free.
+  // An older flow may still hold every account ("*") → each one is taken.
   const holder = (id: string) => taken.get(id) ?? taken.get("*");
-  const allHolder = taken.get("*") ?? (taken.size ? [...taken.values()][0] : undefined);
   const row = (key: string, active: boolean, onPick: () => void, label: React.ReactNode, badge?: string, usedBy?: string) => (
     <button
       key={key}
@@ -227,7 +226,6 @@ function ChannelPicker({
   );
   return (
     <div role="radiogroup" className="space-y-1">
-      {row("__all", selected === null, () => onChange([]), <span className="font-medium">{t("Semua akun")}</span>, undefined, allHolder)}
       {options.map((c) => row(c.id, selected === c.id, () => onChange([c.id]), c.name, CHANNEL_LABEL[c.type] ?? c.type, holder(c.id)))}
       {value.length > 1 && (
         <p className="px-1 pt-1 text-[11px] text-amber-700 dark:text-amber-300">{t("Flow ini sebelumnya memakai beberapa akun. Pilih satu akun lalu simpan.")}</p>
@@ -254,7 +252,7 @@ export function ConfigPanel({
   templates = [],
   broadcastChannelId = null,
 }: {
-  // Other active flows (one-account-one-flow rule for catch-all triggers).
+  // Other active flows (one-account-one-flow rule).
   otherFlows?: FlowTriggerInfo[];
   docs?: DocOption[];
   promos?: PromoItem[];
@@ -315,7 +313,7 @@ export function ConfigPanel({
                 (d.idleHours
                   ? t("Flow mulai di pesan pertama pelanggan, dan lagi bila pelanggan kembali setelah {h} jam tidak mengirim pesan.", { h: d.idleHours })
                   : t("Flow mulai saat pelanggan mengirim pesan pertama kali."))}
-              {d.kind === "fallback" && t("Flow mulai saat pesan tidak cocok dengan flow lain.")}
+              {d.kind === "fallback" && t("Flow menjawab semua pesan yang masuk ke akun ini.")}
               {d.kind === "comment" &&
                 t("Flow mulai saat ada komentar baru di postingan Facebook Page / Instagram. Balas publik dengan Balas Komentar, kirim pesan pribadi dengan Kirim DM.")}
               {d.kind === "broadcast" &&
@@ -335,10 +333,10 @@ export function ConfigPanel({
           {d.kind === "broadcast" && <BroadcastTriggerFields d={d} set={(patch) => set<"trigger">(patch)} channels={channels} tags={tags} />}
           {d.kind === "comment" && (
             <>
-              <Field label="Kata kunci komentar (opsional)" hint="Kosongkan untuk membalas SEMUA komentar. Flow dengan kata kunci didahulukan.">
+              <Field label="Kata kunci komentar (opsional)" hint="Kosongkan untuk membalas SEMUA komentar.">
                 <KeywordInput value={d.keywords} onChange={(keywords) => set<"trigger">({ keywords })} placeholder="mis. harga, info, mau" />
               </Field>
-              <Field label="Hanya postingan tertentu (opsional)" hint="Buat satu flow per postingan supaya tiap postingan punya balasannya sendiri.">
+              <Field label="Hanya postingan tertentu (opsional)" hint="Kosongkan untuk semua postingan di akun ini.">
                 <PostPicker
                   value={d.posts ?? []}
                   onChange={(posts) => set<"trigger">({ posts })}
@@ -354,13 +352,13 @@ export function ConfigPanel({
           )}
           {d.kind !== "broadcast" && (
           <Field
-            label={d.kind === "comment" ? "Akun Facebook/Instagram" : "Berlaku untuk akun"}
-            hint={d.kind === "comment" ? "Pilih Page/akun IG yang komentarnya dibalas." : "Batasi flow ke akun tertentu, mis. hanya Instagram toko A."}
+            label={d.kind === "comment" ? "Akun Facebook/Instagram" : "Akun yang dijawab"}
+            hint={d.kind === "comment" ? "Pilih Page/akun IG yang komentarnya dibalas. Satu akun hanya untuk satu flow aktif." : "Satu akun hanya untuk satu flow aktif. Akun yang sudah dipakai flow lain tidak bisa dipilih."}
           >
             <ChannelPicker
               value={d.channels ?? []}
               onChange={(ids) => set<"trigger">({ channels: ids })}
-              taken={takenAccounts(d.kind, "", otherFlows)}
+              taken={takenAccounts(otherFlows)}
               options={d.kind === "comment" ? channels.filter((c) => c.type === "facebook" || c.type === "instagram") : channels}
             />
           </Field>

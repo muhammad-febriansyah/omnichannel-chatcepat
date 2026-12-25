@@ -6,6 +6,9 @@
 Every flow is created as a draft, so nothing is sent until someone activates it in the
 panel. Safe to run again: existing flows and answers are kept as they are, only the
 price answer is refreshed from the plans table.
+
+A linked account runs one active flow: use flow 1 on the WhatsApp number, 2 on the Facebook
+Page and 3 on Instagram. Broadcast flows do not count.
 """
 
 from __future__ import annotations
@@ -91,13 +94,20 @@ def _tag(id_: str, next_: str, *tags: str) -> dict:
     return {"id": id_, "type": "add_tag", "tags": list(tags), "next": next_}
 
 
-def _answer(id_: str, ai: dict) -> list[dict]:
-    """AI step; when it needs a person it says so and hands the chat over."""
-    return [
-        {"id": id_, "type": "ai_agent", "ai": ai, "next": None, "handoff_next": "panggil_cs"},
-        {"id": "panggil_cs", "type": "send_text", **_WAIT_CS, "next": "cs"},
-        {"id": "cs", "type": "handoff", "to": "agent"},
-    ]
+_HANDOFF: list[dict] = [
+    {"id": "panggil_cs", "type": "send_text", **_WAIT_CS, "next": "cs"},
+    {"id": "cs", "type": "handoff", "to": "agent"},
+]
+
+
+def _ai_step(id_: str, ai: dict) -> dict:
+    """AI step; when it needs a person it says so and hands the chat over (see _HANDOFF)."""
+    return {"id": id_, "type": "ai_agent", "ai": ai, "next": None, "handoff_next": "panggil_cs"}
+
+
+def _if(id_: str, op: str, words: list[str], then: str, else_: str) -> dict:
+    """Customer message `op` one of `words` → `then`, otherwise `else_`."""
+    return {"id": id_, "type": "condition", "branches": [{"if": f"pesan {op} '{w}'", "next": then} for w in words], "else": else_}
 
 
 GREETINGS = ["p", "halo", "hallo", "hai", "hi", "kak", "min", "permisi", "halo kak", "hai kak", "halo min", "assalamualaikum"]
@@ -112,18 +122,31 @@ def _broadcast(tags: list[str], text: str, ai: dict = SALES) -> list[dict]:
         {"id": "cek_stop", "type": "condition", "branches": stop, "else": "tandai"},
         _say("berhenti", None, "Siap Kak, kami tidak kirim promo lagi ya. Terima kasih 🙏"),
         _tag("tandai", "ai", "balas-broadcast"),
-        *_answer("ai", ai),
+        _ai_step("ai", ai),
+        *_HANDOFF,
     ]
 
 
 # name → runtime nodes. The canvas is rebuilt from these when a flow is opened in the panel.
 FLOWS: list[tuple[str, list[dict]]] = [
     (
-        "1. Sapa pelanggan",
+        # One linked account runs one flow, so every topic is a branch of the same flow.
+        "1. CS otomatis (semua pesan)",
         [
-            _trigger("welcome", "cek_sapaan", idle_hours=12),
-            # Only a greeting → greet back. A real question → answer it straight away.
-            {"id": "cek_sapaan", "type": "condition", "branches": [{"if": f"pesan equals '{w}'", "next": "sapa"} for w in GREETINGS], "else": "ai"},
+            _trigger("fallback", "cek_sapaan"),
+            _if("cek_sapaan", "equals", GREETINGS, "sapa", "cek_bayar"),
+            _if("cek_bayar", "contains", ["sudah bayar", "udah bayar", "sudah transfer", "udah transfer", "bukti transfer", "invoice", "kwitansi"], "tanya_email", "cek_kendala"),
+            # Whole phrases on purpose: a bare "tidak bisa" also matches ordinary questions.
+            _if(
+                "cek_kendala",
+                "contains",
+                ["error", "eror", "kendala", "kecewa", "komplain", "terputus", "tidak bisa login", "gak bisa login", "ga bisa login", "tidak terkirim", "gak terkirim", "ga terkirim"],
+                "maaf",
+                "cek_demo",
+            ),
+            _if("cek_demo", "contains", ["demo", "konsultasi", "presentasi"], "tanya_nama", "cek_harga"),
+            _if("cek_harga", "contains", ["harga", "paket", "biaya", "langganan", "pricelist", "price list"], "tandai_harga", "ai_cs"),
+            # Greeting
             _say(
                 "sapa",
                 None,
@@ -132,76 +155,49 @@ FLOWS: list[tuple[str, list[dict]]] = [
                 "Halo Kak! Lagi cari cara biar chat pelanggan nggak kelewat ya? Cerita aja dulu 😊",
                 "Hai Kak, dengan ChatCepat di sini. Gimana, ada yang mau ditanyakan?",
             ),
-            *_answer("ai", CS),
-        ],
-    ),
-    ("2. CS AI 24 jam", [_trigger("fallback", "ai"), *_answer("ai", CS)]),
-    (
-        "3. Tanya harga dan paket",
-        [
-            _trigger("keyword", "tandai", ["harga", "paket", "biaya", "langganan", "pricelist", "price list"]),
-            _tag("tandai", "ai", "minat-harga"),
-            *_answer("ai", SALES),
-        ],
-    ),
-    (
-        "4. Minta demo atau konsultasi",
-        [
-            _trigger("keyword", "tanya_nama", ["demo", "konsultasi", "presentasi"]),
-            _say("tanya_nama", "tunggu_nama", "Boleh banget Kak 😊 dengan Kakak siapa, dan usahanya di bidang apa?", "Siap Kak, bisa. Boleh tahu nama Kakak dan nama usahanya?"),
-            _wait("tunggu_nama", "nama_usaha", "tanya_kebutuhan"),
-            _say("tanya_kebutuhan", "tunggu_kebutuhan", "Salam kenal ya Kak. Yang paling mau dibereskan sekarang apa? Misalnya chat yang sering telat dibalas, atau mau kirim promo."),
-            _wait("tunggu_kebutuhan", "kebutuhan", "tandai"),
-            _tag("tandai", "terima_kasih", "lead"),
-            _say("terima_kasih", "cs", "Makasih Kak, sudah aku catat. Tim kami lanjutkan di chat ini buat atur waktu demonya ya."),
-            {"id": "cs", "type": "handoff", "to": "agent"},
-        ],
-    ),
-    (
-        "5. Ada kendala",
-        [
-            # Whole phrases on purpose: a bare "tidak bisa" also matches ordinary questions.
-            _trigger(
-                "keyword",
-                "maaf",
-                ["error", "eror", "kendala", "kecewa", "komplain", "terputus", "tidak bisa login", "gak bisa login", "ga bisa login", "tidak terkirim", "gak terkirim", "ga terkirim"],
-            ),
+            # Payment
+            _say("tanya_email", "tunggu_email", "Siap Kak, aku bantu cek. Boleh minta email akun ChatCepat-nya?", "Baik Kak. Email yang dipakai di akun ChatCepat apa ya? Biar tim bisa langsung cek."),
+            _wait("tunggu_email", "email_akun", "tandai_bayar"),
+            _tag("tandai_bayar", "bayar_dicatat", "pembayaran"),
+            _say("bayar_dicatat", "cs", "Makasih Kak, tim kami cek dulu ya, nanti dikabari di sini. Demi keamanan, jangan kirim password atau kode OTP ke siapa pun 🙏"),
+            # Trouble
             _say(
                 "maaf",
                 "tunggu_detail",
                 "Waduh, maaf ya Kak jadi terganggu. Boleh ceritakan kendalanya di bagian mana, dan email akun ChatCepat-nya?",
                 "Maaf ya Kak atas kendalanya. Kejadiannya pas lagi buka apa? Sekalian email akun ChatCepat-nya ya, biar bisa langsung dicek.",
             ),
-            _wait("tunggu_detail", "detail", "tandai"),
-            _tag("tandai", "dicatat", "kendala"),
-            _say("dicatat", "cs", "Makasih Kak, sudah aku teruskan ke tim teknis. Kalau ada tangkapan layarnya, boleh kirim di sini juga ya."),
-            {"id": "cs", "type": "handoff", "to": "agent"},
+            _wait("tunggu_detail", "detail", "tandai_kendala"),
+            _tag("tandai_kendala", "kendala_dicatat", "kendala"),
+            _say("kendala_dicatat", "cs", "Makasih Kak, sudah aku teruskan ke tim teknis. Kalau ada tangkapan layarnya, boleh kirim di sini juga ya."),
+            # Demo
+            _say("tanya_nama", "tunggu_nama", "Boleh banget Kak 😊 dengan Kakak siapa, dan usahanya di bidang apa?", "Siap Kak, bisa. Boleh tahu nama Kakak dan nama usahanya?"),
+            _wait("tunggu_nama", "nama_usaha", "tanya_kebutuhan"),
+            _say("tanya_kebutuhan", "tunggu_kebutuhan", "Salam kenal ya Kak. Yang paling mau dibereskan sekarang apa? Misalnya chat yang sering telat dibalas, atau mau kirim promo."),
+            _wait("tunggu_kebutuhan", "kebutuhan", "tandai_lead"),
+            _tag("tandai_lead", "demo_dicatat", "lead"),
+            _say("demo_dicatat", "cs", "Makasih Kak, sudah aku catat. Tim kami lanjutkan di chat ini buat atur waktu demonya ya."),
+            # Price, and everything else
+            _tag("tandai_harga", "ai_sales", "minat-harga"),
+            _ai_step("ai_sales", SALES),
+            _ai_step("ai_cs", CS),
+            *_HANDOFF,
         ],
     ),
     (
-        "6. Pembayaran dan tagihan",
-        [
-            _trigger("keyword", "tanya_email", ["sudah bayar", "udah bayar", "sudah transfer", "udah transfer", "bukti transfer", "invoice", "kwitansi"]),
-            _say("tanya_email", "tunggu_email", "Siap Kak, aku bantu cek. Boleh minta email akun ChatCepat-nya?", "Baik Kak. Email yang dipakai di akun ChatCepat apa ya? Biar tim bisa langsung cek."),
-            _wait("tunggu_email", "email_akun", "tandai"),
-            _tag("tandai", "dicatat", "pembayaran"),
-            _say("dicatat", "cs", "Makasih Kak, tim kami cek dulu ya, nanti dikabari di sini. Demi keamanan, jangan kirim password atau kode OTP ke siapa pun 🙏"),
-            {"id": "cs", "type": "handoff", "to": "agent"},
-        ],
-    ),
-    (
-        "7a. Komentar Facebook ke Messenger",
+        "2. Komentar Facebook ke Messenger",
         [
             _trigger("comment", "balas_publik", ["info", "harga", "berapa", "minat", "mau", "demo"]),
             {"id": "balas_publik", "type": "reply_comment", "texts": ["Halo Kak, infonya sudah kami kirim lewat Messenger ya 😊", "Siap Kak, cek Messenger ya!", "Makasih sudah tanya Kak, detailnya kami kirim ke Messenger."], "next": "pesan_pribadi"},
             {"id": "pesan_pribadi", "type": "private_reply", "text": "Halo Kak, makasih sudah komentar di postingan ChatCepat 😊 Boleh tahu usahanya di bidang apa? Biar infonya pas.", "variants": ["Hai Kak, lanjut di sini ya. ChatCepat bantu balas chat pelanggan dari satu tempat. Kakak jualan apa?"], "next": "tunggu"},
             _wait("tunggu", "jawaban", "tandai"),
             _tag("tandai", "ai", "dari-komentar"),
-            *_answer("ai", SALES),
+            _ai_step("ai", SALES),
+            *_HANDOFF,
         ],
     ),
     (
-        "7b. Komentar Instagram (balas publik)",
+        "3. Komentar Instagram (balas publik)",
         [
             # Public reply only: the Instagram DM permission is still under review at Meta.
             _trigger("comment", "balas_publik", ["info", "harga", "berapa", "minat", "mau", "demo"]),

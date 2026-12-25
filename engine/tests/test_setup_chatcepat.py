@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from types import SimpleNamespace
 
+from app.pipeline.flow_engine import _branch
 from app.setup_chatcepat import FAQS, FLOWS, price_answer
 
 
@@ -33,11 +34,24 @@ def test_flows_only_use_variables_they_have():
         assert used <= known, name
 
 
-def test_active_together_without_overlap():
-    words = [w for _, nodes in FLOWS if nodes[0]["trigger"]["kind"] == "keyword" for w in nodes[0]["trigger"]["match"]]
-    assert len(words) == len(set(words))
-    kinds = [nodes[0]["trigger"]["kind"] for _, nodes in FLOWS]
-    assert kinds.count("welcome") == kinds.count("fallback") == 1
+def test_one_chat_flow_covers_every_topic():
+    """An account runs one flow, so a single flow has to route all topics."""
+    chat = [nodes for _, nodes in FLOWS if nodes[0]["trigger"]["kind"] not in ("comment", "broadcast")]
+    assert len(chat) == 1 and chat[0][0]["trigger"]["kind"] == "fallback"
+    by_id = {n["id"]: n for n in chat[0]}
+
+    def route(message: str) -> str:
+        step = by_id[by_id["start"]["next"]]
+        while step["type"] == "condition":
+            step = by_id[_branch(step, {"pesan": message})]
+        return step["id"]
+
+    assert route("Halo Kak") == "sapa"
+    assert route("halo, harganya berapa ya") == "tandai_harga"
+    assert route("mau lihat DEMO dong") == "tanya_nama"
+    assert route("kok gak bisa login ya") == "maaf"
+    assert route("saya sudah transfer kak") == "tanya_email"
+    assert route("bisa dipakai di iPhone?") == "ai_cs"
 
 
 def test_broadcasts_name_an_audience_and_offer_stop():

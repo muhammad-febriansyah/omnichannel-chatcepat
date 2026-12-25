@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { flowBroadcastInfo, flowTriggerClashes, type FlowClash } from "@/lib/actions";
+import { PICK_ACCOUNT } from "@/lib/flow-conflicts";
 import { formatWib } from "@/lib/broadcast-flow";
 import type { FlowBroadcastInfo, FlowBroadcastResult } from "@/lib/flow-broadcast";
 import type { TriggerKind } from "@/lib/flow-graph";
@@ -24,8 +25,7 @@ export type SaveSummary = {
   name: string;
   trigger: TriggerKind;
   keywords: string[];
-  channels: string[]; // trigger accounts (empty = all)
-  posts: string[];
+  channels: string[]; // trigger account (empty = not picked yet)
   tags: string[];
   scheduleAt: string | null;
   steps: number;
@@ -118,14 +118,15 @@ export function SaveFlowDialog({
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    flowTriggerClashes(summary.id, summary.trigger, summary.keywords, summary.channels, summary.posts)
+    flowTriggerClashes(summary.id, summary.trigger, summary.channels)
       .then((c) => alive && setClashes(c))
       .catch(() => alive && setClashes([]));
     return () => {
       alive = false;
     };
-  }, [open, summary.id, summary.trigger, summary.keywords, summary.channels, summary.posts]);
+  }, [open, summary.id, summary.trigger, summary.channels]);
 
+  const noAccount = !isBroadcast && summary.channels.length !== 1;
   const busy = phase === "saving";
   const labels = [
     t("Memeriksa sambungan langkah"),
@@ -266,6 +267,11 @@ export function SaveFlowDialog({
               <p className="text-xs text-muted-foreground">{t("Menyimpan sebagai draft membatalkan jadwal broadcast yang belum terkirim.")}</p>
             )}
 
+            {noAccount && activate && (
+              <p className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" /> {t(PICK_ACCOUNT)}
+              </p>
+            )}
             {!isBroadcast && activate && clashes === null && (
               <p className="flex items-center gap-2 text-xs text-muted-foreground">
                 <Loader2 className="size-3.5 animate-spin" /> {t("Mengecek flow lain yang aktif…")}
@@ -279,11 +285,11 @@ export function SaveFlowDialog({
                 <ul className="list-inside list-disc space-y-0.5">
                   {clashes.map((c) => (
                     <li key={c.name}>
-                      <b>{c.name}</b> {t(c.reason)}
+                      <b>{c.name}</b> — {c.account}
                     </li>
                   ))}
                 </ul>
-                <p className="mt-1.5">{t("Satu akun hanya boleh punya satu flow untuk pemicu yang sama. Pilih akun lain di Pemicu, ubah keyword, atau simpan sebagai draft.")}</p>
+                <p className="mt-1.5">{t("Satu akun hanya boleh punya satu flow aktif. Pilih akun lain di Pemicu, nonaktifkan flow itu, atau simpan sebagai draft.")}</p>
               </div>
             )}
 
@@ -293,7 +299,7 @@ export function SaveFlowDialog({
               </Button>
               <Button
                 onClick={run}
-                disabled={!isBroadcast && activate && (clashes === null || clashes.length > 0)}
+                disabled={!isBroadcast && activate && (noAccount || clashes === null || clashes.length > 0)}
                 className={cn(activate && "bg-emerald-600 hover:bg-emerald-600/90")}
               >
                 {activate ? isBroadcast ? <Megaphone className="size-4" /> : <Rocket className="size-4" /> : <Save className="size-4" />}

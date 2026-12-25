@@ -12,9 +12,9 @@ type NodeDoc = { kind: NodeKind; what: string; when: string; tips?: string };
 const NODE_DOCS: NodeDoc[] = [
   {
     kind: "trigger",
-    what: "Titik awal flow. Pilih jenisnya: Keyword (pesan mengandung kata tertentu), Komentar FB/IG, Broadcast terjadwal, Klik tombol, Awal percakapan (pesan pertama, atau kembali setelah sekian jam tidak aktif), atau Cadangan (pesan yang tidak cocok flow lain).",
-    when: "Setiap flow wajib punya tepat satu Pemicu. Atur juga “Berlaku untuk akun” bila flow hanya untuk akun tertentu, mis. Instagram toko A.",
-    tips: "Flow keyword dicek lebih dulu, lalu Awal percakapan, lalu Cadangan. Kalau tidak ada flow yang cocok, tab Pengaturan Balasan menentukan: pesan tetap atau diam. Supaya dijawab AI, buat flow Cadangan + AI Agent.",
+    what: "Titik awal flow. Pilih jenisnya: Keyword (pesan mengandung kata tertentu), Komentar FB/IG, Broadcast terjadwal, Klik tombol, Awal percakapan (pesan pertama, atau kembali setelah sekian jam tidak aktif), atau Cadangan (semua pesan).",
+    when: "Setiap flow wajib punya tepat satu Pemicu. Pilih juga satu akun yang dijawab: satu akun hanya boleh punya satu flow aktif (broadcast tidak dihitung).",
+    tips: "Mau menjawab banyak topik di satu akun? Pakai Pemicu Cadangan lalu langkah Kondisi untuk membagi jalurnya (harga, komplain, lainnya ke AI). Pesan yang tidak memicu flow dibalas sesuai tab Pengaturan Balasan.",
   },
   {
     kind: "broadcast_message",
@@ -176,7 +176,7 @@ export function FlowGuide() {
             {t("Buat flow dengan Pemicu Komentar FB/IG, atau pakai template Komentar → DM Otomatis.")}
           </li>
           <li>
-            {t("Pilih akun di “Akun Facebook/Instagram” (kosong = semua akun). Isi kata kunci bila hanya komentar tertentu yang dibalas, dan ID postingan bila hanya untuk postingan/Reels tertentu.")}
+            {t("Pilih akun di “Akun Facebook/Instagram” (satu akun, satu flow aktif). Isi kata kunci bila hanya komentar tertentu yang dibalas, dan ID postingan bila hanya untuk postingan/Reels tertentu.")}
           </li>
           <li>
             {t("Tambahkan Balas Komentar (publik) dan/atau Kirim DM (pribadi). Untuk lanjut ngobrol, tambahkan Tunggu Balasan / Menu / AI Agent setelah Kirim DM.")}
@@ -184,13 +184,13 @@ export function FlowGuide() {
           <li>{t("Simpan → Aktifkan. Komentar baru akan dibalas otomatis dan muncul di Inbox dengan label 💬 Komentar.")}</li>
         </ol>
         <p>
-          {t("Untuk DM biasa (bukan komentar), pakai Pemicu Keyword / Awal percakapan / Cadangan dan atur “Berlaku untuk akun” agar flow hanya membalas akun tertentu.")}
+          {t("Untuk DM biasa (bukan komentar), pakai Pemicu Keyword / Awal percakapan / Cadangan lalu pilih akunnya. Akun yang sudah dipakai flow komentar tidak bisa dipakai flow lain.")}
         </p>
         <Tip tone="warn">
           {t("Aturan Meta: 1 DM per komentar (maks. 7 hari setelah komentar). Balasan biasa di DM hanya boleh dalam 24 jam sejak pesan terakhir pelanggan. Hindari membalas semua komentar dengan teks yang sama persis — isi beberapa variasi.")}
         </Tip>
         <Tip>
-          {t("Flow dengan kata kunci didahulukan dari flow “semua komentar”. Jadi Anda bisa punya flow “harga → DM katalog” sekaligus flow “semua komentar → terima kasih”.")}
+          {t("Mau balasan beda per isi komentar? Tetap satu flow: kosongkan kata kunci, lalu bagi jalurnya dengan langkah Kondisi pada variabel komentar.")}
         </Tip>
       </Section>
 
@@ -216,8 +216,8 @@ export function FlowGuide() {
           <li>{t("Percakapan sedang dipegang CS → bot diam.")}</li>
           <li>{t("Pelanggan sedang di tengah flow (Tunggu Balasan/Menu) → flow dilanjutkan.")}</li>
           <li>{t("Klik tombol broadcast → flow Pemicu “Klik tombol”.")}</li>
-          <li>{t("Keyword cocok → flow Keyword. Pesan pertama (atau kembali setelah lama diam) → flow Awal percakapan.")}</li>
-          <li>{t("Tidak ada yang cocok → flow Cadangan (mis. template CS AI 24 Jam). Tanpa flow Cadangan → pesan default “pesan Anda kami terima”.")}</li>
+          <li>{t("Pesan cocok dengan Pemicu flow akun itu → flow dijalankan.")}</li>
+          <li>{t("Tidak cocok → sesuai tab Pengaturan Balasan, mis. pesan default “pesan Anda kami terima”.")}</li>
         </ol>
         <p>{t("Komentar FB/IG hanya dibalas flow Komentar — flow Cadangan/AI tidak pernah membalas komentar secara publik.")}</p>
       </Section>
@@ -226,7 +226,7 @@ export function FlowGuide() {
         <ul className="list-disc space-y-1.5 pl-5">
           <li>{t("Klik Rapikan di kanvas untuk menata otomatis, Pas layar untuk melihat semua langkah.")}</li>
           <li>{t("Langkah bertanda merah belum lengkap — klik untuk melihat masalahnya. Flow tidak bisa disimpan sebelum beres.")}</li>
-          <li>{t("Popup Simpan menampilkan flow aktif lain yang keyword-nya bentrok.")}</li>
+          <li>{t("Popup Simpan memberi tahu bila akun sudah dipakai flow aktif lain.")}</li>
           <li>{t("Simpan sebagai Draft dulu, uji AI di tab “Uji AI”, baru aktifkan.")}</li>
           <li>{t("Selalu sediakan jalan ke CS (Alihkan ke Agen) untuk komplain dan pertanyaan rumit.")}</li>
         </ul>

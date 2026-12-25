@@ -21,7 +21,7 @@ function summary(kind: NodeKind, payload: GraphNode["data"], tr: TFn): string {
       const d = payload as NodeDataMap["trigger"];
       if (d.kind === "welcome")
         return d.idleHours ? tr("Pesan pertama / kembali setelah {h} jam", { h: d.idleHours }) : tr("Pesan pertama dari pelanggan");
-      if (d.kind === "fallback") return tr("Pesan yang tidak cocok flow lain");
+      if (d.kind === "fallback") return tr("Semua pesan yang masuk");
       if (d.kind === "button") return d.keywords.length ? "" : tr("Belum ada label tombol");
       if (d.kind === "comment") return d.keywords.length ? "" : tr("Semua komentar FB/IG");
       if (d.kind === "broadcast") {

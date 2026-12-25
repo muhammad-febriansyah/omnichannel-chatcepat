@@ -287,7 +287,7 @@ export const FLOW_TEMPLATES: FlowTemplate[] = [
   {
     id: "ai-faq",
     title: "CS AI 24 Jam",
-    desc: "Pesan yang tidak cocok flow lain dijawab AI dari dokumen pengetahuan Anda. Bila AI ragu atau pelanggan minta manusia → CS.",
+    desc: "Semua pesan yang masuk dijawab AI dari dokumen pengetahuan Anda. Bila AI ragu atau pelanggan minta manusia → CS.",
     category: "ai",
     platforms: ALL_CHAT,
     level: "Mudah",
@@ -526,11 +526,11 @@ export const FLOW_TEMPLATES: FlowTemplate[] = [
   {
     id: "comment-per-post",
     title: "Komentar Postingan Produk → DM Harga",
-    desc: "Khusus postingan tertentu: setiap yang komentar dibalas publik lalu dikirimi harga produk itu lewat DM. Buat satu flow per postingan supaya balasannya beda-beda.",
+    desc: "Khusus postingan tertentu: setiap yang komentar dibalas publik lalu dikirimi harga produk itu lewat DM.",
     category: "komentar",
     platforms: META_SOCIAL,
     level: "Mudah",
-    setup: ["Klik \"Pilih dari postingan\" di Pemicu dan pilih postingannya", "Ganti nama produk & harga di Kirim DM", "Duplikat flow ini untuk postingan lain"],
+    setup: ["Klik \"Pilih dari postingan\" di Pemicu dan pilih postingannya", "Ganti nama produk & harga di Kirim DM"],
     steps: ["Komentar di postingan terpilih", "Balas publik (3 variasi)", "DM harga (2 variasi)", "Tunggu balasan", "Alihkan ke CS"],
     build() {
       const g = new G();

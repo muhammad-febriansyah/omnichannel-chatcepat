@@ -352,7 +352,6 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
       trigger: triggerData?.kind ?? "keyword",
       keywords: triggerData?.keywords ?? [],
       channels: triggerData?.channels ?? [],
-      posts: triggerData?.posts ?? [],
       tags: triggerData?.tags ?? [],
       scheduleAt: triggerData?.scheduleAt ?? null,
       steps: nodes.filter((n) => n.data.kind !== "trigger").length,
