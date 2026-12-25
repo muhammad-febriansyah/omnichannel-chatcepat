@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 // Label per segment route. Segmen tak dikenal: id (uuid/angka) → "Detail", lainnya Title Case.
 const LABELS: Record<string, string> = {
   dashboard: "Dashboard",
+  tutorial: "Tutorial",
   inbox: "Inbox",
   contacts: "Kontak",
   broadcasts: "Broadcast",

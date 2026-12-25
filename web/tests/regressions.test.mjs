@@ -878,3 +878,12 @@ test("a tag broadcast sends its tags to Postgres as one array", async () => {
   assert.match(sql, /"tags" && \$3\)?$/);
   assert.equal(params.at(-1), '{"VIP","Minat tas kanvas"}');
 });
+
+test("tutorial chapters are in order, inside the video, and lead to real pages", () => {
+  const { TUTORIAL_CHAPTERS, TUTORIAL_SECONDS, TUTORIAL_VIDEO, TUTORIAL_POSTER } = loadTS("lib/tutorial.ts");
+  TUTORIAL_CHAPTERS.forEach((c, i) => {
+    assert.ok(c.at > (TUTORIAL_CHAPTERS[i - 1]?.at ?? 0) && c.at < TUTORIAL_SECONDS, c.title);
+    assert.ok(existsSync(path.join(root, "app/(app)", c.href.split("?")[0], "page.tsx")), c.href);
+  });
+  for (const file of [TUTORIAL_VIDEO, TUTORIAL_POSTER]) assert.ok(existsSync(path.join(root, "public", file)), file);
+});

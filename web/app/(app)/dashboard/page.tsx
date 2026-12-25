@@ -1,5 +1,6 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AlertTriangle, Bot, Clock, Inbox, MessageSquare, MessagesSquare, Plug, UserPlus } from "lucide-react";
 import { requireSession } from "@/lib/session";
@@ -14,6 +15,8 @@ import { DonutChart, GroupedBarChart, HeatmapChart, RadialGauge, RankingChart, T
 import { DashboardFilters } from "@/components/app/dashboard-filters";
 import { PageHeader } from "@/components/app/page-header";
 import { StatCard } from "@/components/app/stat-card";
+import { TutorialCard } from "@/components/app/tutorial-card";
+import { TUTORIAL_HIDE_COOKIE } from "@/lib/tutorial";
 import { SectionCard } from "@/components/app/section-card";
 import { getLang } from "@/lib/i18n/server";
 import { localeOf, makeT, type TFn } from "@/lib/i18n/core";
@@ -135,6 +138,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </span>
         </Link>
       )}
+
+      {!(await cookies()).has(TUTORIAL_HIDE_COOKIE) && <TutorialCard />}
 
       {/* KPI */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-6">

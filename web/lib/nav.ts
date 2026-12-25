@@ -20,6 +20,7 @@ import {
   Bot,
   Sparkles,
   Gift,
+  CirclePlay,
 } from "lucide-react";
 import { can, type Ability, type Role } from "@/lib/rbac";
 import { planAllows, type TenantPlan } from "@/lib/plan";
@@ -45,6 +46,7 @@ export const TENANT_SECTIONS: NavSection[] = [
     items: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, ability: "report.view", keywords: "beranda statistik" },
       { href: "/inbox", label: "Inbox", icon: Inbox, ability: "conversation.view_assigned", keywords: "chat percakapan pesan" },
+      { href: "/tutorial", label: "Tutorial", icon: CirclePlay, keywords: "video panduan bantuan cara pakai belajar" },
     ],
   },
   {
