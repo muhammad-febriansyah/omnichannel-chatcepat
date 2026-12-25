@@ -1,0 +1,34 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "web",
+        "run",
+        "dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "video-web",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "video/scripts/app.sh",
+        "web"
+      ],
+      "port": 3100
+    },
+    {
+      "name": "video-engine",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "video/scripts/app.sh",
+        "engine"
+      ],
+      "port": 8100
+    }
+  ]
+}
