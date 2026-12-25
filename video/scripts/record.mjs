@@ -89,7 +89,7 @@ const scenes = {
     r.step("Pilih channel yang dipakai toko Anda");
     await r.zoom([240, 200, 760, 480], 20);
     await r.click(page.locator("main button").filter({ hasText: "Telegram" }).first());
-    await r.click(page.locator("main button").filter({ hasText: "Instagram" }).first());
+    await r.click(page.locator("main button").filter({ hasText: "Facebook" }).first());
     await r.zoom([990, 170, 440, 480], 10);
     r.hold(0.8);
     r.step("Selesai, semua channel terhubung");
@@ -108,7 +108,7 @@ const scenes = {
     await r.zoom([560, 64, 880, 500], 0);
     r.hold(1.6);
     r.step("Ambil alih kapan saja");
-    await r.zoom([880, 64, 560, 315], 0);
+    await r.zoom([720, 64, 720, 405], 0);
     await r.click(btn("Ambil alih"), 1600);
     r.hold(0.4);
     r.step("Balas langsung dari sini");
@@ -117,22 +117,22 @@ const scenes = {
     await r.click(btn("Kirim", { exact: true }), 1800);
     push({ t: "ding" }); r.hold(1.1);
     r.step("Atau tugaskan ke anggota tim");
-    await r.zoom([880, 64, 560, 315], 0);
+    await r.zoom([720, 64, 720, 405], 0);
     await r.click(btn("Assign"), 500);
     await r.click(page.getByText("Dina CS").last(), 1500);
     r.hold(0.8);
   },
   async komentar() {
-    r.step("Pelanggan bertanya lewat komentar");
+    r.step("Pelanggan bertanya di komentar Facebook");
     await page.goto(BASE + "/inbox"); await page.waitForTimeout(800);
     await page.getByText("Hendra Wijaya").first().click();
     await r.show(1400);
     await r.zoom([560, 120, 560, 200], 20);
     r.hold(1.3);
-    r.step("Dijawab di postingan, lalu lanjut ke DM");
+    r.step("Dijawab di postingan, lanjut ke Messenger");
     await r.zoom([800, 210, 640, 260], 10);
     push({ t: "pop" }); r.hold(1.8);
-    r.step("Obrolan berlanjut di DM");
+    r.step("Obrolan berlanjut di Messenger");
     await r.zoom([560, 64, 880, 495], 0);
     r.hold(1.2);
   },
@@ -164,7 +164,7 @@ const scenes = {
     await r.go("/flows?tab=pengetahuan");
     await r.scroll(330, [840, 600]);
     await r.click(link("Tambah"), 1400);
-    await r.zoom([520, 140, 650, 366], 20);
+    await r.zoom([250, 100, 900, 506], 0);
     await r.type(page.locator("main input").first(), "Bisa kirim hari ini?");
     await r.type(page.locator("main textarea").first(), "Bisa, kalau pesan sebelum jam 15.00.");
     r.step("Simpan, AI langsung memakainya");
@@ -213,7 +213,7 @@ const scenes = {
     await r.zoom([480, 150, 480, 520], 10);
     await r.click(page.getByRole("radio", { name: /Aktifkan/ }), 1200);
     await r.click(btn("Simpan & aktifkan"), 2600);
-    await r.zoom([720, 40, 720, 405], 0);
+    await r.zoom([720, 64, 720, 405], 0);
     push({ t: "ding" }); r.hold(1.3);
   },
   async kontak() {
@@ -263,7 +263,7 @@ const scenes = {
     await r.click(page.getByRole("radio", { name: /Jadwalkan/ }), 600);
     r.hold(0.8);
     await r.click(btn("Simpan & jadwalkan"), 2600);
-    await r.zoom([720, 40, 720, 405], 0);
+    await r.zoom([720, 64, 720, 405], 0);
     push({ t: "ding" }); r.hold(1);
     r.step("Lihat hasil setiap broadcast");
     push({ t: "zoom", rect: null });

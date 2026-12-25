@@ -1,4 +1,5 @@
 // Turns a recording (scripts/record.mjs) into frame numbers.
+import { LOOKS } from "./Backdrop";
 import channel from "./recording/channel.json";
 import inbox from "./recording/inbox.json";
 import komentar from "./recording/komentar.json";
@@ -22,7 +23,7 @@ export type Sound = "click" | "key0" | "key1" | "key2" | "pop" | "whoosh" | "din
 export type Camera = { at: number; x: number; y: number; scale: number };
 export type Point = { at: number; x: number; y: number };
 export type Scene = {
-  id: string; title: string; tint: string; ink: string; length: number;
+  id: string; title: string; look: keyof typeof LOOKS; length: number;
   images: { at: number; file: string }[]; camera: Camera[]; cursor: Point[]; presses: number[];
   steps: { at: number; text: string }[]; sounds: { at: number; name: Sound }[];
   drags: { from: number; to: number; rect: number[]; file: string }[];
@@ -30,7 +31,7 @@ export type Scene = {
 
 const CAMERA_MOVE = 24;
 const MIN_STEP = 72; // a caption needs time to be read
-export const LEAD = 26; // the chapter card still covers these first frames
+export const LEAD = 26; // the window is still arriving during these first frames
 
 const frameOf = (rect: number[] | null | undefined): Omit<Camera, "at"> => {
   if (!rect) return { x: PAGE.w / 2, y: PAGE.h / 2, scale: 1 };
@@ -40,8 +41,8 @@ const frameOf = (rect: number[] | null | undefined): Omit<Camera, "at"> => {
   return { scale, x: clamp(x + w / 2, PAGE.w / scale, PAGE.w), y: clamp(y + h / 2, PAGE.h / scale, PAGE.h) };
 };
 
-function build(id: string, title: string, tint: string, ink: string, events: Event[]): Scene {
-  const s: Scene = { id, title, tint, ink, length: 0, images: [], camera: [{ at: 0, ...frameOf(null) }], cursor: [{ at: 0, x: 900, y: 560 }], presses: [], steps: [], sounds: [], drags: [] };
+function build(id: string, title: string, look: Scene["look"], events: Event[]): Scene {
+  const s: Scene = { id, title, look, length: 0, images: [], camera: [{ at: 0, ...frameOf(null) }], cursor: [{ at: 0, x: 900, y: 560 }], presses: [], steps: [], sounds: [], drags: [] };
   let t = LEAD, keys = 0;
   const travel = (x: number, y: number) => {
     const from = s.cursor[s.cursor.length - 1];
@@ -94,24 +95,24 @@ function build(id: string, title: string, tint: string, ink: string, events: Eve
   return s;
 }
 
-const NAVY = "#0f0d5a";
 export const SCENES: Scene[] = [
-  build("channel", "Hubungkan channel", "#dcebff", NAVY, channel as Event[]),
-  build("inbox", "Satu inbox", "#d9f3e4", "#0b3d2a", inbox as Event[]),
-  build("komentar", "Komentar jadi obrolan", "#ffe1ea", "#5a0d2f", komentar as Event[]),
-  build("produk", "Katalog produk", "#fff0d1", "#4a2c00", produk as Event[]),
-  build("pengetahuan", "Ajari AI", "#dcebff", NAVY, pengetahuan as Event[]),
-  build("flow", "Alur otomatis", "#d9f3e4", "#0b3d2a", [...flow, ...aktif] as Event[]),
-  build("kontak", "Kontak dan opt-in", "#ffe1ea", "#5a0d2f", kontak as Event[]),
-  build("broadcast", "Broadcast terjadwal", "#fff0d1", "#4a2c00", broadcast as Event[]),
-  build("laporan", "Dashboard dan laporan", "#dcebff", NAVY, laporan as Event[]),
-  build("paket", "Paket dan referral", "#d9f3e4", "#0b3d2a", paket as Event[]),
+  build("channel", "Hubungkan channel", "blue", channel as Event[]),
+  build("inbox", "Satu inbox untuk semua", "green", inbox as Event[]),
+  build("komentar", "Komentar jadi obrolan", "pink", komentar as Event[]),
+  build("produk", "Katalog produk", "amber", produk as Event[]),
+  build("pengetahuan", "Ajari AI toko Anda", "blue", pengetahuan as Event[]),
+  build("flow", "Balasan otomatis", "green", [...flow, ...aktif] as Event[]),
+  build("kontak", "Kontak dan opt-in", "pink", kontak as Event[]),
+  build("broadcast", "Broadcast terjadwal", "amber", broadcast as Event[]),
+  build("laporan", "Dashboard dan laporan", "blue", laporan as Event[]),
+  build("paket", "Paket dan referral", "green", paket as Event[]),
 ];
-export const INTRO = 165;
-export const OUTRO = 210;
-export const CARD = 52; // chapter card: slides over the old scene, waits, slides away
-export const CARD_IN = 12;
+export const INTRO = 170;
+export const OUTRO = 220;
+export const COVER = 16; // frames until a new chapter hides the previous one
+export const TITLE = 62; // the title leaves here and the app window rises
+export const HEAD = TITLE - LEAD + 6; // where the recording's own clock starts
 
-export const starts = SCENES.reduce<number[]>((a, s, i) => [...a, i ? a[i - 1] + SCENES[i - 1].length + CARD - CARD_IN - LEAD : INTRO + CARD - CARD_IN - LEAD], []);
-export const OUTRO_AT = starts[starts.length - 1] + SCENES[SCENES.length - 1].length;
+export const starts = SCENES.reduce<number[]>((a, s, i) => [...a, i ? a[i - 1] + HEAD + SCENES[i - 1].length : INTRO], []);
+export const OUTRO_AT = starts[starts.length - 1] + HEAD + SCENES[SCENES.length - 1].length;
 export const TOTAL = OUTRO_AT + OUTRO;

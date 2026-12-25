@@ -74,11 +74,11 @@ const contacts = await sql`insert into contacts ${sql(rows)} returning id, name`
 const C = "💬 Komentar: ";
 const CHATS = [
   ["wa_unofficial", "open", "bot", 2, [["contact", "Halo kak, tas kanvas cokelat masih ada?"], ["bot", "Halo Kak Rina! Tas Kanvas Cokelat masih ada, stok 14. Harganya Rp189.000."], ["contact", "Muat laptop 14 inci?"], ["bot", "Muat, Kak. Bagian dalamnya pas untuk laptop sampai 14 inci."], ["contact", "Oke, saya mau 1 ya"], ["contact", "Bisa dikirim hari ini?"]]],
-  ["instagram", "open", "bot", 1, [["contact", "Harganya berapa kak?", { comment: { comment_id: "c-1", post_id: "p-1" } }], ["bot", "Rp189.000, Kak. Detailnya kami kirim lewat DM ya.", { comment_reply: { comment_id: "c-1", mode: "public" } }], ["bot", "Halo Kak Hendra! Ini Tas Kanvas Cokelat, Rp189.000 dan stoknya masih 14. Mau dikirim ke kota mana?", { comment_reply: { comment_id: "c-1", mode: "private" } }], ["contact", "Ke Bandung kak"]]],
+  ["facebook", "open", "bot", 1, [["contact", "Harganya berapa kak?", { comment: { comment_id: "c-1", post_id: "p-1" } }], ["bot", "Rp189.000, Kak. Detailnya kami kirim lewat Messenger ya.", { comment_reply: { comment_id: "c-1", mode: "public" } }], ["bot", "Halo Kak Hendra! Ini Tas Kanvas Cokelat, Rp189.000 dan stoknya masih 14. Mau dikirim ke kota mana?", { comment_reply: { comment_id: "c-1", mode: "private" } }], ["contact", "Ke Bandung kak"]]],
   ["facebook", "open", "agent", 0, [["contact", "Hari ini buka sampai jam berapa?"], ["bot", "Buka sampai jam 21.00, Kak."], ["contact", "Kalau ambil 20 pcs bisa harga khusus?"], ["bot", "Untuk harga grosir saya sambungkan ke tim kami ya, Kak."], ["agent", "Halo Kak Maya, saya Dina. Untuk 20 pcs ada harga reseller, saya kirim daftarnya ya."]]],
   ["telegram", "open", "bot", 0, [["contact", "Bisa bayar pakai QRIS?"], ["bot", "Bisa, Kak. Kami terima QRIS dan transfer bank."]]],
   ["wa_unofficial", "pending", "agent", 0, [["contact", "Mau daftar reseller, syaratnya apa?"], ["agent", "Minimal ambil 10 pcs, Kak. Saya kirim formulirnya ya."]]],
-  ["instagram", "open", "bot", 0, [["contact", "Ada warna hijau?"], ["bot", "Ada, Kak. Tas Kanvas Hijau Rp199.000, stok 9."]]],
+  ["instagram", "open", "bot", 0, [["contact", "Ada warna hijau?", { comment: { comment_id: "c-2", post_id: "p-2" } }], ["bot", "Ada, Kak. Tas Kanvas Hijau Rp199.000, stok 9.", { comment_reply: { comment_id: "c-2", mode: "public" } }]]],
   ["wa_unofficial", "resolved", "agent", 0, [["contact", "Paketnya sudah sampai, makasih kak!"], ["agent", "Sama-sama, Kak Nadia. Semoga suka tasnya!"]]],
   ["facebook", "resolved", "bot", 0, [["contact", "Lokasi tokonya di mana?"], ["bot", "Di Jalan Melati No. 12, Kak. Buka setiap hari jam 09.00 sampai 21.00."]]],
 ];
