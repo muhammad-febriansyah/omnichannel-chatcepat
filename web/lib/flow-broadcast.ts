@@ -8,7 +8,7 @@
 // - Once it started, saving never sends again.
 // - Saving as draft / switching trigger cancels a broadcast that has not started.
 
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, arrayOverlaps, desc, eq, inArray, sql } from "drizzle-orm";
 import { userError } from "./action-error";
 import { db } from "./db";
 import { broadcasts, channels, contacts } from "./db/schema";
@@ -118,7 +118,7 @@ export async function prepareFlowBroadcast(session: Session, nodes: RuntimeNode[
 async function audienceSize(tx: Tx, tenantId: string, filter: Record<string, unknown>): Promise<number> {
   const tags = Array.isArray(filter.tags) ? filter.tags.map(String) : [];
   const conds = [eq(contacts.tenantId, tenantId), eq(contacts.optInStatus, "opted_in")];
-  if (tags.length) conds.push(sql`${contacts.tags} && ${tags}`);
+  if (tags.length) conds.push(arrayOverlaps(contacts.tags, tags));
   const [row] = await tx.select({ n: sql<number>`count(*)::int` }).from(contacts).where(and(...conds));
   return Number(row?.n ?? 0);
 }

@@ -864,3 +864,17 @@ test("uploads are judged by content, not by the claimed type", async (t) => {
     await assert.rejects(saveImage(new File([Buffer.from(fake, "latin1")], "a.png", { type: "image/png" }), "t"));
   }
 });
+
+test("a tag broadcast sends its tags to Postgres as one array", async () => {
+  const { PgDialect } = require("drizzle-orm/pg-core");
+  const { applyFlowBroadcast } = loadTS("lib/flow-broadcast.ts", {
+    "./action-error": {}, "./db": {}, "./entitlements": { assertBroadcastQuota: async () => {} }, "./wa-templates": {},
+  });
+  const filters = [];
+  const query = (rows) => ({ from: () => ({ where: (w) => (filters.push(w), Object.assign(Promise.resolve(rows), { orderBy: async () => rows })) }) });
+  const tx = { select: (cols) => query(cols.n ? [{ n: 1 }] : []), insert: () => ({ values: async () => {} }) };
+  await applyFlowBroadcast(tx, { tenantId: randomUUID() }, randomUUID(), "Promo", "active", { audienceFilter: { tags: ["VIP", "Minat tas kanvas"] } });
+  const { sql, params } = new PgDialect().sqlToQuery(filters.at(-1));
+  assert.match(sql, /"tags" && \$3\)?$/);
+  assert.equal(params.at(-1), '{"VIP","Minat tas kanvas"}');
+});

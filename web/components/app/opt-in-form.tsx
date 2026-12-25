@@ -68,7 +68,7 @@ export function OptInForm({ slug, workspaceName }: { slug: string; workspaceName
         <span className="mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-md border-[1.5px] border-muted-foreground/40 bg-background transition-colors peer-checked:border-brand-blue peer-checked:bg-brand-blue">
           <CheckCircle2 className="size-3 text-white opacity-0 transition-opacity peer-checked:opacity-100" />
         </span>
-        Saya setuju dihubungi oleh <b className="font-semibold text-brand-navy dark:text-foreground">&nbsp;{workspaceName}&nbsp;</b> via WhatsApp untuk update & promo.
+        <span>Saya setuju dihubungi oleh <b className="font-semibold text-brand-navy dark:text-foreground">{workspaceName}</b> via WhatsApp untuk update & promo.</span>
       </label>
 
       {error && <p className="text-xs font-medium text-danger">{error}</p>}

@@ -102,7 +102,7 @@ export default async function ReportsPage() {
       <SectionCard title={t("Volume Pesan · 7 Hari Terakhir")} className="mt-6">
         <div className="flex h-44 items-end justify-between gap-2">
           {s.msgPerDay.map((d) => (
-            <div key={d.day} className="flex flex-1 flex-col items-center gap-1.5">
+            <div key={d.day} className="flex h-full flex-1 flex-col items-center gap-1.5">
               <div className="flex w-full flex-1 items-end">
                 <div
                   className="w-full rounded-t-md bg-gradient-to-b from-brand-blue to-brand-light"

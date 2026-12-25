@@ -5,7 +5,7 @@ import { revalidatePath, updateTag as refreshCacheTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, arrayOverlaps, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { db } from "./db";
 import { broadcasts, channels, contacts, flows, passwordResetTokens, platformSettings, products, referrals, tags, templates, tenants, users } from "./db/schema";
@@ -819,7 +819,7 @@ export async function previewAudience(tags: string[]): Promise<number> {
       eq(contacts.tenantId, session.tenantId),
       eq(contacts.optInStatus, "opted_in"),
     ];
-    if (tags.length) conds.push(sql`${contacts.tags} && ${tags}`);
+    if (tags.length) conds.push(arrayOverlaps(contacts.tags, tags));
     const r = await db
       .select({ n: sql<number>`count(*)::int` })
       .from(contacts)
@@ -1253,7 +1253,7 @@ export async function flowBroadcastInfo(flowId: string, tags: string[]): Promise
   const empty: FlowBroadcastInfo = { recipients: 0, pending: null, sent: null };
   if (!session.tenantId) return empty;
   const conds = [eq(contacts.tenantId, session.tenantId), eq(contacts.optInStatus, "opted_in")];
-  if (tags.length) conds.push(sql`${contacts.tags} && ${tags}`);
+  if (tags.length) conds.push(arrayOverlaps(contacts.tags, tags));
   const [count, rows] = await Promise.all([
     db.select({ n: sql<number>`count(*)::int` }).from(contacts).where(and(...conds)),
     db.query.broadcasts.findMany({
