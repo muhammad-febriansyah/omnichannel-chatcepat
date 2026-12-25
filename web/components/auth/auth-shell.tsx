@@ -3,7 +3,7 @@
 /* Page frame and form parts shared by login, register, forgot and reset password. */
 import { useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2 } from "lucide-react";
 import { BrandLogo } from "@/components/app/brand-logo";
 import { FlagGB, FlagID } from "@/components/app/language-switcher";
 import { InboxShowcase } from "@/components/auth/inbox-showcase";
@@ -164,9 +164,10 @@ export function AuthField({
             type="button"
             onClick={() => setShow((s) => !s)}
             aria-label={`${toggle} password`}
-            className={cn("mr-1 h-11 shrink-0 rounded-[9px] px-3 text-sm font-medium text-brand-blue hover:underline", authFocusRing)}
+            title={`${toggle} password`}
+            className={cn("mr-1 grid size-11 shrink-0 place-items-center rounded-[9px] text-muted-foreground transition-colors hover:text-foreground", authFocusRing)}
           >
-            {toggle}
+            {show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
           </button>
         )}
       </div>
