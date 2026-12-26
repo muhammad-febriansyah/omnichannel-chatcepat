@@ -926,3 +926,28 @@ test("linking an account updates the runtime trigger and the canvas, nothing els
   assert.equal(accountFits("broadcast", "wa_official"), true);
   assert.equal(accountFits("keyword", "telegram"), true);
 });
+
+test("a number from the WhatsApp Business app is found and never registered again", async () => {
+  const wa = loadTS("lib/whatsapp.ts", { "@/lib/action-error": { userError: (m) => new Error(m) } });
+  const realFetch = globalThis.fetch;
+  const calls = [];
+  let reply;
+  globalThis.fetch = async (url, init) => {
+    calls.push(`${init?.method ?? "GET"} ${new URL(url).pathname.split("/").slice(2).join("/")}`);
+    return Response.json(reply);
+  };
+  try {
+    reply = { data: [{ id: "1" }, { id: "2", is_on_biz_app: true }] };
+    assert.equal(await wa.findBizAppPhone("9", "t"), "2");
+    reply = { data: [{ id: "1" }] };
+    await assert.rejects(() => wa.findBizAppPhone("9", "t"), /belum terbaca/);
+    calls.length = 0;
+    reply = { display_phone_number: "+62", platform_type: "NOT_APPLICABLE", is_on_biz_app: true };
+    assert.equal((await wa.ensureWaPhoneRegistered("2", "t", "123456")).onBizApp, true);
+    assert.deepEqual(calls, ["GET 2"]);
+    reply = { platform_type: "NOT_APPLICABLE" };
+    await assert.rejects(() => wa.ensureWaPhoneRegistered("3", "t", undefined), /PIN/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

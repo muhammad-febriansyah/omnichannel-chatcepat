@@ -5,11 +5,12 @@ import { errorMessage } from "@/lib/action-error";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Script from "next/script";
 import { unstable_rethrow } from "next/navigation";
-import { Loader2, ShieldCheck, MessageCircle, KeyRound } from "lucide-react";
+import { Check, ChevronDown, Loader2, ShieldCheck, MessageCircle, KeyRound, Smartphone, Sparkles } from "lucide-react";
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { connectWhatsAppEmbedded } from "@/lib/actions";
 import { ChannelIcon } from "@/components/app/channel-icon";
 import { useT } from "@/components/i18n-provider";
+import { cn } from "@/lib/utils";
 
 // FB JS SDK global (di-load via next/script).
 declare global {
@@ -26,18 +27,36 @@ const APP_ID = process.env.NEXT_PUBLIC_FB_APP_ID ?? "";
 const CONFIG_ID = process.env.NEXT_PUBLIC_WA_CONFIG_ID ?? "";
 const GRAPH_VERSION = process.env.NEXT_PUBLIC_META_GRAPH_VERSION || "v23.0";
 
+// bizApp = nomor dari aplikasi WhatsApp Business: Meta tidak mengirim phone_number_id.
+type SignupSession = { wabaId?: string; phoneNumberId?: string; bizApp?: boolean };
+const isComplete = (s: SignupSession) => Boolean(s.wabaId && (s.phoneNumberId || s.bizApp));
+
 // Event FINISH (sessionInfo) bisa tiba sesudah callback FB.login → tunggu sebentar.
-async function waitForSession(
-  ref: { current: { wabaId?: string; phoneNumberId?: string } },
-  ms = 4000,
-): Promise<{ wabaId?: string; phoneNumberId?: string }> {
+async function waitForSession(ref: { current: SignupSession }, ms = 4000): Promise<SignupSession> {
   const until = Date.now() + ms;
   while (Date.now() < until) {
-    if (ref.current.wabaId && ref.current.phoneNumberId) break;
+    if (isComplete(ref.current)) break;
     await new Promise((r) => setTimeout(r, 200));
   }
   return ref.current;
 }
+
+const EXISTING_POINTS = [
+  "Nomor harus aktif di aplikasi WhatsApp Business versi terbaru. Masih WhatsApp biasa? Pindahkan dulu ke WhatsApp Business.",
+  "Chat dari HP tetap jalan dan gratis. Balasan dari HP ikut tampil di Inbox, dan bot diam 3 jam di chat itu.",
+  "Matikan pesan salam dan pesan di luar jam kerja di HP. Pesan itu bisa dianggap balasan Anda sehingga bot diam.",
+  "Di HP, daftar siaran, pesan sementara, dan pesan sekali lihat dimatikan oleh Meta. Grup tidak masuk ke ChatCepat.",
+  "Buka aplikasinya minimal sekali dalam 14 hari supaya sambungan tidak putus.",
+  "Balas otomatis mati dulu supaya kontak lama tidak langsung dibalas bot. Nyalakan di menu Channel kalau sudah siap.",
+];
+
+const REJECTED_STEPS = [
+  "Perbarui aplikasi WhatsApp Business di HP, lalu coba lagi.",
+  "Nomor masih tersambung ke penyedia lain? Di HP buka Setelan > Akun > Platform Bisnis, lalu putuskan akunnya.",
+  "Nomor tertaut ke Facebook Page? Buka Setelan Page > WhatsApp, lalu hapus nomornya.",
+  "Muncul pesan gagal saat memasangkan? Cadangkan chat, pasang ulang WhatsApp Business, lalu ulangi.",
+  "Masih ditolak? Meta belum mengizinkan nomor itu. Pakai nomor lain.",
+];
 
 export function WaEmbeddedSignup() {
   const t = useT();
@@ -47,7 +66,10 @@ export function WaEmbeddedSignup() {
   // PIN verifikasi dua langkah (6 digit). Wajib bila nomor belum ter-register di Cloud API.
   const [pin, setPin] = useState("");
   // sessionInfo (waba_id, phone_number_id) datang via window 'message' event, terpisah dari code.
-  const session = useRef<{ wabaId?: string; phoneNumberId?: string }>({});
+  const session = useRef<SignupSession>({});
+  // Hanya mengatur penjelasan di halaman ini; pilihan sebenarnya dibuat di jendela Meta.
+  const [existing, setExisting] = useState(true);
+  const [showHelp, setShowHelp] = useState(false);
 
   // Init FB SDK setelah script load.
   const initSdk = useCallback(() => {
@@ -75,13 +97,15 @@ export function WaEmbeddedSignup() {
       try {
         const data = JSON.parse(event.data);
         if (data?.type !== "WA_EMBEDDED_SIGNUP") return;
-        if (data.event === "FINISH") {
+        if (data.event === "FINISH" || data.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING") {
           session.current = {
             wabaId: data.data?.waba_id,
             phoneNumberId: data.data?.phone_number_id,
+            bizApp: data.event !== "FINISH",
           };
         } else if (data.event === "CANCEL" || data.event === "ERROR") {
           session.current = {};
+          if (data.event === "ERROR" || data.data?.error_message) setShowHelp(true);
         }
       } catch {
         /* pesan non-JSON dari FB → abaikan */
@@ -115,8 +139,9 @@ export function WaEmbeddedSignup() {
           return;
         }
         start(async () => {
-          const { wabaId, phoneNumberId } = await waitForSession(session);
-          if (!wabaId || !phoneNumberId) {
+          const done = await waitForSession(session);
+          const { wabaId, phoneNumberId } = done;
+          if (!wabaId || !isComplete(done)) {
             gooeyToast.error(t("Nomor/WABA belum terpilih. Ulangi dan selesaikan langkahnya."));
             return;
           }
@@ -135,16 +160,29 @@ export function WaEmbeddedSignup() {
         config_id: CONFIG_ID,
         response_type: "code",
         override_default_response_type: true,
-        extras: { setup: {}, featureType: "", sessionInfoVersion: "3" },
+        // Jendela Meta menawarkan dua pilihan: nomor baru, atau nomor yang sudah aktif di
+        // aplikasi WhatsApp Business (coexistence).
+        extras: { setup: {}, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" },
       },
     );
   }
 
   const busy = launching || pending;
-  const steps = [
-    t("Klik tombol, login & pilih nomor WhatsApp Business"),
-    t("Konfirmasi akun & beri izin ChatCepat"),
-    t("Selesai — pesan masuk langsung ke inbox"),
+  const steps = existing
+    ? [
+        t("Klik tombol di bawah, lalu login Facebook & pilih akun bisnis"),
+        t("Pilih \"Connect your existing WhatsApp Business App\", lalu masukkan nomornya"),
+        t("Buka pesan dari Facebook Business di HP, lalu scan QR yang tampil di layar"),
+        t("Selesai — nomor dipakai di HP dan ChatCepat sekaligus"),
+      ]
+    : [
+        t("Klik tombol di bawah, lalu login Facebook & pilih akun bisnis"),
+        t("Pilih \"Start with a new phone number\", lalu masukkan nomor & kode OTP"),
+        t("Selesai — pesan masuk langsung ke inbox"),
+      ];
+  const kinds = [
+    { value: true, icon: Smartphone, title: t("Nomor yang sudah aktif"), desc: t("Tetap dipakai di HP") },
+    { value: false, icon: Sparkles, title: t("Nomor baru"), desc: t("Tidak sedang aktif di WhatsApp") },
   ];
 
   return (
@@ -154,6 +192,26 @@ export function WaEmbeddedSignup() {
         strategy="afterInteractive"
         onLoad={initSdk}
       />
+
+      <div role="radiogroup" aria-label={t("Nomor yang akan dihubungkan")} className="grid grid-cols-2 gap-2">
+        {kinds.map((k) => (
+          <button
+            key={k.title}
+            type="button"
+            role="radio"
+            aria-checked={existing === k.value}
+            onClick={() => setExisting(k.value)}
+            className={cn(
+              "flex flex-col items-start gap-1 rounded-xl border p-3 text-left outline-none transition focus-visible:ring-3 focus-visible:ring-ring/50",
+              existing === k.value ? "border-emerald-400 bg-emerald-50 ring-1 ring-emerald-500/20 dark:bg-emerald-500/10" : "border-border hover:bg-muted/50",
+            )}
+          >
+            <k.icon className={cn("size-4", existing === k.value ? "text-emerald-600" : "text-muted-foreground")} />
+            <span className="text-sm font-semibold">{k.title}</span>
+            <span className="text-xs text-muted-foreground">{k.desc}</span>
+          </button>
+        ))}
+      </div>
 
       <ol className="space-y-2.5">
         {steps.map((s, i) => (
@@ -166,25 +224,39 @@ export function WaEmbeddedSignup() {
         ))}
       </ol>
 
-      <div>
-        <label htmlFor="wa-pin" className="mb-1.5 block text-sm font-medium">
-          {t("PIN verifikasi dua langkah")} <span className="text-muted-foreground">{t("(untuk nomor baru)")}</span>
-        </label>
-        <div className="relative">
-          <KeyRound className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            id="wa-pin"
-            value={pin}
-            onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
-            inputMode="numeric"
-            placeholder={t("6 digit")}
-            className="h-11 w-full pl-11 pr-4 font-mono text-sm"
-          />
+      {existing ? (
+        <div className="rounded-xl bg-muted/50 p-3.5">
+          <p className="mb-2 text-sm font-medium">{t("Baca dulu sebelum menghubungkan")}</p>
+          <ul className="space-y-1.5">
+            {EXISTING_POINTS.map((p) => (
+              <li key={p} className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+                <Check className="mt-0.5 size-3.5 shrink-0 text-emerald-600" />
+                <span>{t(p)}</span>
+              </li>
+            ))}
+          </ul>
         </div>
-        <p className="mt-1.5 text-xs text-muted-foreground">
-          {t("Nomor yang belum aktif di Cloud API akan didaftarkan dengan PIN ini. Kalau nomor sudah punya PIN, isi PIN yang sama.")}
-        </p>
-      </div>
+      ) : (
+        <div>
+          <label htmlFor="wa-pin" className="mb-1.5 block text-sm font-medium">
+            {t("PIN verifikasi dua langkah")} <span className="text-muted-foreground">{t("(untuk nomor baru)")}</span>
+          </label>
+          <div className="relative">
+            <KeyRound className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              id="wa-pin"
+              value={pin}
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              inputMode="numeric"
+              placeholder={t("6 digit")}
+              className="h-11 w-full pl-11 pr-4 font-mono text-sm"
+            />
+          </div>
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            {t("Nomor yang belum aktif di Cloud API akan didaftarkan dengan PIN ini. Kalau nomor sudah punya PIN, isi PIN yang sama.")}
+          </p>
+        </div>
+      )}
 
       <button
         onClick={launch}
@@ -194,6 +266,18 @@ export function WaEmbeddedSignup() {
         {busy ? <Loader2 className="size-5 animate-spin" /> : <ChannelIcon type="wa_official" className="size-5" />}
         {busy ? t("Menghubungkan…") : t("Hubungkan WhatsApp")}
       </button>
+
+      <details open={showHelp} onToggle={(e) => setShowHelp(e.currentTarget.open)} className="group rounded-xl border border-border px-3.5 py-2.5">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
+          {t("Nomor ditolak Meta?")}
+          <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+        </summary>
+        <ol className="mt-2 list-decimal space-y-1.5 pl-4 text-xs leading-relaxed text-muted-foreground">
+          {REJECTED_STEPS.map((p) => (
+            <li key={p}>{t(p)}</li>
+          ))}
+        </ol>
+      </details>
 
       <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs leading-snug text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
         <ShieldCheck className="mt-0.5 size-4 shrink-0" />

@@ -52,6 +52,7 @@ import {
   ensureWaPhoneRegistered,
   exchangeWaCode,
   subscribeWabaToApp,
+  findBizAppPhone,
 } from "./whatsapp";
 
 const ENGINE = process.env.ENGINE_INTERNAL_URL ?? "http://localhost:8000/internal/v1";
@@ -552,16 +553,17 @@ async function prepareWaOfficial(input: {
   wabaId: string;
   token: string;
   pin?: string;
-}): Promise<{ name: string }> {
+  ownChannelId?: string; // reconnecting this channel
+}): Promise<{ name: string; onBizApp: boolean }> {
   const dup = await db.query.channels.findFirst({
     where: and(eq(channels.type, "wa_official"), eq(channels.externalId, input.phoneNumberId)),
     columns: { id: true },
   });
-  if (dup) throw userError("Nomor WhatsApp ini sudah terhubung sebagai channel");
+  if (dup && dup.id !== input.ownChannelId) throw userError("Nomor WhatsApp ini sudah terhubung sebagai channel");
 
   const info = await ensureWaPhoneRegistered(input.phoneNumberId, input.token, input.pin);
   await subscribeWabaToApp(input.wabaId, input.token);
-  return { name: info.verifiedName || info.displayPhoneNumber || "WhatsApp" };
+  return { name: info.verifiedName || info.displayPhoneNumber || "WhatsApp", onBizApp: info.onBizApp };
 }
 
 // --- Toggle balas otomatis (flow + AI) per-channel. Engine baca kolom ini di
@@ -714,27 +716,45 @@ export async function connectMetaPage(pageId: string): Promise<void> {
 export async function connectWhatsAppEmbedded(input: {
   code: string;
   wabaId: string;
-  phoneNumberId: string;
+  phoneNumberId?: string; // kosong = nomor dari aplikasi WhatsApp Business (coexistence)
   pin?: string;
 }): Promise<void> {
   const session = await requireSession();
   requireAbility(session, "channel.connect");
   if (!session.tenantId) throw userError("Tenant tidak ditemukan");
-  if (!input.code || !input.wabaId || !input.phoneNumberId) {
+  if (!input.code || !/^\d+$/.test(input.wabaId) || (input.phoneNumberId && !/^\d+$/.test(input.phoneNumberId))) {
     throw userError("Data Embedded Signup tidak lengkap");
   }
-  await assertCanAddChannel(session, "wa_official");
 
   // 1. Tukar code → business token (non-expiring).
   const token = await exchangeWaCode(input.code);
 
+  const phoneNumberId = input.phoneNumberId || (await findBizAppPhone(input.wabaId, token));
+
+  // Nomor yang sudah jadi channel di workspace ini = hubungkan ulang (mis. setelah diputus dari HP).
+  const own = await db.query.channels.findFirst({
+    where: and(eq(channels.tenantId, session.tenantId), eq(channels.type, "wa_official"), eq(channels.externalId, phoneNumberId)),
+    columns: { id: true },
+  });
+  if (!own) await assertCanAddChannel(session, "wa_official");
+
   // 2. Cek duplikat, register nomor (PIN bila belum), subscribe app ke WABA.
-  const { name } = await prepareWaOfficial({
-    phoneNumberId: input.phoneNumberId,
+  const { name, onBizApp } = await prepareWaOfficial({
+    phoneNumberId,
     wabaId: input.wabaId,
     token,
     pin: input.pin,
+    ownChannelId: own?.id,
   });
+  const credentials = encryptCreds({ access_token: token, phone_number_id: phoneNumberId, waba_id: input.wabaId });
+  if (own) {
+    await db
+      .update(channels)
+      .set({ status: "connected", credentials, updatedAt: sql`now()` })
+      .where(and(eq(channels.id, own.id), eq(channels.tenantId, session.tenantId)));
+    revalidatePath("/", "layout");
+    return;
+  }
 
   // external_id = phone_number_id (resolver gateway WA). credentials utk kirim balasan.
   const tenantId = session.tenantId;
@@ -745,12 +765,10 @@ export async function connectWhatsAppEmbedded(input: {
       type: "wa_official",
       name,
       status: "connected",
-      credentials: encryptCreds({
-        access_token: token,
-        phone_number_id: input.phoneNumberId,
-        waba_id: input.wabaId,
-      }),
-      externalId: input.phoneNumberId,
+      credentials,
+      externalId: phoneNumberId,
+      // Nomor yang sudah dipakai sehari-hari: jangan langsung membalas semua kenalan pemiliknya.
+      autoReplyEnabled: !onBizApp,
       ...fallback,
     }),
   );

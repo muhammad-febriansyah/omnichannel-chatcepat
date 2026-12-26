@@ -48,6 +48,10 @@ export interface InboundMessage {
    * Diisi bila inbound adalah komentar postingan FB/IG (bukan DM)
    */
   comment?: SocialComment;
+  /**
+   * true = pesan yang dikirim pemilik dari aplikasi WhatsApp Business di HP (coexistence); from = pelanggan penerimanya. Dicatat sebagai balasan agen, tidak pernah dibalas otomatis.
+   */
+  echo?: boolean;
   provider_message_id: string;
   timestamp: string;
   [k: string]: unknown;

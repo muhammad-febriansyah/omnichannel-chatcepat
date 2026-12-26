@@ -27,6 +27,8 @@ func (f fakeResolver) LookupByExternal(context.Context, contracts.ChannelType, s
 	return "", channels.ChannelInfo{}, errors.New("not used")
 }
 
+func (f fakeResolver) ChannelsByWaba(context.Context, string) ([]string, error) { return nil, nil }
+
 // The Telegram webhook is public: it must refuse anything that is not a Telegram
 // channel carrying the right secret, before a message reaches the bus.
 func TestTelegramWebhookRejectsForgedRequests(t *testing.T) {

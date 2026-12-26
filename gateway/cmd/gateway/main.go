@@ -147,6 +147,10 @@ func main() {
 		DevAPI:        env("APP_ENV", "") == "development",
 	}
 
+	if sink != nil {
+		srv.Status = sink
+	}
+
 	httpSrv := &http.Server{Addr: ":8080", Handler: srv.Routes(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		log.Printf("gateway listening on :8080")

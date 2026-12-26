@@ -12,6 +12,7 @@ import (
 // waCloudMessage = one entry of value.messages[] in a WA Cloud webhook.
 type waCloudMessage struct {
 	From      string `json:"from"`
+	To        string `json:"to"` // message_echoes only: the customer
 	ID        string `json:"id"`
 	Timestamp string `json:"timestamp"`
 	Type      string `json:"type"`

@@ -191,7 +191,54 @@ async def _publish_outbound(
     await publish_outbound(cmd.model_dump_json(by_alias=True))
 
 
+async def handle_phone_reply(inbound: InboundMessage) -> None:
+    """The owner answered from the WhatsApp Business app: record it like an agent's reply
+    and keep the bot quiet, so both never answer the same customer."""
+    async with AsyncSessionLocal() as session:
+        async with session.begin():
+            channel = await channels.get_by_id(session, inbound.channel_id)
+            if channel is None or channel.type != inbound.channel_type.value:
+                log.warning("balasan HP ditolak: channel %s tidak cocok", inbound.channel_id)
+                return
+            if await messages.exists_provider(session, channel.id, inbound.provider_message_id):
+                return
+            # The owner wrote, not the customer: that is no consent for broadcasts.
+            contact = await contacts.get_or_create(
+                session,
+                channel.tenant_id,
+                external_id=inbound.from_.external_id,
+                phone=inbound.from_.phone,
+                name=inbound.from_.name,
+                opt_in_status="unknown",
+                opt_in_source="click_to_chat",
+            )
+            conv = await conversations.get_or_create_active(session, channel.tenant_id, channel.id, contact.id)
+            msg = await messages.add_outbound(
+                session,
+                tenant_id=channel.tenant_id,
+                conversation_id=conv.id,
+                channel_id=channel.id,
+                sender="agent",
+                body=inbound.body,
+                idempotency_key=f"echo:{inbound.dedup_key}",
+                msg_type=inbound.type.value,
+                media=inbound.media.model_dump() if inbound.media else None,
+            )
+            msg.provider_message_id = inbound.provider_message_id
+            msg.status = "sent"
+            conv.handler = "agent"
+            conv.unread_count = 0
+            conv.last_message_at = _now()
+            conv.last_message_preview = _preview(inbound.body, _inbound_kind(inbound))
+        tenant_str = str(channel.tenant_id)
+        await _publish_message_new(tenant_str, conv.id, msg, "agent")
+        await _publish_conv_updated(tenant_str, conv)
+
+
 async def handle(inbound: InboundMessage) -> None:
+    if inbound.echo:
+        await handle_phone_reply(inbound)
+        return
     async with AsyncSessionLocal() as session:
         # --- TXN 1: dedup + resolve + persist ---
         async with session.begin():

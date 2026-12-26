@@ -71,3 +71,25 @@ func (s *PgChannelStore) LookupByExternal(ctx context.Context, t contracts.Chann
 	info, err := scanInfo(tenantID, chType, credsRaw)
 	return channelID, info, err
 }
+
+// ChannelsByWaba decrypts every WA Official channel, because waba_id is stored encrypted.
+// shortcut: reads all of them, fine for a rare event; add a waba_id column at thousands of channels.
+func (s *PgChannelStore) ChannelsByWaba(ctx context.Context, wabaID string) ([]string, error) {
+	rows, err := s.pool.Query(ctx, `SELECT id::text, tenant_id::text, type::text, credentials FROM channels WHERE type = 'wa_official'`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id, tenantID, chType string
+		var credsRaw []byte
+		if err := rows.Scan(&id, &tenantID, &chType, &credsRaw); err != nil {
+			return nil, err
+		}
+		if info, err := scanInfo(tenantID, chType, credsRaw); err == nil && info.Credentials.String("waba_id") == wabaID {
+			out = append(out, id)
+		}
+	}
+	return out, rows.Err()
+}

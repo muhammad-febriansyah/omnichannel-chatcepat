@@ -86,3 +86,47 @@ func TestWaMessagePayloadInteractive(t *testing.T) {
 		t.Fatal("more than 10 options must fail")
 	}
 }
+
+func TestWhatsAppBusinessAppEchoes(t *testing.T) {
+	body := []byte(`{"entry":[{"changes":[{"field":"smb_message_echoes","value":{"metadata":{"phone_number_id":"p1"},
+		"contacts":[{"wa_id":"628111"}],"message_echoes":[
+		{"from":"62800","to":"628111","id":"w1","timestamp":"1739321024","type":"text","text":{"body":"Siap kak"}},
+		{"from":"62800","to":"+628111","id":"w2","timestamp":"1739321025","type":"image","image":{"id":"m1","mime_type":"image/jpeg"}},
+		{"from":"62800","to":"628111","id":"w3","type":"revoke","revoke":{"original_message_id":"w1"}},
+		{"from":"62800","to_user_id":"ID.1","id":"w4","type":"text","text":{"body":"tanpa nomor"}}]}}]}]}`)
+	got, err := ParseWhatsAppCloud(body)
+	if err != nil || len(got) != 2 {
+		t.Fatalf("got %d messages, err %v", len(got), err)
+	}
+	for _, p := range got {
+		in := p.Inbound
+		if in.Echo == nil || !*in.Echo || in.From.ExternalId != "628111" || *in.From.Phone != "+628111" || p.PhoneNumberID != "p1" {
+			t.Fatalf("echo must point at the customer: %+v", in)
+		}
+	}
+	if *got[0].Inbound.Body != "Siap kak" || got[1].media == nil {
+		t.Fatalf("content lost: %+v", got)
+	}
+}
+
+func TestWhatsAppAccountChanges(t *testing.T) {
+	body := []byte(`{"entry":[
+		{"id":"our-business","changes":[{"field":"account_update","value":{"event":"PARTNER_REMOVED","waba_info":{"waba_id":"111"},"disconnection_info":{"reason":"PRIMARY_INACTIVITY"}}}]},
+		{"id":"222","changes":[{"field":"account_update","value":{"event":"ACCOUNT_OFFBOARDED"}}]},
+		{"id":"222","changes":[{"field":"account_update","value":{"event":"ACCOUNT_RECONNECTED"}}]},
+		{"id":"333","changes":[{"field":"account_update","value":{"event":"VERIFIED_ACCOUNT"}}]}]}`)
+	got, err := ParseWhatsAppAccountChanges(body)
+	want := []WAAccountChange{
+		{"111", "disconnected", "PARTNER_REMOVED:PRIMARY_INACTIVITY"},
+		{"222", "disconnected", "ACCOUNT_OFFBOARDED"},
+		{"222", "connected", "ACCOUNT_RECONNECTED"},
+	}
+	if err != nil || len(got) != len(want) {
+		t.Fatalf("got %+v err %v", got, err)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("got %+v want %+v", got[i], want[i])
+		}
+	}
+}

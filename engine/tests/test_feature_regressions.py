@@ -412,3 +412,32 @@ async def test_expired_plan_has_no_ai_tokens_until_renewed(service_db):
         await session.execute(sa.text(expiry), {"d": 30, "t": tid})
         await session.execute(sa.text("UPDATE tenants SET plan = 'enterprise' WHERE id = :t"), {"t": tid})
         assert await ai_billing.remaining(session, tid) == 800 + 30
+
+
+async def test_reply_from_the_phone_app_is_recorded_and_silences_the_bot(service_db):
+    factory, sent = service_db
+    _, cid = await seed(factory, "wa_official")
+    await inbound.handle(incoming(cid, channel_type="wa_official"))
+    assert sent.await_count == 1  # the bot answers a normal message
+    echo = incoming(cid, "Halo, ini Sari", channel_type="wa_official")
+    echo.echo = True
+    await inbound.handle(echo)
+    await inbound.handle(echo)  # Meta can deliver it twice
+    await inbound.handle(incoming(cid, "oke kak", channel_type="wa_official"))
+    assert sent.await_count == 1  # nothing sent for the echo, and the bot stays quiet after it
+    async with factory() as session:
+        conv = (await session.scalars(sa.select(Conversation))).one()
+        assert (conv.handler, conv.unread_count) == ("agent", 1)
+        rows = (await session.scalars(sa.select(Message).where(Message.sender == "agent"))).all()
+        assert [(m.body, m.direction, m.status) for m in rows] == [("Halo, ini Sari", "outbound", "sent")]
+
+
+async def test_phone_reply_to_a_new_person_is_no_broadcast_consent(service_db):
+    factory, _ = service_db
+    _, cid = await seed(factory, "wa_official")
+    echo = incoming(cid, "Halo", channel_type="wa_official")
+    echo.echo = True
+    await inbound.handle(echo)
+    async with factory() as session:
+        contact = (await session.scalars(sa.select(Contact))).one()
+        assert contact.opt_in_status == "unknown"

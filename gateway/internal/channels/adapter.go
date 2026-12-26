@@ -35,6 +35,8 @@ type ChannelStore interface {
 type Resolver interface {
 	ChannelStore
 	LookupByExternal(ctx context.Context, t contracts.ChannelType, externalID string) (string, ChannelInfo, error)
+	// ChannelsByWaba returns the WA Official channels of one WhatsApp account.
+	ChannelsByWaba(ctx context.Context, wabaID string) ([]string, error)
 }
 
 // Adapter mengirim pesan keluar lewat satu platform.

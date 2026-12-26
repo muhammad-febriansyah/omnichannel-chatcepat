@@ -2,6 +2,7 @@
 package server
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"fmt"
@@ -32,6 +33,8 @@ type Server struct {
 	Profiles *channels.ProfileFetcher
 	// Media stores attachments from Meta and Telegram webhooks (nil = text placeholder only).
 	Media *channels.MetaMedia
+	// Status saves a channel's connection status (nil = skip).
+	Status channels.ChannelStatusSink
 	// ServiceToken protects the endpoints only our own web app calls (X-Service-Token).
 	ServiceToken string
 	// DevAPI opens /api/ without the token, for the local /omnichannel test console.
@@ -137,6 +140,16 @@ func (s *Server) handleMetaWA(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Account disconnected or reconnected, e.g. from the WhatsApp Business app.
+	changes, _ := channels.ParseWhatsAppAccountChanges(body)
+	for _, c := range changes {
+		if err := s.applyAccountChange(r.Context(), c); err != nil {
+			log.Printf("meta webhook: status akun %s gagal disimpan: %v", c.WabaID, err)
+			http.Error(w, "coba lagi", http.StatusServiceUnavailable) // Meta sends it again
+			return
+		}
+	}
+
 	// Delivery/read receipts (value.statuses[]) → message.status.
 	statuses, err := channels.ParseWhatsAppStatuses(body)
 	if err == nil {
@@ -147,6 +160,23 @@ func (s *Server) handleMetaWA(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.WriteHeader(http.StatusOK)
+}
+
+func (s *Server) applyAccountChange(ctx context.Context, c channels.WAAccountChange) error {
+	if s.Status == nil {
+		return nil
+	}
+	ids, err := s.Resolver.ChannelsByWaba(ctx, c.WabaID)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		log.Printf("channel %s: %s (%s)", id, c.Status, c.Reason)
+		if err := s.Status.SetChannelStatus(ctx, id, c.Status, c.Reason); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // --- Meta Messenger (Facebook + Instagram) ---

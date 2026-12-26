@@ -73,30 +73,45 @@ export type WaPhoneInfo = {
   displayPhoneNumber: string;
   verifiedName: string;
   platformType: string; // CLOUD_API bila sudah ter-register ke Cloud API
+  onBizApp: boolean; // juga dipakai di aplikasi WhatsApp Business (coexistence)
 };
 
 export async function getWaPhoneInfo(phoneNumberId: string, token: string): Promise<WaPhoneInfo> {
   const url = new URL(`${GRAPH}/${phoneNumberId}`);
-  url.searchParams.set("fields", "display_phone_number,verified_name,platform_type");
+  url.searchParams.set("fields", "display_phone_number,verified_name,platform_type,is_on_biz_app");
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
   if (!res.ok) await graphError(res);
-  const j = (await res.json()) as { display_phone_number?: string; verified_name?: string; platform_type?: string };
+  const j = (await res.json()) as { display_phone_number?: string; verified_name?: string; platform_type?: string; is_on_biz_app?: boolean };
   return {
     displayPhoneNumber: j.display_phone_number ?? "",
     verifiedName: j.verified_name ?? "",
     platformType: j.platform_type ?? "",
+    onBizApp: j.is_on_biz_app === true,
   };
+}
+
+// Coexistence: Embedded Signup only returns the WABA id, so look up its number.
+export async function findBizAppPhone(wabaId: string, token: string): Promise<string> {
+  const url = new URL(`${GRAPH}/${wabaId}/phone_numbers`);
+  url.searchParams.set("fields", "id,is_on_biz_app");
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+  if (!res.ok) await graphError(res);
+  const { data = [] } = (await res.json()) as { data?: { id: string; is_on_biz_app?: boolean }[] };
+  const found = data.filter((p) => p.is_on_biz_app);
+  if (found.length !== 1) throw userError("Nomor dari aplikasi WhatsApp Business belum terbaca. Tunggu sebentar lalu hubungkan lagi.");
+  return found[0].id;
 }
 
 // Pastikan nomor siap kirim: kalau belum ter-register ke Cloud API, register pakai PIN.
 // Nomor yang sudah CLOUD_API dilewati (register ulang tak perlu dan bisa gagal karena PIN).
+// Nomor yang juga aktif di aplikasi WhatsApp Business tidak boleh di-register: Meta sudah melakukannya.
 export async function ensureWaPhoneRegistered(
   phoneNumberId: string,
   token: string,
   pin: string | undefined,
 ): Promise<WaPhoneInfo> {
   const info = await getWaPhoneInfo(phoneNumberId, token);
-  if (info.platformType === "CLOUD_API") return info;
+  if (info.platformType === "CLOUD_API" || info.onBizApp) return info;
   if (!pin || !/^\d{6}$/.test(pin)) {
     throw userError("Nomor belum terdaftar di Cloud API. Isi PIN verifikasi dua langkah (6 digit).");
   }

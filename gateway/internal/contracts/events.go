@@ -79,6 +79,11 @@ type InboundMessage struct {
 	// <channel_id>:<provider_message_id>
 	DedupKey string `json:"dedup_key" yaml:"dedup_key" mapstructure:"dedup_key"`
 
+	// true = pesan yang dikirim pemilik dari aplikasi WhatsApp Business di HP
+	// (coexistence); from = pelanggan penerimanya. Dicatat sebagai balasan agen,
+	// tidak pernah dibalas otomatis.
+	Echo *bool `json:"echo,omitempty,omitzero" yaml:"echo,omitempty" mapstructure:"echo,omitempty"`
+
 	// ulid
 	EventId string `json:"event_id" yaml:"event_id" mapstructure:"event_id"`
 

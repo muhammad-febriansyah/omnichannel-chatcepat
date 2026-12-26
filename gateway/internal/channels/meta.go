@@ -69,6 +69,8 @@ func ParseWhatsAppCloud(body []byte) ([]ParsedInbound, error) {
 						} `json:"profile"`
 					} `json:"contacts"`
 					Messages []waCloudMessage `json:"messages"`
+					// Sent by the owner from the WhatsApp Business app (coexistence).
+					Echoes []waCloudMessage `json:"message_echoes"`
 				} `json:"value"`
 			} `json:"changes"`
 		} `json:"entry"`
@@ -111,6 +113,81 @@ func ParseWhatsAppCloud(body []byte) ([]ParsedInbound, error) {
 				}
 				out = append(out, ParsedInbound{PhoneNumberID: v.Metadata.PhoneNumberID, Inbound: inb, media: waInboundMedia(m)})
 			}
+			for _, m := range v.Echoes {
+				to := strings.TrimPrefix(m.To, "+")
+				typ, bodyText, _, ok := normalizeWaMessage(m)
+				if !ok || to == "" {
+					continue // edit/revoke, or a customer without a visible number
+				}
+				phone, echo := "+"+to, true
+				inb := contracts.InboundMessage{
+					ChannelType:       contracts.ChannelTypeWaOfficial,
+					ProviderMessageId: m.ID,
+					From:              contracts.Party{ExternalId: to, Phone: &phone},
+					Type:              typ,
+					Body:              optStr(bodyText),
+					Echo:              &echo,
+					Timestamp:         waTimestamp(m.Timestamp),
+				}
+				out = append(out, ParsedInbound{PhoneNumberID: v.Metadata.PhoneNumberID, Inbound: inb, media: waInboundMedia(m)})
+			}
+		}
+	}
+	return out, nil
+}
+
+// WAAccountChange = a WhatsApp account that was disconnected from, or reconnected to, us.
+type WAAccountChange struct {
+	WabaID string
+	Status string // channels.status
+	Reason string
+}
+
+// ParseWhatsAppAccountChanges reads account_update events that decide whether a channel
+// still works (e.g. the owner tapped "Disconnect Account" in the WhatsApp Business app).
+func ParseWhatsAppAccountChanges(body []byte) ([]WAAccountChange, error) {
+	var payload struct {
+		Entry []struct {
+			ID      string `json:"id"`
+			Changes []struct {
+				Field string `json:"field"`
+				Value struct {
+					Event    string `json:"event"`
+					WabaInfo struct {
+						WabaID string `json:"waba_id"`
+					} `json:"waba_info"`
+					Disconnection struct {
+						Reason string `json:"reason"`
+					} `json:"disconnection_info"`
+				} `json:"value"`
+			} `json:"changes"`
+		} `json:"entry"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return nil, err
+	}
+	var out []WAAccountChange
+	for _, e := range payload.Entry {
+		for _, c := range e.Changes {
+			if c.Field != "account_update" {
+				continue
+			}
+			status := map[string]string{
+				"PARTNER_REMOVED": "disconnected", "ACCOUNT_OFFBOARDED": "disconnected", "ACCOUNT_RECONNECTED": "connected",
+			}[c.Value.Event]
+			if status == "" {
+				continue
+			}
+			// Partner events carry the account in waba_info (entry.id is our own business).
+			waba := c.Value.WabaInfo.WabaID
+			if waba == "" {
+				waba = e.ID
+			}
+			reason := c.Value.Event
+			if c.Value.Disconnection.Reason != "" {
+				reason += ":" + c.Value.Disconnection.Reason
+			}
+			out = append(out, WAAccountChange{WabaID: waba, Status: status, Reason: reason})
 		}
 	}
 	return out, nil

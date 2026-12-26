@@ -54,3 +54,16 @@ func (s *MapChannelStore) Lookup(_ context.Context, channelID string) (ChannelIn
 	}
 	return info, nil
 }
+
+// ChannelsByWaba: waba_id → channel ids (webhook account_update).
+func (s *MapChannelStore) ChannelsByWaba(_ context.Context, wabaID string) ([]string, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var out []string
+	for id, info := range s.m {
+		if info.Type == contracts.ChannelTypeWaOfficial && info.Credentials.String("waba_id") == wabaID {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
