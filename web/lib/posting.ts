@@ -13,6 +13,7 @@ export type PostTemplate = (typeof POST_TEMPLATES)[number]["value"];
 export type PosterDesign = {
   mode?: "ai" | "template"; // ai = the AI draws the whole picture; older posts have none = template
   image?: string; // finished AI picture (upload URL), "" = not made yet
+  older?: string[]; // earlier AI pictures of this post, newest first
   template: PostTemplate;
   badge: string;
   headline: string;
@@ -55,6 +56,7 @@ export const POSTER_W = 1080;
 export const POSTER_H = 1350; // 4:5, the tallest Instagram accepts
 export const POSTER_COLORS = ["#0f52ba", "#0f766e", "#b91c1c", "#c2410c", "#7c3aed", "#1f2937"];
 export const MAX_IMAGES = 10;
+export const MAX_OLDER = 12; // earlier AI pictures kept per post
 export const MAX_HASHTAGS = 5;
 export const MAX_CAPTION = 2200; // Instagram's limit, hashtags included
 

@@ -86,7 +86,7 @@ export function DeletePost({ id, live }: { id: string; live: boolean }) {
   return (
     <DeleteButton
       title={t("Hapus postingan ini?")}
-      description={t(live ? "Hanya riwayat di ChatCepat yang dihapus. Postingan di Facebook/Instagram tetap ada." : "Draft, gambar, dan jadwalnya dihapus permanen.")}
+      description={t(live ? "Hanya riwayat di ChatCepat yang dihapus. Postingan di Facebook/Instagram tetap ada." : "Postingan dan semua gambarnya dihapus permanen.")}
       successMessage={t("Postingan dihapus")}
       onConfirm={async () => {
         await deletePost(id);

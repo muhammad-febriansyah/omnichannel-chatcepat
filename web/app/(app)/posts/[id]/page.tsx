@@ -4,6 +4,7 @@ import { Download, ExternalLink, MessageCircle, Workflow } from "lucide-react";
 import { ChannelBadge } from "@/components/app/channel-icon";
 import { PageHeader } from "@/components/app/page-header";
 import { PostEditor } from "@/components/app/posting/post-editor";
+import { PostCard } from "@/components/app/posting/post-card";
 import { CancelPost, CopyCaption, DeletePost, PostRefresher, TargetActions } from "@/components/app/posting/post-tools";
 import { PostPreview } from "@/components/app/posting/post-preview";
 import { SectionCard } from "@/components/app/section-card";
@@ -14,7 +15,7 @@ import { formatWib } from "@/lib/broadcast-flow";
 import { hasFeature, requirePageFeature } from "@/lib/entitlements";
 import { makeT } from "@/lib/i18n/core";
 import { getLang } from "@/lib/i18n/server";
-import { getPostRow, metaPostingEnabled, postAccounts, productPhotos } from "@/lib/post-server";
+import { getPostRow, listPosts, metaPostingEnabled, postAccounts, productPhotos } from "@/lib/post-server";
 import { POST_STATE, fullCaption, postState, type PosterDesign, type PostState } from "@/lib/posting";
 import { can } from "@/lib/rbac";
 import { requirePageAbility } from "@/lib/session";
@@ -29,13 +30,15 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const tenantId = session.tenantId;
   if (!tenantId || (id !== "new" && !UUID.test(id))) notFound();
   const t = makeT(await getLang());
-  const [post, accounts, products, ws] = await Promise.all([
+  const [post, accounts, products, ws, recent] = await Promise.all([
     id === "new" ? null : getPostRow(tenantId, id),
     postAccounts(tenantId),
     productPhotos(tenantId),
     getWebSettingsByTenant(tenantId),
+    id === "new" ? listPosts(tenantId, undefined, 6) : null,
   ]);
   if (id !== "new" && !post) notFound();
+  const posting = metaPostingEnabled();
   const brand = { name: ws.siteName, logoUrl: ws.logoUrl };
   const state = post ? postState(post.status, post.targets) : "draft";
   const due = !!post?.scheduledAt && new Date(post.scheduledAt) <= new Date();
@@ -59,11 +62,12 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
       <div className="p-6">
         <PageHeader
           title={post ? "Edit Postingan" : "Buat Postingan"}
-          description={post?.status === "scheduled" ? t("Terjadwal {when}.", { when: formatWib(post.scheduledAt!) }) : t("Tidak ada yang terbit sebelum Anda menekan tombol posting atau jadwalkan.")}
+          description={post?.status === "scheduled" ? t("Terjadwal {when}.", { when: formatWib(post.scheduledAt!) }) : t(posting ? "Tidak ada yang terbit sebelum Anda menekan tombol posting atau jadwalkan." : "AI membuat gambar dan caption. Unduh gambarnya, salin captionnya, lalu posting sendiri.")}
           actions={tools}
         />
         <PostEditor
-          key={post ? `${post.id}:${post.updatedAt}` : "new"}
+          // Not updatedAt: the editor saves AI results itself and must keep what is being typed.
+          key={post?.id ?? "new"}
           initial={
             post && {
               id: post.id,
@@ -81,8 +85,24 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
           products={products.filter((p) => p.photo.startsWith(`/uploads/${tenantId}/`))}
           brand={brand}
           color={/^#[0-9a-f]{6}$/i.test(ws.themeColor) ? ws.themeColor.toLowerCase() : "#0f52ba"}
-          canPublish={metaPostingEnabled()}
-        />
+          canPublish={posting}
+        >
+          {recent && recent.posts.length > 0 && (
+            <SectionCard
+              title="Riwayat"
+              description="Hasil AI tersimpan otomatis di sini."
+              action={<Link href="/posts" className={buttonVariants({ variant: "outline", size: "sm" })}>{t("Lihat semua")}</Link>}
+            >
+              <ul className="grid gap-3 xl:grid-cols-2 [&_li>div]:border [&_li>div]:border-border">
+                {recent.posts.map((p) => (
+                  <li key={p.id} className="min-w-0">
+                    <PostCard post={p} posting={posting} t={t} />
+                  </li>
+                ))}
+              </ul>
+            </SectionCard>
+          )}
+        </PostEditor>
       </div>
     );
   }

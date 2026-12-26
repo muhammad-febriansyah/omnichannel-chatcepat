@@ -9,7 +9,7 @@ import { channels, socialPosts, socialPostTargets } from "./db/schema";
 import { enginePost } from "./engine-call";
 import { ownUpload, renderPoster } from "./post-images";
 import { metaPostingEnabled } from "./post-server";
-import { MAX_CAPTION, MAX_HASHTAGS, MAX_IMAGES, POST_TEMPLATES, fullCaption, type AiDraft, type PostInput, type PosterDesign } from "./posting";
+import { MAX_CAPTION, MAX_HASHTAGS, MAX_IMAGES, MAX_OLDER, POST_TEMPLATES, fullCaption, type AiDraft, type PostInput, type PosterDesign } from "./posting";
 import { allowAttempt } from "./rate-limit";
 import { requireFeature } from "./entitlements";
 import { requireAbility } from "./rbac";
@@ -28,6 +28,7 @@ const postSchema = z.object({
     .object({
       mode: z.enum(["ai", "template"]).default("template"),
       image: z.string().max(300).default(""),
+      older: z.array(z.string().max(300)).max(MAX_OLDER).default([]),
       template: z.enum(POST_TEMPLATES.map((t) => t.value)),
       badge: line(30, "Label"),
       headline: line(60, "Judul poster"),
@@ -70,7 +71,7 @@ export async function writePost(prompt: string): Promise<{ draft?: AiDraft; erro
 
 const postFiles = (p: { images: string[]; design: unknown }) => {
   const d = p.design as Partial<PosterDesign> | null;
-  return [...new Set([...p.images, d?.background, d?.image])].filter((u) => !!u) as string[];
+  return [...new Set([...p.images, d?.background, d?.image, ...(d?.older ?? [])])].filter((u) => !!u) as string[];
 };
 
 // Posts that went out, or are going out, can't be changed any more. Locks the target
@@ -92,7 +93,7 @@ export async function savePost(input: PostInput, mode: "draft" | "schedule" | "n
   const parsed = postSchema.safeParse(input);
   if (!parsed.success) throw userError(parsed.error.issues[0]?.message ?? "Data tidak valid");
   const v = parsed.data;
-  const urls = [...v.photos, ...(v.design ? [v.design.background, v.design.photo, v.design.image] : [])].filter(Boolean);
+  const urls = [...v.photos, ...(v.design ? [v.design.background, v.design.photo, v.design.image, ...v.design.older] : [])].filter(Boolean);
   if (!urls.every((u) => ownUpload(tenantId, u))) throw userError("Foto tidak valid. Unggah lagi.");
   const ai = v.design?.mode === "ai";
   const hasPoster = ai ? !!v.design?.image : !!v.design;
@@ -154,8 +155,9 @@ export async function savePost(input: PostInput, mode: "draft" | "schedule" | "n
     if (poster) await deleteUpload(poster, tenantId);
     throw e;
   }
-  // The previous poster and background, and photos taken out of the post.
-  await Promise.all(old.filter((u) => !images.includes(u) && u !== v.design?.background && u !== v.design?.image).map((u) => deleteUpload(u, `${tenantId}/posts`)));
+  // The previous poster and background, and pictures taken out of the post.
+  const used = postFiles(row);
+  await Promise.all(old.filter((u) => !used.includes(u)).map((u) => deleteUpload(u, `${tenantId}/posts`)));
   revalidatePath("/posts", "layout");
   return { id };
 }

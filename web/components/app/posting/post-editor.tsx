@@ -2,14 +2,14 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarClock, Check, ImagePlus, Loader2, Plug, RefreshCw, Save, Send, Sparkles, Trash2, X, Zap } from "lucide-react";
+import { CalendarClock, Check, Download, ImagePlus, Loader2, Plug, RefreshCw, Save, Send, Sparkles, Trash2, X, Zap } from "lucide-react";
 import { ActionLink } from "@/components/app/action-link";
 import { ChannelBadge } from "@/components/app/channel-icon";
 import { DatePicker } from "@/components/app/date-picker";
 import { SectionCard } from "@/components/app/section-card";
 import { SimpleSelect } from "@/components/app/simple-select";
 import { useT } from "@/components/i18n-provider";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,6 +23,7 @@ import { savePost, writePost } from "@/lib/post-actions";
 import {
   MAX_CAPTION,
   MAX_IMAGES,
+  MAX_OLDER,
   POSTER_COLORS,
   POST_TEMPLATES,
   fullCaption,
@@ -35,6 +36,7 @@ import {
 } from "@/lib/posting";
 import { cn } from "@/lib/utils";
 import { PostPreview, type Brand } from "./post-preview";
+import { CopyCaption } from "./post-tools";
 
 export type PostAccount = { id: string; name: string; type: ChannelType; connected: boolean };
 
@@ -45,7 +47,7 @@ const EXAMPLES = [
 ];
 
 const emptyDesign = (color: string): PosterDesign => ({
-  mode: "ai", image: "", template: "info", badge: "", headline: "", subtitle: "", points: [], footer: "", color, background: "", photo: "", logo: true, idea: "",
+  mode: "ai", image: "", older: [], template: "info", badge: "", headline: "", subtitle: "", points: [], footer: "", color, background: "", photo: "", logo: true, idea: "",
 });
 
 function Field({ label, htmlFor, count, max, children }: { label: string; htmlFor: string; count?: number; max?: number; children: React.ReactNode }) {
@@ -60,6 +62,8 @@ function Field({ label, htmlFor, count, max, children }: { label: string; htmlFo
     </div>
   );
 }
+
+const cleaned = (d: PosterDesign): PosterDesign => ({ ...d, points: d.points.map((p) => p.trim()).filter(Boolean) });
 
 async function send(url: string, body: BodyInit, json = false): Promise<string> {
   const res = await fetch(url, { method: "POST", body, ...(json && { headers: { "Content-Type": "application/json" } }) });
@@ -76,6 +80,7 @@ export function PostEditor({
   brand,
   color,
   canPublish,
+  children,
 }: {
   initial: PostInput | null; // null = new post
   scheduled: boolean;
@@ -83,10 +88,12 @@ export function PostEditor({
   products: { name: string; photo: string }[];
   brand: Brand;
   color: string;
-  canPublish: boolean;
+  canPublish: boolean; // false = everything about accounts and schedules is hidden
+  children?: React.ReactNode; // shown under the request until the post is started
 }) {
   const t = useT();
   const router = useRouter();
+  const [postId, setPostId] = useState(initial?.id ?? null);
   const [started, setStarted] = useState(!!initial);
   const [prompt, setPrompt] = useState(initial?.prompt ?? "");
   const [missing, setMissing] = useState<string[]>([]);
@@ -103,6 +110,7 @@ export function PostEditor({
   const [writing, setWriting] = useState<"all" | "caption" | null>(null);
   const [drawing, setDrawing] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [keeping, setKeeping] = useState(false);
   const [mode, setMode] = useState<"draft" | "schedule" | "now" | null>(null);
   const [saving, startSave] = useTransition();
   const photoInput = useRef<HTMLInputElement>(null);
@@ -110,26 +118,48 @@ export function PostEditor({
 
   const hashtags = parseHashtags(tagText);
   const set = (patch: Partial<PosterDesign>) => setDesign((d) => ({ ...d, ...patch }));
-  const busy = !!writing || drawing || uploading || saving;
+  const busy = !!writing || drawing || uploading || keeping || saving;
   const ai = design.mode === "ai";
   const room = MAX_IMAGES - photos.length - (poster ? 1 : 0);
   const [day = "", time = ""] = isoToWibInput(scheduledAt).split("T");
 
-  async function draw(d: PosterDesign, request: string) {
+  /** Save what the AI made as a draft, so it is in the history even if the page is closed. */
+  async function keep(post: Pick<PostInput, "prompt" | "caption" | "hashtags">, d: PosterDesign) {
+    // Saving a draft would cancel a schedule, and a template needs its title.
+    if (scheduled || (poster && d.mode !== "ai" && !d.headline)) return;
+    setKeeping(true);
+    try {
+      const { id } = await savePost({ id: postId, ...post, design: poster ? cleaned(d) : null, photos, channelIds, scheduledAt }, "draft");
+      setPostId(id);
+    } catch (e) {
+      gooeyToast.error(t(errorMessage(e) ?? "Gagal menyimpan"));
+    } finally {
+      setKeeping(false);
+    }
+  }
+
+  async function draw(d: PosterDesign, request: string): Promise<PosterDesign | undefined> {
     const whole = d.mode === "ai";
-    if (`${d.idea}${whole ? request + d.headline : ""}`.trim().length < 3) return gooeyToast.error(t("Tulis dulu gambar apa yang mau dibuat"));
+    if (`${d.idea}${whole ? request + d.headline : ""}`.trim().length < 3) return void gooeyToast.error(t("Tulis dulu gambar apa yang mau dibuat"));
     setDrawing(true);
     try {
       const { badge, headline, subtitle, footer, color, logo, photo } = d;
       const points = d.points.map((p) => p.trim()).filter(Boolean);
       const poster = whole ? { prompt: request, badge, headline, subtitle, points, footer, color, logo, photo } : undefined;
       const url = await send("/api/posts/image", JSON.stringify({ idea: d.idea, poster }), true);
-      set(whole ? { image: url } : { background: url });
+      const made = whole ? { image: url, older: [d.image, ...(d.older ?? [])].filter((u) => !!u).slice(0, MAX_OLDER) as string[] } : { background: url };
+      set(made);
+      return { ...d, ...made };
     } catch (e) {
       gooeyToast.error(t(errorMessage(e) ?? "Gambar gagal dibuat"));
     } finally {
       setDrawing(false);
     }
+  }
+
+  async function redraw() {
+    const done = await draw(design, prompt);
+    if (done) await keep({ prompt, caption, hashtags }, done);
   }
 
   async function write(what: "all" | "caption") {
@@ -159,9 +189,11 @@ export function PostEditor({
     const next = { ...design, template, badge, headline, subtitle, points, footer, idea: draft.background };
     setDesign(next);
     if (!scheduledAt) setScheduledAt(nextSlot(draft.time));
+    let done: PosterDesign | undefined;
     // The AI picture holds the text, so new text needs a new picture. A template background
     // that is already there stays; it costs tokens to draw another.
-    if (poster && (ai || (!design.background && draft.background))) await draw(next, request);
+    if (poster && (ai || (!design.background && draft.background))) done = await draw(next, request);
+    await keep({ prompt: request, caption: draft.caption, hashtags: draft.hashtags }, done ?? next);
   }
 
   async function upload(files: FileList | null, onDone: (urls: string[]) => void, limit: number, background = false) {
@@ -189,18 +221,18 @@ export function PostEditor({
       try {
         const { id } = await savePost(
           {
-            id: initial?.id ?? null,
+            id: postId,
             prompt,
             caption,
             hashtags,
-            design: poster ? { ...design, points: design.points.map((p) => p.trim()).filter(Boolean) } : null,
+            design: poster ? cleaned(design) : null,
             photos,
             channelIds,
             scheduledAt,
           },
           how,
         );
-        gooeyToast.success(t({ draft: "Draft disimpan", schedule: "Postingan dijadwalkan", now: "Postingan sedang dikirim" }[how]));
+        gooeyToast.success(t({ draft: canPublish ? "Draft disimpan" : "Postingan disimpan", schedule: "Postingan dijadwalkan", now: "Postingan sedang dikirim" }[how]));
         router.push(how === "draft" ? `/posts/${id}` : "/posts");
         router.refresh();
       } catch (e) {
@@ -267,7 +299,7 @@ export function PostEditor({
   );
 
   const askAi = (
-    <SectionCard title="Buat dengan AI" description="Tulis permintaan Anda. AI menyiapkan gambar, caption, hashtag, dan saran jam posting. Semua bisa diubah.">
+    <SectionCard title="Buat dengan AI" description={canPublish ? "Tulis permintaan Anda. AI menyiapkan gambar, caption, hashtag, dan saran jam posting. Semua bisa diubah." : "Tulis permintaan Anda. AI menyiapkan gambar, caption, dan hashtag. Semua bisa diubah."}>
       <div className="space-y-3">
         <Label htmlFor="post-prompt" className="sr-only">{t("Permintaan")}</Label>
         <Textarea id="post-prompt" value={prompt} maxLength={2000} onChange={(e) => setPrompt(e.target.value)} placeholder={t("Contoh: buatkan saya postingan untuk pelamar kerja, posisi kasir, lokasi Surabaya")} className="min-h-24" />
@@ -307,10 +339,11 @@ export function PostEditor({
   );
   // The account chosen for each network, else any connected one, else the shop's name.
   const nameOf = (type: ChannelType) => (accounts.find((a) => a.type === type && channelIds.includes(a.id)) ?? accounts.find((a) => a.type === type))?.name;
+  const picture = poster && ai ? design.image : "";
   const preview = (
     <PostPreview
       design={started && poster && !ai ? design : null}
-      photos={poster && ai && design.image ? [design.image, ...photos] : photos}
+      photos={picture ? [picture, ...photos] : photos}
       caption={caption}
       hashtags={hashtags}
       brand={brand}
@@ -322,7 +355,10 @@ export function PostEditor({
   if (!started) {
     return (
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="min-w-0 space-y-4">{askAi}</div>
+        <div className="min-w-0 space-y-4">
+          {askAi}
+          {children}
+        </div>
         <div className="space-y-3 lg:sticky lg:top-4">{preview}</div>
       </div>
     );
@@ -361,10 +397,30 @@ export function PostEditor({
                     </div>
                   </details>
                   <div className="space-y-2">
-                    <Button type="button" variant="outline" disabled={busy} onClick={() => draw(design, prompt)}>
+                    <Button type="button" variant="outline" disabled={busy} onClick={redraw}>
                       {drawing ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
                       {t(drawing ? "Menggambar, bisa sampai 2 menit…" : design.image ? "Buat ulang gambar" : "Buat gambar")}
                     </Button>
+                    {!!design.older?.length && (
+                      <div className="space-y-1.5 pt-1">
+                        <p className="text-sm font-medium">{t("Gambar sebelumnya")}</p>
+                        <div className="flex flex-wrap gap-2">
+                          {design.older.map((url, i) => (
+                            <button
+                              key={url}
+                              type="button"
+                              disabled={busy}
+                              aria-label={t("Pakai gambar sebelumnya {n}", { n: i + 1 })}
+                              onClick={() => set({ image: url, older: [design.image, ...design.older!.filter((u) => u !== url)].filter((u) => !!u) as string[] })}
+                              className="w-16 overflow-hidden rounded-lg border border-border outline-none transition-colors hover:border-brand-blue focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element -- tenant upload */}
+                              <img src={url} alt="" loading="lazy" className="aspect-[4/5] w-full object-cover" />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                     <p className="text-xs text-muted-foreground">{t("Perubahan di sini baru terlihat setelah gambar dibuat ulang. Satu gambar AI memakai token jauh lebih banyak daripada teks.")}</p>
                   </div>
                 </>
@@ -382,7 +438,7 @@ export function PostEditor({
                   <Field label="Latar gambar" htmlFor="poster-idea">
                     <Textarea id="poster-idea" value={design.idea} maxLength={400} placeholder={t("mis. suasana toko yang rapi dan terang")} onChange={(e) => set({ idea: e.target.value })} />
                     <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => draw(design, prompt)}>
+                      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={redraw}>
                         {drawing ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
                         {t(drawing ? "Menggambar, bisa sampai 2 menit…" : design.background ? "Buat ulang latar" : "Buat latar AI")}
                       </Button>
@@ -523,19 +579,26 @@ export function PostEditor({
 
       <div className="space-y-3 lg:sticky lg:top-4">
         {preview}
-        {canPublish ? (
+        {/* A saved post has its download and copy buttons at the top of the page. */}
+        {!initial && (picture || hashtags.length > 0 || caption.trim()) && (
+          <div className="flex flex-wrap gap-2">
+            {picture && !busy && (
+              <a href={picture} download="postingan-1.jpg" className={buttonVariants({ variant: "outline", size: "sm" })}>
+                <Download className="size-3.5" /> {t("Unduh gambar")}
+              </a>
+            )}
+            <CopyCaption text={fullCaption(caption, hashtags)} />
+          </div>
+        )}
+        {canPublish && (
           <Button type="button" className="w-full" disabled={busy || channelIds.length === 0} onClick={() => save(later ? "schedule" : "now")}>
             {saving && mode !== "draft" ? <Loader2 className="size-4 animate-spin" /> : later ? <CalendarClock className="size-4" /> : <Send className="size-4" />}
             {t(later ? "Jadwalkan" : "Posting sekarang")}
           </Button>
-        ) : (
-          <p className="rounded-[16px] bg-blue-50 px-4 py-3 text-sm dark:bg-blue-500/10">
-            {t("Posting langsung ke Facebook dan Instagram masih menunggu izin Meta. Simpan dulu, lalu unduh gambar dan salin captionnya.")}
-          </p>
         )}
         <Button type="button" variant={canPublish ? "outline" : "default"} className="w-full" disabled={busy} onClick={() => save("draft")}>
           {saving && mode === "draft" ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-          {t(scheduled ? "Batalkan jadwal, simpan draft" : "Simpan draft")}
+          {t(scheduled ? "Batalkan jadwal, simpan draft" : canPublish ? "Simpan draft" : "Simpan")}
         </Button>
       </div>
     </div>
