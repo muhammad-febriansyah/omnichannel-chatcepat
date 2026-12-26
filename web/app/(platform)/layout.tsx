@@ -36,6 +36,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
       session={session}
       workspaceName={session.tenantName ?? undefined}
       stats={stats}
+      features={null}
       supportHref={supportLink(pub)}
       logoUrl={logoUrl}
       siteName={siteName}

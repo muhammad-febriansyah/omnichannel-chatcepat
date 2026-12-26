@@ -11,6 +11,7 @@ import { ownUpload, renderPoster } from "./post-images";
 import { metaPostingEnabled } from "./post-server";
 import { MAX_CAPTION, MAX_HASHTAGS, MAX_IMAGES, POST_TEMPLATES, fullCaption, type AiDraft, type PostInput } from "./posting";
 import { allowAttempt } from "./rate-limit";
+import { requireFeature } from "./entitlements";
 import { requireAbility } from "./rbac";
 import { requireSession } from "./session";
 import { deleteUpload } from "./uploads";
@@ -46,6 +47,7 @@ const postSchema = z.object({
 async function tenantSession() {
   const session = await requireSession();
   requireAbility(session, "broadcast.manage");
+  await requireFeature(session, "posts", "Postingan");
   if (!session.tenantId) throw userError("Tenant tidak ditemukan");
   return { session, tenantId: session.tenantId };
 }

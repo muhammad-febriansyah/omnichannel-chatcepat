@@ -40,8 +40,6 @@ export const shell: Record<string, string> = {
   "Konsol Platform": "Platform Console",
   "{n} channel aktif": "{n} active channels",
   "Belum ada channel aktif": "No active channels yet",
-  "Fitur paket {plan} — klik untuk upgrade": "{plan} plan feature — click to upgrade",
-  "{label} (terkunci, butuh paket {plan})": "{label} (locked, requires {plan} plan)",
   "Hubungi Admin": "Contact Admin",
   "Butuh bantuan?": "Need help?",
   "Chat dengan tim admin": "Chat with the admin team",
@@ -130,6 +128,7 @@ Object.assign(shell, {
   "Fitur {feature} terkunci": "{feature} feature locked",
   "{feature} tersedia mulai paket {plan}. Upgrade paket untuk membukanya.":
     "{feature} is available from the {plan} plan. Upgrade your plan to unlock it.",
+  "{feature} tidak termasuk paket Anda.": "{feature} is not included in your plan.",
   "Lihat Paket": "View Plans",
   "Masa trial Pro berakhir — fitur turun ke paket Basic, token AI bulanan berhenti.": "Your Pro trial has ended — features dropped to the Basic plan and monthly AI tokens stopped.",
   "Langganan berakhir — fitur turun ke paket Basic, token AI bulanan berhenti.": "Subscription ended — features dropped to the Basic plan and monthly AI tokens stopped.",

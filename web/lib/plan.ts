@@ -11,19 +11,6 @@ export const PLAN_LABEL: Record<TenantPlan, string> = {
   enterprise: "Enterprise",
 };
 
-// Tingkat paket (rendah → tinggi). Dipakai untuk gating fitur per-paket.
-export const PLAN_RANK: Record<TenantPlan, number> = {
-  basic: 0,
-  pro: 1,
-  business: 2,
-  enterprise: 3,
-};
-
-// True bila paket `current` memenuhi minimal `required`.
-export function planAllows(current: TenantPlan, required: TenantPlan): boolean {
-  return PLAN_RANK[current] >= PLAN_RANK[required];
-}
-
 // Kuota broadcast/bulan per paket (selaras entitlements; null = unlimited).
 export const PLAN_QUOTA: Record<TenantPlan, number | null> = {
   basic: 2000,

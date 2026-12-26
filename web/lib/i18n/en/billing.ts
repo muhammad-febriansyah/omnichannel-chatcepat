@@ -9,6 +9,7 @@ export const billing: Record<string, string> = {
   "{n} anggota tim": "{n} team members",
   "{n} dokumen pengetahuan": "{n} knowledge documents",
   "Broadcast {n} penerima / bulan": "Broadcast to {n} recipients / month",
+  "Khusus WhatsApp": "WhatsApp only",
   "Automation · {a}/{b} langkah flow": "Automation · {a}/{b} flow steps",
   "Paket aktif, saldo token AI, top-up, dan riwayat pembayaran.": "Active plan, AI token balance, top-ups, and payment history.",
   "Paket aktif": "Active plan",

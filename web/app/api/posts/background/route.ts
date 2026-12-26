@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { errorMessage } from "@/lib/action-error";
 import { enginePost } from "@/lib/engine-call";
+import { hasFeature } from "@/lib/entitlements";
 import { savePostImage } from "@/lib/post-images";
 import { allowAttempt } from "@/lib/rate-limit";
 import { can } from "@/lib/rbac";
@@ -16,7 +17,7 @@ const body = z.object({ idea: z.string().trim().min(3).max(400) });
 export async function POST(request: Request) {
   const session = await getSession();
   const tenantId = session?.tenantId;
-  if (!tenantId || !can(session, "broadcast.manage")) return Response.json({ error: "Tidak diizinkan" }, { status: 403 });
+  if (!tenantId || !can(session, "broadcast.manage") || !(await hasFeature(session, "posts"))) return Response.json({ error: "Tidak diizinkan" }, { status: 403 });
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Tulis ide latar dulu" }, { status: 400 });
   if (!allowAttempt(`post-image:${tenantId}`, 20, 3600_000)) {

@@ -1,13 +1,25 @@
 "use client";
 
 import { Infinity as InfinityIcon, Lock } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { NODE_META, PALETTE_GROUPS } from "@/components/app/flow-builder/meta";
-import { CHANNEL_KINDS, PLAN_FEATURES, fmtTokens, type PlanEntitlements } from "@/lib/plan-config";
+import { CHANNEL_KINDS, PLAN_FEATURES, fmtTokens, noSocial, whatsappOnly, type PlanEntitlements, type PlanLimitsConfig } from "@/lib/plan-config";
 import { cn } from "@/lib/utils";
+
+// One click: only WhatsApp accounts, or every type again. Limits already typed stay.
+const onlyWhatsApp = (c: PlanLimitsConfig["channels"]) => ({
+  wa_official: c.wa_official || null,
+  wa_unofficial: c.wa_unofficial || null,
+  instagram: 0,
+  facebook: 0,
+  telegram: 0,
+});
+const everyChannel = (c: PlanLimitsConfig["channels"]) =>
+  Object.fromEntries(CHANNEL_KINDS.map((k) => [k.value, c[k.value] || null])) as PlanLimitsConfig["channels"];
 
 const ALL_NODES = PALETTE_GROUPS.flatMap((g) => g.kinds);
 
@@ -70,7 +82,15 @@ export function PlanEntitlementsEditor({ value: v, onChange }: { value: PlanEnti
         </div>
       </Section>
 
-      <Section title="Channel" hint="Batas akun yang bisa dihubungkan. Kosong = tanpa batas. Contoh Paket Plus: maks 2 WhatsApp, 2 Instagram.">
+      <Section title="Channel" hint="Batas akun yang bisa dihubungkan. Kosong = tanpa batas, 0 = tidak termasuk paket. Contoh Paket Plus: maks 2 WhatsApp, 2 Instagram.">
+        <div className="mb-4 flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant={whatsappOnly(v.limits) ? "default" : "outline"} aria-pressed={whatsappOnly(v.limits)} onClick={() => setLimit({ channels: onlyWhatsApp(v.limits.channels) })}>
+            WhatsApp saja
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => setLimit({ channels: everyChannel(v.limits.channels) })}>
+            Semua jenis channel
+          </Button>
+        </div>
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-1.5">
             <Label htmlFor="maxChannels">Total semua channel</Label>
@@ -106,17 +126,20 @@ export function PlanEntitlementsEditor({ value: v, onChange }: { value: PlanEnti
         </div>
       </Section>
 
-      <Section title="Fitur">
+      <Section title="Fitur" hint="Menu fitur yang dimatikan tidak tampil di sidebar klien. Automation tetap tampil selama Broadcast aktif, karena broadcast dibuat di sana.">
         <div className="grid gap-2 sm:grid-cols-2">
-          {PLAN_FEATURES.filter((f) => !f.hidden).map((f) => (
+          {PLAN_FEATURES.filter((f) => !f.hidden).map((f) => {
+            const closed = (f.value === "comments" || f.value === "posts") && noSocial(v.limits);
+            return (
             <label key={f.value} className="flex items-center justify-between gap-3 rounded-xl border border-border px-3.5 py-2.5">
               <span className="min-w-0">
                 <span className="block text-sm font-medium">{f.label}</span>
-                <span className="block text-xs text-muted-foreground">{f.desc}</span>
+                <span className="block text-xs text-muted-foreground">{closed ? "Butuh Facebook atau Instagram di paket ini" : f.desc}</span>
               </span>
-              <Switch checked={v.features[f.value]} onCheckedChange={(x) => onChange({ ...v, features: { ...v.features, [f.value]: x } })} />
+              <Switch checked={v.features[f.value] && !closed} disabled={closed} onCheckedChange={(x) => onChange({ ...v, features: { ...v.features, [f.value]: x } })} />
             </label>
-          ))}
+            );
+          })}
         </div>
       </Section>
 

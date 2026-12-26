@@ -6,6 +6,7 @@ import { ChannelBadge } from "@/components/app/channel-icon";
 import { CommentReplyActions } from "@/components/app/comment-reply";
 import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-header";
+import { PlanLock } from "@/components/app/plan-lock";
 import { PostInfo } from "@/components/app/post-info";
 import { RealtimeRefresher } from "@/components/app/realtime-refresher";
 import { StatusPill } from "@/components/app/status-pill";
@@ -46,6 +47,9 @@ export default async function CommentsPage({ searchParams }: { searchParams: Pro
   const session = await requirePageAbility("conversation.view_assigned");
   const lang = await getLang();
   const t = makeT(lang);
+  if (!(await hasFeature(session, "comments"))) {
+    return <PlanLock title={t("Komentar")} feature={t("Komentar")} needs={["comments"]} description={t("Komentar pelanggan di postingan Facebook dan Instagram, dikelompokkan per postingan.")} />;
+  }
   const sp = await searchParams;
   const accounts = session.tenantId
     ? await db.query.channels.findMany({

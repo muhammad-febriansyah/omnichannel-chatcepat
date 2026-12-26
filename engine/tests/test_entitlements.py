@@ -51,3 +51,11 @@ def test_flow_with_step_outside_plan_is_blocked():
     assert not ent.flow_allowed(flow("keyword", "send_text", "ai_agent"))
     # broadcast_message is governed by the broadcast feature, not the step list
     assert ent.flow_allowed(flow("broadcast", "broadcast_message", "send_text"))
+
+
+def test_posts_need_facebook_or_instagram():
+    off = {"wa_official": None, "facebook": 0, "instagram": 0}
+    assert resolve("basic", None).features["posts"] is True
+    assert resolve("basic", {"limits": {"channels": off}}).features["posts"] is False
+    assert resolve("basic", {"limits": {"channels": off | {"instagram": 1}}}).features["posts"] is True
+    assert resolve("pro", {"feature_flags": {"posts": False}}).features["posts"] is False

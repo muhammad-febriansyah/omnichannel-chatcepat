@@ -1,4 +1,5 @@
 import "server-only";
+import { redirect } from "next/navigation";
 import { cache } from "react";
 import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
 import { db } from "./db";
@@ -7,7 +8,9 @@ import { PLAN_LABEL, type TenantPlan } from "./plan";
 import {
   CHANNEL_KINDS,
   channelLimitHit,
+  noSocial,
   nodeAllowed,
+  openFeatures,
   resolveEntitlements,
   type ChannelKind,
   type PlanEntitlements,
@@ -55,7 +58,13 @@ export const tenantEntitlements = cache(async (tenantId: string, tier: TenantPla
   }
   const ent = resolveEntitlements(tier, row ?? null);
   // An expired subscription keeps Basic features but gets no AI tokens.
-  return { ...ent, aiTokensMonthly: expired ? 0 : ent.aiTokensMonthly, planName: row?.name ?? PLAN_LABEL[tier] };
+  const hasSocial =
+    noSocial(ent.limits) &&
+    !!(await db.query.channels.findFirst({
+      where: and(eq(channels.tenantId, tenantId), inArray(channels.type, ["facebook", "instagram"])),
+      columns: { id: true },
+    }));
+  return { ...ent, features: openFeatures(ent, hasSocial), aiTokensMonthly: expired ? 0 : ent.aiTokensMonthly, planName: row?.name ?? PLAN_LABEL[tier] };
 });
 
 export async function sessionEntitlements(session: Session) {
@@ -66,6 +75,27 @@ export async function hasFeature(session: Session, feature: PlanFeature): Promis
   if (unlimited(session)) return true;
   if (!session.tenantId) return false;
   return (await sessionEntitlements(session)).features[feature];
+}
+
+/** Features that decide which menus show. null = all (platform admin). */
+export async function menuFeatures(session: Session): Promise<Record<PlanFeature, boolean> | null> {
+  if (unlimited(session) || !session.tenantId) return null;
+  return (await sessionEntitlements(session)).features;
+}
+
+/** Pages under a menu: without the feature, back to the menu page, which shows the lock. */
+export async function requirePageFeature(session: Session, menu: string, ...features: PlanFeature[]): Promise<void> {
+  const open = await menuFeatures(session);
+  if (open && !features.some((f) => open[f])) redirect(menu);
+}
+
+/** Cheapest plan on sale that has one of these features, for the locked screen. */
+export async function planWith(...features: PlanFeature[]): Promise<string | null> {
+  const rows = await db.query.plans.findMany({ where: eq(plans.isActive, true), orderBy: [asc(plans.sortOrder)] });
+  return rows.find((p) => {
+    const open = openFeatures(resolveEntitlements(p.tier as TenantPlan, p));
+    return features.some((f) => open[f]);
+  })?.name ?? null;
 }
 
 export async function requireFeature(session: Session, feature: PlanFeature, label: string): Promise<void> {
@@ -112,6 +142,7 @@ function assertChannelRoom(session: Session, limits: PlanLimitsConfig, counts: P
     throw new PlanLimitError(`Paket ${planLabel(session)} maksimal ${hit.max} channel. Upgrade untuk menambah channel.`);
   }
   const label = CHANNEL_KINDS.find((c) => c.value === type)?.label ?? type;
+  if (hit.max === 0) throw new PlanLimitError(`${label} tidak termasuk paket ${planLabel(session)}. Upgrade paket untuk memakainya.`);
   throw new PlanLimitError(`Paket ${planLabel(session)} maksimal ${hit.max} akun ${label}. Upgrade untuk menambah.`);
 }
 
@@ -124,6 +155,7 @@ export async function channelUsage(session: Session) {
     used: Object.values(counts).reduce((s, n) => s + n, 0),
     max: limits.maxChannels,
     locked: CHANNEL_KINDS.map((c) => c.value).filter((k) => channelLimitHit(limits, counts, k)),
+    excluded: CHANNEL_KINDS.map((c) => c.value).filter((k) => limits.channels[k] === 0),
   };
 }
 

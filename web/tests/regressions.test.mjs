@@ -909,6 +909,29 @@ test("channel limits lock at the plan total and per type", () => {
   assert.equal(channelLimitHit(TIER_DEFAULTS.enterprise.limits, { telegram: 99 }, "telegram"), null);
 });
 
+test("a WhatsApp-only plan hides the Facebook/Instagram menus, and only what is off", () => {
+  const { openFeatures, channelLimitHit, whatsappOnly, resolveEntitlements, TIER_DEFAULTS } = loadTS("lib/plan-config.ts");
+  const icon = new Proxy({}, { get: () => () => null });
+  const { navFor } = loadTS("lib/nav.ts", { "lucide-react": icon });
+  const menus = (features, role = "client") => navFor({ role, features, impersonating: role === "admin" }).flatMap((s) => s.items.map((i) => i.href));
+  // Plans saved before Komentar and Postingan existed keep both.
+  const old = resolveEntitlements("basic", { limits: { maxChannels: 2 }, featureFlags: { automation: false, broadcast: true }, flowNodes: null, aiTokensMonthly: 1 });
+  assert.deepEqual([old.features.comments, old.features.posts], [true, true]);
+  const limits = { ...old.limits, channels: { wa_official: null, wa_unofficial: 2, instagram: 0, facebook: 0, telegram: 0 } };
+  assert.equal(whatsappOnly(limits), true);
+  assert.equal(whatsappOnly(old.limits), false);
+  const waOnly = openFeatures({ ...old, limits });
+  const shown = menus(waOnly);
+  for (const h of ["/comments", "/posts", "/products", "/reports"]) assert.ok(!shown.includes(h), h);
+  for (const h of ["/dashboard", "/inbox", "/contacts", "/templates", "/channels", "/billing", "/flows"]) assert.ok(shown.includes(h), h);
+  assert.ok(!menus({ ...waOnly, broadcast: false }).includes("/flows"));
+  // An Instagram account from before the change: its comments stay reachable, new posts do not.
+  assert.deepEqual([openFeatures({ ...old, limits }, true).comments, openFeatures({ ...old, limits }, true).posts], [true, false]);
+  assert.ok(menus(TIER_DEFAULTS.pro.features).includes("/posts"));
+  assert.ok(menus(null, "admin").includes("/posts"));
+  assert.deepEqual(channelLimitHit(limits, { telegram: 1, wa_official: 1 }, "instagram"), { scope: "type", max: 0 });
+});
+
 test("linking an account updates the runtime trigger and the canvas, nothing else", () => {
   const { withTriggerAccount, accountFits } = loadTS("lib/flow-conflicts.ts");
   const def = {

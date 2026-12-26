@@ -2,20 +2,23 @@ import Link from "next/link";
 import { Lock, ArrowRight, Sparkles } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
 import { T } from "@/components/t";
+import { planWith } from "@/lib/entitlements";
+import type { PlanFeature } from "@/lib/plan-config";
 
 // Layar terkunci untuk fitur di luar paket tenant (lock sesuai pricing). Admin
 // platform tak pernah melihat ini (hasFeature bypass). Arahkan upgrade ke /billing.
-export function PlanLock({
+export async function PlanLock({
   title,
   feature,
-  requiredPlan = "Pro",
+  needs,
   description,
 }: {
   title: string;
   feature: string;
-  requiredPlan?: string;
+  needs: PlanFeature[]; // any of these opens the page
   description?: string;
 }) {
+  const plan = await planWith(...needs);
   return (
     <div className="p-6">
       <PageHeader
@@ -28,7 +31,11 @@ export function PlanLock({
         </span>
         <h2 className="text-lg font-bold text-foreground"><T vars={{ feature }}>{"Fitur {feature} terkunci"}</T></h2>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          <T vars={{ feature, plan: requiredPlan }}>{"{feature} tersedia mulai paket {plan}. Upgrade paket untuk membukanya."}</T>
+          {plan ? (
+            <T vars={{ feature, plan }}>{"{feature} tersedia mulai paket {plan}. Upgrade paket untuk membukanya."}</T>
+          ) : (
+            <T vars={{ feature }}>{"{feature} tidak termasuk paket Anda."}</T>
+          )}
         </p>
         <Link
           href="/billing"

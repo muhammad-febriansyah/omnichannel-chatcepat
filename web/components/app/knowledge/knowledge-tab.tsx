@@ -59,11 +59,13 @@ export async function KnowledgeTab({
   unanswered,
   docs,
   productCount,
+  catalog,
 }: {
   faqs: FaqRow[];
   unanswered: UnansweredRow[];
   docs: Doc[];
   productCount: number;
+  catalog: boolean; // the plan has Produk
 }) {
   const lang = await getLang();
   const t = makeT(lang);
@@ -71,7 +73,7 @@ export async function KnowledgeTab({
     { label: t("Tanya-jawab"), value: faqs.filter((f) => f.isActive).length, icon: MessageSquareText },
     { label: t("Belum terjawab"), value: unanswered.length, icon: CircleHelp, warn: unanswered.length > 0 },
     { label: t("Dokumen"), value: docs.length, icon: FileText },
-    { label: t("Produk aktif"), value: productCount, icon: Package },
+    ...(catalog ? [{ label: t("Produk aktif"), value: productCount, icon: Package }] : []),
   ];
 
   return (
@@ -221,17 +223,19 @@ export async function KnowledgeTab({
           )}
         </Section>
 
-        <Section icon={Package} title="Katalog produk" hint="AI mencari produk yang cocok dengan pertanyaan pelanggan dari seluruh katalog.">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/50 p-4">
-            <p className="text-sm">
-              <b>{productCount}</b> {t("produk aktif")}
-              {productCount === 0 && <span className="text-muted-foreground"> — {t("AI belum bisa menyebut produk & harga.")}</span>}
-            </p>
-            <ActionLink href="/products" size="sm" variant="outline">
-              <Package className="size-3.5" /> {t("Kelola produk")}
-            </ActionLink>
-          </div>
-        </Section>
+        {catalog && (
+          <Section icon={Package} title="Katalog produk" hint="AI mencari produk yang cocok dengan pertanyaan pelanggan dari seluruh katalog.">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/50 p-4">
+              <p className="text-sm">
+                <b>{productCount}</b> {t("produk aktif")}
+                {productCount === 0 && <span className="text-muted-foreground"> — {t("AI belum bisa menyebut produk & harga.")}</span>}
+              </p>
+              <ActionLink href="/products" size="sm" variant="outline">
+                <Package className="size-3.5" /> {t("Kelola produk")}
+              </ActionLink>
+            </div>
+          </Section>
+        )}
       </div>
     </div>
   );

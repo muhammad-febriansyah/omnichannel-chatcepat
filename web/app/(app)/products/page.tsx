@@ -40,7 +40,7 @@ export default async function ProductsPage() {
       <PlanLock
         title={t("Produk")}
         feature={t("Katalog Produk")}
-        requiredPlan="Pro"
+        needs={["catalog"]}
         description={t("Kelola katalog produk untuk dipakai AI & broadcast.")}
       />
     );

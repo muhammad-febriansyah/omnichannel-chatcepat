@@ -26,6 +26,7 @@ import { ConversationActions } from "@/components/app/conversation-actions";
 import { getConversation, getThread } from "@/lib/queries";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
+import { hasFeature } from "@/lib/entitlements";
 import { requireSession } from "@/lib/session";
 import { can } from "@/lib/rbac";
 import { CHANNEL_META, ChannelType, clock, dayKey, dayLabel, initials, statusLabel } from "@/lib/format";
@@ -102,6 +103,7 @@ export default async function ThreadPage({
   const meta = CHANNEL_META[channelType];
   const name = conv.contact?.name ?? conv.contact?.phone ?? t("Tanpa Nama");
 
+  const showComments = await hasFeature(session, "comments");
   const canAssign = can(session, "conversation.assign");
   let agents: { id: string; name: string }[] = [];
   if (canAssign && session.tenantId) {
@@ -254,9 +256,11 @@ export default async function ThreadPage({
                           {comment?.postId && conv.channel && (
                             <div className="mb-1 w-64 max-w-full rounded-lg bg-black/5 p-2 dark:bg-white/5">
                               <PostInfo tenantId={conv.tenantId} channelId={conv.channel.id} channelType={channelType} postId={comment.postId} showLink>
-                                <Link href={`/comments?post=${encodeURIComponent(comment.postId)}`} className="font-medium text-[#027eb5] hover:underline dark:text-[#53bdeb]">
-                                  {t("Semua komentar")}
-                                </Link>
+                                {showComments && (
+                                  <Link href={`/comments?post=${encodeURIComponent(comment.postId)}`} className="font-medium text-[#027eb5] hover:underline dark:text-[#53bdeb]">
+                                    {t("Semua komentar")}
+                                  </Link>
+                                )}
                               </PostInfo>
                             </div>
                           )}

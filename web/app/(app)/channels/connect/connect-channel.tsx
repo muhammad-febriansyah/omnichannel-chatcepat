@@ -110,7 +110,7 @@ const FIELDS: Record<
 
 type Props = {
   waUnofficialEnabled: boolean;
-  usage: { planName: string; used: number; max: number | null; locked: ChannelType[] } | null; // null = no limit
+  usage: { planName: string; used: number; max: number | null; locked: ChannelType[]; excluded: ChannelType[] } | null; // null = no limit
 };
 
 export function ConnectChannelForm(props: Props) {
@@ -124,13 +124,17 @@ export function ConnectChannelForm(props: Props) {
 function ConnectChannel({ waUnofficialEnabled, usage }: Props) {
   const params = useSearchParams();
   const tr = useT();
-  const types = waUnofficialEnabled ? TYPES : TYPES.filter((t) => t.value !== "wa_unofficial");
+  // Types outside the plan are left out, unless a link asked for one: then it explains why.
+  const asked = params.get("type");
+  const types = TYPES.filter(
+    (x) => (waUnofficialEnabled || x.value !== "wa_unofficial") && (x.value === asked || !usage?.excluded.includes(x.value)),
+  );
   const [type, setType] = useState<ChannelType>(() => {
-    const t = params.get("type");
-    if (types.some((x) => x.value === t)) return t as ChannelType;
+    if (types.some((x) => x.value === asked)) return asked as ChannelType;
     return types.find((x) => !usage?.locked.includes(x.value))?.value ?? "wa_official";
   });
   const isLocked = usage?.locked.includes(type) ?? false;
+  const isExcluded = usage?.excluded.includes(type) ?? false;
   const full = usage !== null && usage.max !== null && usage.used >= usage.max;
   // WA Official / Facebook / Instagram: login Meta (disarankan) atau input manual ID + token.
   const [waMode, setWaMode] = useState<"embedded" | "manual">("embedded");
@@ -321,9 +325,11 @@ function ConnectChannel({ waUnofficialEnabled, usage }: Props) {
                 <span className="grid size-12 place-items-center rounded-2xl bg-brand-blue/10 text-brand-blue">
                   <Lock className="size-6" />
                 </span>
-                <p className="font-semibold">{tr(full ? "Batas channel paket tercapai" : "Batas akun jenis ini tercapai")}</p>
+                <p className="font-semibold">{tr(isExcluded ? "Tidak termasuk paket Anda" : full ? "Batas channel paket tercapai" : "Batas akun jenis ini tercapai")}</p>
                 <p className="text-sm text-muted-foreground">
-                  {tr("Paket {plan} sudah penuh untuk pilihan ini. Upgrade paket, atau putuskan channel yang tidak dipakai.", { plan: usage?.planName ?? "" })}
+                  {isExcluded
+                    ? tr("Paket {plan} tidak mencakup {channel}. Upgrade paket untuk menghubungkannya.", { plan: usage?.planName ?? "", channel: tr(selectedType?.label ?? "") })
+                    : tr("Paket {plan} sudah penuh untuk pilihan ini. Upgrade paket, atau putuskan channel yang tidak dipakai.", { plan: usage?.planName ?? "" })}
                 </p>
                 <Link href="/billing" className={cn(buttonVariants({ size: "lg" }), "w-full")}>
                   {tr("Lihat Paket")}

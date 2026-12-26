@@ -13,7 +13,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import type { Session } from "@/lib/session";
-import type { ResolvedNavSection } from "@/lib/nav";
+import type { NavSection } from "@/lib/nav";
 import { MenuSearch } from "@/components/app/menu-search";
 import { NotificationSheet } from "@/components/app/notification-sheet";
 import { LanguageSwitcher } from "@/components/app/language-switcher";
@@ -28,7 +28,7 @@ export function Topbar({
   session: Session;
   onToggleSidebar?: () => void;
   tenants?: { id: string; name: string; slug: string }[];
-  navSections?: ResolvedNavSection[];
+  navSections?: NavSection[];
 }) {
   const router = useRouter();
   const t = useT();

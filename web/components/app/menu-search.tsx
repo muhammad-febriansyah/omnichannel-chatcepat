@@ -2,13 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, CornerDownLeft, Lock } from "lucide-react";
+import { Search, CornerDownLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { ResolvedNavSection } from "@/lib/nav";
+import type { NavSection } from "@/lib/nav";
 import { useT } from "@/components/i18n-provider";
 
 // ⌘K menu search: type to filter the menus this user can see, Enter to open.
-export function MenuSearch({ sections }: { sections: ResolvedNavSection[] }) {
+export function MenuSearch({ sections }: { sections: NavSection[] }) {
   const router = useRouter();
   const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -41,7 +41,7 @@ export function MenuSearch({ sections }: { sections: ResolvedNavSection[] }) {
     setOpen(false);
     setQuery("");
     inputRef.current?.blur();
-    router.push(it.locked ? "/billing" : it.href);
+    router.push(it.href);
   }
 
   return (
@@ -117,11 +117,7 @@ export function MenuSearch({ sections }: { sections: ResolvedNavSection[] }) {
                     <span className="block truncate font-medium text-foreground">{it.label}</span>
                     <span className="block truncate text-[11px] text-muted-foreground">{it.section}</span>
                   </span>
-                  {it.locked ? (
-                    <Lock className="size-3.5" />
-                  ) : (
-                    i === cursor && <CornerDownLeft className="size-3.5" />
-                  )}
+                  {i === cursor && <CornerDownLeft className="size-3.5" />}
                 </button>
               );
             })

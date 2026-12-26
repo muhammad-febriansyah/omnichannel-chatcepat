@@ -101,7 +101,7 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
       <PlanLock
         title={t("Otomasi")}
         feature={t("Otomasi (Flow Builder)")}
-        requiredPlan="Pro"
+        needs={["automation", "broadcast"]}
         description={t("Bangun chatbot alur otomatis untuk membalas pelanggan.")}
       />
     );
@@ -186,7 +186,7 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
       {tab === "template" && <FlowTemplatesGallery key={category ?? "all"} category={category} allowedNodes={await allowedFlowNodes(session)} />}
       {tab === "panduan" && <FlowGuide />}
       {tab === "pengaturan" && session.tenantId && (await replySettings(session.tenantId))}
-      {tab === "pengetahuan" && session.tenantId && <KnowledgeTab {...await loadKnowledgeOverview(session.tenantId)} />}
+      {tab === "pengetahuan" && session.tenantId && <KnowledgeTab {...await loadKnowledgeOverview(session.tenantId)} catalog={await hasFeature(session, "catalog")} />}
       {tab === "broadcast" && (
         <div className="space-y-4">
           <div className="flex items-start gap-3 rounded-[16px] bg-card p-4 text-sm">

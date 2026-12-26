@@ -3,6 +3,7 @@ import { I18nProvider } from "@/components/i18n-provider";
 import { getLang } from "@/lib/i18n/server";
 import { PlanExpiryBanner } from "@/components/app/plan-expiry-banner";
 import { requireSession } from "@/lib/session";
+import { menuFeatures } from "@/lib/entitlements";
 import { getSidebarStats } from "@/lib/sidebar-stats";
 import { getPublicWebSettings, getWebSettingsByTenant } from "@/lib/web-settings-server";
 import { supportLink } from "@/lib/web-settings";
@@ -10,7 +11,7 @@ import { listTenants } from "@/lib/actions";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await requireSession();
-  const stats = await getSidebarStats(session.tenantId);
+  const [stats, features] = await Promise.all([getSidebarStats(session.tenantId), menuFeatures(session)]);
   // Bantuan = tim platform, bukan kontak milik tenant.
   const pub = await getPublicWebSettings();
   let logoUrl: string | undefined;
@@ -32,6 +33,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       session={session}
       workspaceName={session.tenantName ?? undefined}
       stats={stats}
+      features={features}
       supportHref={supportLink(pub)}
       logoUrl={logoUrl}
       siteName={siteName}

@@ -88,6 +88,8 @@ Object.assign(channels, {
   "Upgrade untuk tambah channel": "Upgrade to add channels",
   "Terkunci": "Locked",
   "Batas channel paket tercapai": "Channel limit reached",
+  "Tidak termasuk paket Anda": "Not included in your plan",
+  "Paket {plan} tidak mencakup {channel}. Upgrade paket untuk menghubungkannya.": "The {plan} plan does not include {channel}. Upgrade your plan to connect it.",
   "Batas akun jenis ini tercapai": "Limit reached for this account type",
   "Paket {plan} sudah penuh untuk pilihan ini. Upgrade paket, atau putuskan channel yang tidak dipakai.": "Your {plan} plan has no room left for this option. Upgrade, or disconnect a channel you don't use.",
   "Sesi login Facebook sudah habis. Ulangi Login dengan Facebook.":

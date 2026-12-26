@@ -12,11 +12,13 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/components/i18n-provider";
 import type { Session } from "@/lib/session";
 import type { SidebarStats } from "@/lib/plan";
+import type { PlanFeature } from "@/lib/plan-config";
 
 export function AppShell({
   session,
   workspaceName,
   stats,
+  features,
   supportHref,
   logoUrl,
   siteName,
@@ -27,6 +29,7 @@ export function AppShell({
   session: Session;
   workspaceName?: string;
   stats: SidebarStats;
+  features: Record<PlanFeature, boolean> | null; // menus outside the plan are hidden; null = show all
   supportHref: string | null;
   logoUrl?: string;
   siteName?: string;
@@ -38,6 +41,7 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
   const t = useT();
+  const sections = navFor({ role: session.role, features, impersonating: !!session.impersonating });
 
   // Tutup drawer mobile saat pindah halaman (sinkron UI drawer ke perubahan route).
   useEffect(() => {
@@ -71,7 +75,7 @@ export function AppShell({
           mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
         )}
       >
-        <Sidebar workspaceName={workspaceName} collapsed={collapsed} role={session.role} stats={stats} supportHref={supportHref} logoUrl={logoUrl} siteName={siteName} impersonating={session.impersonating} />
+        <Sidebar workspaceName={workspaceName} collapsed={collapsed} role={session.role} sections={sections} stats={stats} supportHref={supportHref} logoUrl={logoUrl} siteName={siteName} impersonating={session.impersonating} />
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -95,7 +99,7 @@ export function AppShell({
           session={session}
           onToggleSidebar={toggle}
           tenants={tenants}
-          navSections={navFor({ role: session.role, plan: stats.plan, impersonating: !!session.impersonating })}
+          navSections={sections}
         />
         <main className="flex flex-1 flex-col overflow-y-auto">
           {banner}

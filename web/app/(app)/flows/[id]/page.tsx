@@ -6,7 +6,7 @@ import { triggerInfo } from "@/lib/flow-conflicts";
 import { listWaTemplates } from "@/lib/wa-templates";
 import type { BroadcastTemplateOpt } from "@/lib/broadcast-flow";
 import { loadAgents, loadDocs, loadPromos } from "@/lib/automation-data";
-import { allowedFlowNodes } from "@/lib/entitlements";
+import { allowedFlowNodes, requirePageFeature } from "@/lib/entitlements";
 import { requirePageAbility } from "@/lib/session";
 import { FlowBuilder } from "@/components/app/flow-builder/flow-builder";
 
@@ -34,6 +34,7 @@ export default async function FlowEditorPage({ params, searchParams }: { params:
   const { id } = await params;
   const { pemicu } = await searchParams;
   const session = await requirePageAbility("flow.manage");
+  await requirePageFeature(session, "/flows", "automation", "broadcast");
   if (!session.tenantId) notFound();
   const flow = await db.query.flows.findFirst({
     where: and(eq(flows.id, id), eq(flows.tenantId, session.tenantId)),

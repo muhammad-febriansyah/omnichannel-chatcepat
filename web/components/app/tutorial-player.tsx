@@ -9,7 +9,8 @@ import { TUTORIAL_CHAPTERS, TUTORIAL_POSTER, TUTORIAL_VIDEO, clock } from "@/lib
 import { cn } from "@/lib/utils";
 
 // The video next to its chapters: a chapter jumps the video, "Buka" goes to the page it explains.
-export function TutorialPlayer() {
+// open[i]: is the page of chapter i in this user's menu?
+export function TutorialPlayer({ open }: { open: boolean[] }) {
   const t = useT();
   const video = useRef<HTMLVideoElement>(null);
   const [active, setActive] = useState(-1);
@@ -53,9 +54,9 @@ export function TutorialPlayer() {
                 <span className="mt-0.5 block text-xs text-muted-foreground">{t(c.text)}</span>
               </span>
             </button>
-            <Link href={c.href} aria-label={t("Buka halaman {title}", { title: t(c.title) })} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+            {open[i] && <Link href={c.href} aria-label={t("Buka halaman {title}", { title: t(c.title) })} className={buttonVariants({ variant: "ghost", size: "sm" })}>
               {t("Buka")} <ArrowRight data-icon="inline-end" />
-            </Link>
+            </Link>}
           </li>
         ))}
       </ol>

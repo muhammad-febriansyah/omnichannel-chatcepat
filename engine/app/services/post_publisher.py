@@ -15,6 +15,7 @@ import sqlalchemy as sa
 
 from ..config import APP_BASE_URL, GATEWAY_URL, SERVICE_TOKEN
 from ..db import AsyncSessionLocal
+from ..repositories import entitlements
 
 log = logging.getLogger("engine.posts")
 
@@ -69,8 +70,13 @@ async def publish_next(client: httpx.AsyncClient) -> bool:
     async with AsyncSessionLocal() as session, session.begin():
         await session.execute(_ABANDONED, {"error": LOST})
         row = (await session.execute(_CLAIM)).first()
+        plan = await entitlements.for_tenant(session, row.tenant_id) if row else None
     if row is None:
         return False
+    # Scheduled before a downgrade: must not go out on a plan without posts.
+    if not plan.features["posts"]:
+        await _finish(row.id, "failed", error="Fitur Postingan tidak termasuk paket tenant ini")
+        return True
     try:
         res = await client.post(
             f"{GATEWAY_URL}/posts/publish",

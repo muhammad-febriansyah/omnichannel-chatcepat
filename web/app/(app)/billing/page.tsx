@@ -8,7 +8,7 @@ import { channels } from "@/lib/db/schema";
 import { listActivePlans, listOrders, startCheckout, startTopup } from "@/lib/billing-actions";
 import { sessionEntitlements } from "@/lib/entitlements";
 import { listTopupPacks, loadAiBalance } from "@/lib/ai-balance";
-import { CHANNEL_KINDS, PLAN_FEATURES, fmtLimit, fmtTokens, resolveEntitlements, type PlanEntitlements } from "@/lib/plan-config";
+import { CHANNEL_KINDS, PLAN_FEATURES, fmtLimit, fmtTokens, openFeatures, resolveEntitlements, whatsappOnly, type PlanEntitlements } from "@/lib/plan-config";
 import { featureLabel } from "@/lib/ai-admin-options";
 import { PALETTE_GROUPS } from "@/components/app/flow-builder/meta";
 import { settleOpenOrder } from "@/lib/payments";
@@ -32,16 +32,19 @@ const SOURCE_LABEL: Record<string, string> = { plan: "Kuota paket bulan ini", to
 
 // What a plan includes, generated from its entitlements (not hand-written bullets).
 function EntitlementList({ e, t }: { e: PlanEntitlements; t: TFn }) {
-  const perType = CHANNEL_KINDS.filter((c) => e.limits.channels[c.value] !== null);
+  const perType = CHANNEL_KINDS.filter((c) => e.limits.channels[c.value]);
+  const left = CHANNEL_KINDS.filter((c) => e.limits.channels[c.value] === 0);
+  const features = openFeatures(e);
   const nodes = e.flowNodes === null ? TOTAL_NODES : e.flowNodes.length;
   const rows: { ok: boolean; text: string }[] = [
     { ok: e.aiTokensMonthly > 0, text: e.aiTokensMonthly > 0 ? t("{n} token AI / bulan", { n: fmtTokens(e.aiTokensMonthly) }) : t("Tanpa token AI") },
     { ok: true, text: `${fmtLimit(e.limits.maxChannels)} channel${perType.length ? ` (${perType.map((c) => `${e.limits.channels[c.value]} ${c.label}`).join(", ")})` : ""}` },
+    ...(whatsappOnly(e.limits) ? [{ ok: true, text: t("Khusus WhatsApp") }] : left.map((c) => ({ ok: false, text: c.label }))),
     { ok: true, text: t("{n} anggota tim", { n: fmtLimit(e.limits.maxAgents) }) },
     { ok: true, text: t("{n} dokumen pengetahuan", { n: fmtLimit(e.limits.maxKbDocs) }) },
     { ok: e.features.broadcast, text: e.features.broadcast ? t("Broadcast {n} penerima / bulan", { n: fmtLimit(e.limits.broadcastPerMonth) }) : "Broadcast" },
     { ok: e.features.automation, text: e.features.automation ? t("Automation · {a}/{b} langkah flow", { a: nodes, b: TOTAL_NODES }) : "Automation" },
-    ...PLAN_FEATURES.filter((f) => !f.hidden && f.value !== "automation" && f.value !== "broadcast").map((f) => ({ ok: e.features[f.value], text: t(f.label) })),
+    ...PLAN_FEATURES.filter((f) => !f.hidden && f.value !== "automation" && f.value !== "broadcast").map((f) => ({ ok: features[f.value], text: t(f.label) })),
   ];
   return (
     <ul className="space-y-2 text-sm">
@@ -111,7 +114,7 @@ export default async function BillingPage() {
                 {CHANNEL_KINDS.map((c) => {
                   const used = channelCounts.find((x) => x.type === c.value)?.n ?? 0;
                   const max = current.limits.channels[c.value];
-                  if (!used && max === null) return null;
+                  if (!used && !max) return null;
                   return (
                     <li key={c.value} className="flex justify-between">
                       <span>{c.label}</span>

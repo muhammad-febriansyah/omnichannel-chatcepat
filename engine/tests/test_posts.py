@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.ai import registry
 from app.ai.llm import EchoProvider, set_provider, reset_provider
-from app.models import Base, Channel, SocialPost, SocialPostTarget, Tenant
+from app.models import Base, Channel, Plan, SocialPost, SocialPostTarget, Tenant
 from app.services import post_publisher
 from app.services.post_writer import WriterError, parse
 
@@ -160,3 +160,13 @@ async def test_refused_fails_and_unreachable_gateway_waits(posts_db):
     waiting = await _post(posts_db, minutes=-1)
     assert await _run(posts_db, down) == 3
     assert (await _state(posts_db, waiting)).status == "pending"
+
+
+@pytest.mark.asyncio
+async def test_scheduled_post_stops_on_a_plan_without_posts(posts_db):
+    target = await _post(posts_db, minutes=-1)
+    async with posts_db() as s, s.begin():
+        s.add(Plan(tier="pro", name="WA", slug="wa", limits={"channels": {"facebook": 0, "instagram": 0}}, feature_flags={}))
+    assert await _run(posts_db, lambda r: httpx.Response(200, json={"id": "p"})) == 0
+    got = await _state(posts_db, target)
+    assert got.status == "failed" and "paket" in got.error

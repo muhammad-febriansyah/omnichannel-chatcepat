@@ -5,10 +5,12 @@ import { ChannelBadge } from "@/components/app/channel-icon";
 import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-header";
 import { PostRefresher } from "@/components/app/posting/post-tools";
+import { PlanLock } from "@/components/app/plan-lock";
 import { PostThumb } from "@/components/app/post-thumb";
 import { StatusPill } from "@/components/app/status-pill";
 import { buttonVariants } from "@/components/ui/button";
 import { formatWib } from "@/lib/broadcast-flow";
+import { hasFeature } from "@/lib/entitlements";
 import { makeT } from "@/lib/i18n/core";
 import { getLang } from "@/lib/i18n/server";
 import { listPosts } from "@/lib/post-server";
@@ -29,6 +31,16 @@ const FILTERS: { value: PostState | ""; label: string }[] = [
 export default async function PostsPage({ searchParams }: { searchParams: Promise<{ status?: string | string[]; n?: string }> }) {
   const session = await requirePageAbility("broadcast.manage");
   const t = makeT(await getLang());
+  if (!(await hasFeature(session, "posts"))) {
+    return (
+      <PlanLock
+        title={t("Postingan")}
+        feature={t("Postingan")}
+        needs={["posts"]}
+        description={t("Buat poster dan caption untuk Facebook dan Instagram dari satu permintaan.")}
+      />
+    );
+  }
   const sp = await searchParams;
   const status = FILTERS.find((f) => f.value && f.value === sp.status)?.value ?? "";
   const limit = Math.min(1000, Math.max(PAGE, Math.floor(Number(sp.n)) || PAGE));

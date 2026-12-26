@@ -11,7 +11,7 @@ import { StatusPill } from "@/components/app/status-pill";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { createFlowForPost } from "@/lib/actions";
 import { formatWib } from "@/lib/broadcast-flow";
-import { hasFeature } from "@/lib/entitlements";
+import { hasFeature, requirePageFeature } from "@/lib/entitlements";
 import { makeT } from "@/lib/i18n/core";
 import { getLang } from "@/lib/i18n/server";
 import { getPostRow, metaPostingEnabled, postAccounts, productPhotos } from "@/lib/post-server";
@@ -24,6 +24,7 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export default async function PostPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await requirePageAbility("broadcast.manage");
+  await requirePageFeature(session, "/posts", "posts");
   const { id } = await params;
   const tenantId = session.tenantId;
   if (!tenantId || (id !== "new" && !UUID.test(id))) notFound();

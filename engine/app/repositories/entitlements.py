@@ -14,24 +14,24 @@ from dataclasses import dataclass
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-FEATURES = ("automation", "broadcast", "catalog", "reports", "multiNumber")
+FEATURES = ("automation", "broadcast", "catalog", "reports", "multiNumber", "comments", "posts")
 
 # Defaults per tier, used when a plan row has no value for a key (older rows).
 TIER_DEFAULTS: dict[str, dict] = {
     "basic": {
-        "features": {"automation": False, "broadcast": True, "catalog": False, "reports": False, "multiNumber": False},
+        "features": {"automation": False, "broadcast": True, "catalog": False, "reports": False, "multiNumber": False, "comments": True, "posts": True},
         "broadcast_per_month": 2000,
     },
     "pro": {
-        "features": {"automation": True, "broadcast": True, "catalog": True, "reports": True, "multiNumber": False},
+        "features": {"automation": True, "broadcast": True, "catalog": True, "reports": True, "multiNumber": False, "comments": True, "posts": True},
         "broadcast_per_month": 10_000,
     },
     "business": {
-        "features": {"automation": True, "broadcast": True, "catalog": True, "reports": True, "multiNumber": False},
+        "features": {"automation": True, "broadcast": True, "catalog": True, "reports": True, "multiNumber": False, "comments": True, "posts": True},
         "broadcast_per_month": 10_000,
     },
     "enterprise": {
-        "features": {"automation": True, "broadcast": True, "catalog": True, "reports": True, "multiNumber": True},
+        "features": {"automation": True, "broadcast": True, "catalog": True, "reports": True, "multiNumber": True, "comments": True, "posts": True},
         "broadcast_per_month": None,
     },
 }
@@ -76,6 +76,10 @@ def resolve(tier: str, row: dict | None) -> Entitlements:
     features = {
         f: flags[f] if isinstance(flags.get(f), bool) else base["features"][f] for f in FEATURES
     }
+    # Facebook and Instagram both at 0: nothing to post to (openFeatures in the web).
+    channels = limits.get("channels") or {}
+    if channels.get("facebook") == 0 and channels.get("instagram") == 0:
+        features["posts"] = False
     raw = limits.get("broadcastPerMonth", _MISSING)
     per_month = base["broadcast_per_month"] if raw is _MISSING else _limit(raw, base["broadcast_per_month"])
     nodes = row.get("flow_nodes")

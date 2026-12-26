@@ -13,7 +13,7 @@ export const CHANNEL_KINDS: { value: ChannelKind; label: string }[] = [
   { value: "telegram", label: "Telegram" },
 ];
 
-export type PlanFeature = "automation" | "broadcast" | "catalog" | "reports" | "multiNumber";
+export type PlanFeature = "automation" | "broadcast" | "catalog" | "reports" | "multiNumber" | "comments" | "posts";
 
 // hidden = not built yet: kept in stored flags, but not offered in the plan form or
 // listed on the billing page, so no plan sells something that does nothing.
@@ -22,6 +22,8 @@ export const PLAN_FEATURES: { value: PlanFeature; label: string; desc: string; h
   { value: "broadcast", label: "Broadcast", desc: "Kirim pesan massal ke kontak opt-in" },
   { value: "catalog", label: "Katalog Produk", desc: "Produk, harga, kirim katalog" },
   { value: "reports", label: "Laporan", desc: "Analitik percakapan & tim" },
+  { value: "comments", label: "Komentar", desc: "Komentar Facebook & Instagram per postingan" },
+  { value: "posts", label: "Postingan", desc: "Buat poster & caption dengan AI, jadwalkan ke Facebook & Instagram" },
   { value: "multiNumber", label: "Multi nomor per CS", desc: "Satu CS pegang banyak nomor", hidden: true },
 ];
 
@@ -31,6 +33,7 @@ export function channelLimitHit(
   counts: Partial<Record<ChannelKind, number>>,
   type: ChannelKind,
 ): { scope: "total" | "type"; max: number } | null {
+  if (limits.channels[type] === 0) return { scope: "type", max: 0 };
   const total = Object.values(counts).reduce((s, n) => s + n, 0);
   if (limits.maxChannels !== null && total >= limits.maxChannels) return { scope: "total", max: limits.maxChannels };
   const max = limits.channels[type];
@@ -65,25 +68,25 @@ const allChannels = (n: number | null): Record<ChannelKind, number | null> => ({
 export const TIER_DEFAULTS: Record<TenantPlan, PlanEntitlements> = {
   basic: {
     limits: { maxChannels: 2, channels: allChannels(null), maxAgents: 3, maxKbDocs: 10, broadcastPerMonth: 2000 },
-    features: { automation: false, broadcast: true, catalog: false, reports: false, multiNumber: false },
+    features: { automation: false, broadcast: true, catalog: false, reports: false, multiNumber: false, comments: true, posts: true },
     flowNodes: null,
     aiTokensMonthly: 100_000,
   },
   pro: {
     limits: { maxChannels: 5, channels: allChannels(null), maxAgents: 10, maxKbDocs: 100, broadcastPerMonth: 10_000 },
-    features: { automation: true, broadcast: true, catalog: true, reports: true, multiNumber: false },
+    features: { automation: true, broadcast: true, catalog: true, reports: true, multiNumber: false, comments: true, posts: true },
     flowNodes: null,
     aiTokensMonthly: 300_000,
   },
   business: {
     limits: { maxChannels: 5, channels: allChannels(null), maxAgents: 10, maxKbDocs: 100, broadcastPerMonth: 10_000 },
-    features: { automation: true, broadcast: true, catalog: true, reports: true, multiNumber: false },
+    features: { automation: true, broadcast: true, catalog: true, reports: true, multiNumber: false, comments: true, posts: true },
     flowNodes: null,
     aiTokensMonthly: 300_000,
   },
   enterprise: {
     limits: { maxChannels: null, channels: allChannels(null), maxAgents: null, maxKbDocs: null, broadcastPerMonth: null },
-    features: { automation: true, broadcast: true, catalog: true, reports: true, multiNumber: true },
+    features: { automation: true, broadcast: true, catalog: true, reports: true, multiNumber: true, comments: true, posts: true },
     flowNodes: null,
     aiTokensMonthly: 1_000_000,
   },
@@ -122,6 +125,21 @@ export function resolveEntitlements(
     flowNodes: Array.isArray(row.flowNodes) ? (row.flowNodes as unknown[]).map(String) : null,
     aiTokensMonthly: typeof row.aiTokensMonthly === "number" ? row.aiTokensMonthly : base.aiTokensMonthly,
   };
+}
+
+/** Facebook and Instagram are both left out of the plan (limit 0). */
+export const noSocial = (l: PlanLimitsConfig) => l.channels.facebook === 0 && l.channels.instagram === 0;
+
+/** Only WhatsApp accounts can be connected. */
+export const whatsappOnly = (l: PlanLimitsConfig) =>
+  noSocial(l) && l.channels.telegram === 0 && (l.channels.wa_official !== 0 || l.channels.wa_unofficial !== 0);
+
+/** Features that really work on the plan: Komentar and Postingan need Facebook or
+ *  Instagram. `hasSocial` = the tenant still has such an account from before; its
+ *  comments keep coming in, so Komentar stays open. */
+export function openFeatures(e: Pick<PlanEntitlements, "limits" | "features">, hasSocial = false): Record<PlanFeature, boolean> {
+  const closed = noSocial(e.limits);
+  return { ...e.features, comments: e.features.comments && (!closed || hasSocial), posts: e.features.posts && !closed };
 }
 
 export function nodeAllowed(flowNodes: string[] | null, kind: string): boolean {

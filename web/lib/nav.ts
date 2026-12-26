@@ -25,7 +25,7 @@ import {
   ImagePlus,
 } from "lucide-react";
 import { can, type Ability, type Role } from "@/lib/rbac";
-import { planAllows, type TenantPlan } from "@/lib/plan";
+import type { PlanFeature } from "@/lib/plan-config";
 
 export type NavItem = {
   href: string;
@@ -34,7 +34,7 @@ export type NavItem = {
   keywords?: string; // extra words for menu search
   dot?: boolean; // channel status dot
   ability?: Ability; // undefined = always visible
-  minPlan?: TenantPlan; // below this plan the item is shown locked (not hidden)
+  features?: PlanFeature[]; // hidden unless the plan has one of these
   tenantOnly?: boolean; // hidden for the platform admin (e.g. subscription)
   hideForClient?: boolean; // hidden for clients; admin (impersonating) still sees it
 };
@@ -48,8 +48,8 @@ export const TENANT_SECTIONS: NavSection[] = [
     items: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, ability: "report.view", keywords: "beranda statistik" },
       { href: "/inbox", label: "Inbox", icon: Inbox, ability: "conversation.view_assigned", keywords: "chat percakapan pesan" },
-      { href: "/comments", label: "Komentar", icon: MessageCircle, ability: "conversation.view_assigned", keywords: "postingan facebook instagram balas komentar post" },
-      { href: "/posts", label: "Postingan", icon: ImagePlus, ability: "broadcast.manage", keywords: "buat posting facebook instagram poster caption jadwal konten lowongan promo" },
+      { href: "/comments", label: "Komentar", icon: MessageCircle, ability: "conversation.view_assigned", features: ["comments"], keywords: "postingan facebook instagram balas komentar post" },
+      { href: "/posts", label: "Postingan", icon: ImagePlus, ability: "broadcast.manage", features: ["posts"], keywords: "buat posting facebook instagram poster caption jadwal konten lowongan promo" },
       { href: "/tutorial", label: "Tutorial", icon: CirclePlay, keywords: "video panduan bantuan cara pakai belajar" },
     ],
   },
@@ -64,13 +64,13 @@ export const TENANT_SECTIONS: NavSection[] = [
   {
     id: "sales",
     title: "Penjualan",
-    items: [{ href: "/products", label: "Produk", icon: Package, ability: "product.manage", keywords: "katalog harga" }],
+    items: [{ href: "/products", label: "Produk", icon: Package, ability: "product.manage", features: ["catalog"], keywords: "katalog harga" }],
   },
   {
     id: "automation",
     title: "Otomasi & Marketing",
     items: [
-      { href: "/flows", label: "Automation", icon: Workflow, ability: "flow.manage", keywords: "flow bot alur chatbot menu knowledge promo broadcast blast kampanye" },
+      { href: "/flows", label: "Automation", icon: Workflow, ability: "flow.manage", features: ["automation", "broadcast"], keywords: "flow bot alur chatbot menu knowledge promo broadcast blast kampanye" },
       // AI is configured inside the flow AI Agent step; this page stays for the platform admin only.
       { href: "/ai-agent", label: "Asisten AI", icon: Sparkles, ability: "knowledge.manage", hideForClient: true, keywords: "ai agent bot prompt persona customer service cs sales gaya bahasa" },
       { href: "/templates", label: "Template Pesan", icon: FileText, ability: "broadcast.manage", keywords: "hsm balasan cepat" },
@@ -81,9 +81,7 @@ export const TENANT_SECTIONS: NavSection[] = [
   {
     id: "analytics",
     title: "Analitik",
-    // Sold as the "Laporan" plan feature: visible to clients, the page shows a plan
-    // lock when their plan does not include it.
-    items: [{ href: "/reports", label: "Laporan", icon: BarChart3, ability: "report.view" }],
+    items: [{ href: "/reports", label: "Laporan", icon: BarChart3, ability: "report.view", features: ["reports"] }],
   },
   {
     id: "settings",
@@ -117,19 +115,16 @@ export const PLATFORM_SECTIONS: NavSection[] = [
   },
 ];
 
-export type ResolvedNavItem = NavItem & { locked: boolean };
-export type ResolvedNavSection = { id: string; title: string; items: ResolvedNavItem[] };
-
-// Sections visible to this user: role filter (hide) then plan lock (shown, locked).
+// Sections visible to this user: only menus their role and their plan include.
 export function navFor({
   role,
-  plan,
+  features,
   impersonating,
 }: {
   role: Role;
-  plan: TenantPlan;
+  features: Record<PlanFeature, boolean> | null; // null = no plan applies
   impersonating: boolean;
-}): ResolvedNavSection[] {
+}): NavSection[] {
   const isPlatformAdmin = role === "admin";
   // Platform admin sees only the console; tenant menus appear while impersonating.
   const base = isPlatformAdmin && !impersonating ? PLATFORM_SECTIONS : TENANT_SECTIONS;
@@ -140,13 +135,13 @@ export function navFor({
         .filter((it) => !it.ability || can({ role }, it.ability))
         .filter((it) => !(isPlatformAdmin && it.tenantOnly))
         .filter((it) => !(it.hideForClient && !isPlatformAdmin))
-        .map((it) => ({ ...it, locked: !isPlatformAdmin && it.minPlan ? !planAllows(plan, it.minPlan) : false })),
+        .filter((it) => isPlatformAdmin || !features || !it.features || it.features.some((f) => features[f])),
     }))
     .filter((sec) => sec.items.length > 0);
 }
 
 // Longest prefix match, so /settings isn't active on /settings/users.
-export function activeHref(sections: ResolvedNavSection[], pathname: string): string {
+export function activeHref(sections: NavSection[], pathname: string): string {
   return sections
     .flatMap((s) => s.items.map((it) => it.href))
     .filter((href) => pathname === href || pathname.startsWith(href + "/"))

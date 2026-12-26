@@ -62,7 +62,7 @@ export default async function ReportsPage() {
       <PlanLock
         title={t("Laporan")}
         feature={t("Laporan")}
-        requiredPlan="Pro"
+        needs={["reports"]}
         description={t("Analitik percakapan, kontak, dan pesan terkirim.")}
       />
     );

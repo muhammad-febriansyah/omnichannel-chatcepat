@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { usePathname } from "next/navigation";
-import { LifeBuoy, MessageCircle, LogOut, Lock, ChevronDown, Building2, ShieldCheck } from "lucide-react";
+import { LifeBuoy, MessageCircle, LogOut, ChevronDown, Building2, ShieldCheck } from "lucide-react";
 import { logout } from "@/lib/actions";
 import { cn } from "@/lib/utils";
 import { type Role } from "@/lib/rbac";
 import { PLAN_LABEL, type SidebarStats } from "@/lib/plan";
-import { navFor, activeHref as findActive } from "@/lib/nav";
+import { activeHref as findActive, type NavSection } from "@/lib/nav";
 import { BrandLogo } from "@/components/app/brand-logo";
 import { useT } from "@/components/i18n-provider";
 
@@ -27,6 +27,7 @@ export function Sidebar({
   workspaceName,
   collapsed = false,
   role,
+  sections,
   stats,
   supportHref,
   logoUrl,
@@ -36,6 +37,7 @@ export function Sidebar({
   workspaceName?: string;
   collapsed?: boolean;
   role: Role;
+  sections: NavSection[];
   stats: SidebarStats;
   supportHref: string | null;
   logoUrl?: string;
@@ -45,7 +47,6 @@ export function Sidebar({
   const pathname = usePathname();
   const t = useT();
   const isPlatformAdmin = role === "admin";
-  const sections = navFor({ role, plan: stats.plan, impersonating });
   const active = findActive(sections, pathname);
   const showPlatformCard = isPlatformAdmin && !impersonating;
 
@@ -138,25 +139,6 @@ export function Sidebar({
                 <div className="flex flex-col gap-0.5">
                   {sec.items.map((it) => {
                     const Icon = it.icon;
-                    if (it.locked) {
-                      const plan = PLAN_LABEL[it.minPlan!];
-                      return (
-                        <Link
-                          key={it.href}
-                          href="/billing"
-                          title={t("Fitur paket {plan} — klik untuk upgrade", { plan })}
-                          aria-label={t("{label} (terkunci, butuh paket {plan})", { label: t(it.label), plan })}
-                          className={cn(
-                            "relative flex items-center rounded-full text-[13.5px] font-medium text-muted-foreground/50 transition-colors hover:bg-muted hover:text-muted-foreground",
-                            collapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2",
-                          )}
-                        >
-                          <Icon className="size-[18px] shrink-0" strokeWidth={1.8} />
-                          {!collapsed && <span className="flex-1 truncate">{t(it.label)}</span>}
-                          <Lock className={cn("size-3.5 shrink-0", collapsed && "absolute right-1.5 top-1.5")} />
-                        </Link>
-                      );
-                    }
                     const isActive = it.href === active;
                     return (
                       <Link
