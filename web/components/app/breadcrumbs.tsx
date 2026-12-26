@@ -12,6 +12,7 @@ const LABELS: Record<string, string> = {
   tutorial: "Tutorial",
   inbox: "Inbox",
   comments: "Komentar",
+  posts: "Postingan",
   contacts: "Kontak",
   broadcasts: "Broadcast",
   templates: "Template Pesan",

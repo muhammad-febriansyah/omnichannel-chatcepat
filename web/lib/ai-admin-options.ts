@@ -1,12 +1,22 @@
 // AI features the superadmin maps to a model (client-safe). Keys match the engine
 // (engine/app/ai/registry.py FEATURES, ai_usage.feature).
 
-export type AiFeatureKey = "flow_reply" | "simulator" | "embedding";
+export type AiFeatureKey = "flow_reply" | "simulator" | "embedding" | "post_writer" | "post_image";
 
-export const AI_FEATURES: { value: AiFeatureKey; label: string; desc: string; purpose: "chat" | "embedding" }[] = [
+export const MODEL_PURPOSES = [
+  { value: "chat", label: "Chat (balasan)" },
+  { value: "embedding", label: "Embedding (pencarian)" },
+  { value: "image", label: "Gambar" },
+] as const;
+
+export type ModelPurpose = (typeof MODEL_PURPOSES)[number]["value"];
+
+export const AI_FEATURES: { value: AiFeatureKey; label: string; desc: string; purpose: ModelPurpose }[] = [
   { value: "flow_reply", label: "Balasan AI di flow", desc: "Node AI Agent membalas pelanggan (WA, IG, FB, Telegram)", purpose: "chat" },
   { value: "simulator", label: "Uji AI (simulator)", desc: "Tab Uji AI di node & bandingkan gaya", purpose: "chat" },
   { value: "embedding", label: "Pencarian pengetahuan", desc: "Indeks dokumen & cari jawaban yang relevan (embedding)", purpose: "embedding" },
+  { value: "post_writer", label: "Teks Postingan", desc: "Halaman Postingan: teks poster, caption, hashtag, dan saran jam", purpose: "chat" },
+  { value: "post_image", label: "Gambar Postingan", desc: "Halaman Postingan: latar poster (perlu provider OpenAI)", purpose: "image" },
 ];
 
 export const PROVIDER_KINDS: { value: "anthropic" | "openai" | "openai_compatible"; label: string; hint: string }[] = [

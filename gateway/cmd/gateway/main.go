@@ -143,6 +143,7 @@ func main() {
 		SocialAPI:     social.NewAPI(socialService, socialCfg),
 		Profiles:      channels.NewProfileFetcher(),
 		Media:         media,
+		Posts:         channels.NewPostPublisher(),
 		ServiceToken:  env("SERVICE_TOKEN", ""),
 		DevAPI:        env("APP_ENV", "") == "development",
 	}

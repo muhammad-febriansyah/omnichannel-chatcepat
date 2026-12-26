@@ -37,6 +37,16 @@ class ChatResult:
     output_tokens: int
 
 
+IMAGE_TOKENS = 1600  # charged when the provider reports no usage
+
+
+@dataclass
+class ImageResult:
+    b64: str
+    input_tokens: int
+    output_tokens: int
+
+
 def estimate_tokens(text: str) -> int:
     """Rough token count (~4 chars/token) for providers that report no usage."""
     return max(1, len(text or "") // 4)
@@ -167,6 +177,18 @@ class OpenAIProvider:
         usage = getattr(resp, "usage", None)
         tokens = int(getattr(usage, "total_tokens", 0) or 0) or estimate_tokens(text)
         return resp.data[0].embedding, tokens
+
+    async def image(self, prompt: str, model: str) -> ImageResult:
+        """One vertical picture (base64 JPEG)."""
+        resp = await self.client.images.generate(
+            model=model, prompt=prompt, size="1024x1536", quality="medium", output_format="jpeg", timeout=150
+        )
+        usage = getattr(resp, "usage", None)
+        return ImageResult(
+            b64=resp.data[0].b64_json or "",
+            input_tokens=int(getattr(usage, "input_tokens", 0) or 0),
+            output_tokens=int(getattr(usage, "output_tokens", 0) or 0) or IMAGE_TOKENS,
+        )
 
 
 _provider: LLMProvider | None = None

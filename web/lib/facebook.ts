@@ -39,6 +39,9 @@ const SCOPES: Record<"facebook" | "instagram", string> = {
     "pages_show_list,pages_manage_metadata,pages_read_engagement,instagram_basic,instagram_manage_messages,instagram_manage_comments,pages_messaging",
 };
 
+// Publishing posts; asked for only once Meta approved them (META_POSTING=1).
+const POSTING_SCOPE = { facebook: ",pages_manage_posts", instagram: ",instagram_content_publish" };
+
 export type MetaPlatform = "facebook" | "instagram";
 
 export interface FbPage {
@@ -152,7 +155,7 @@ export function authDialogUrl(state: string, platform: MetaPlatform): string {
   // without one, fall back to the classic scope list.
   const configId = loginConfigId(platform);
   if (configId) u.searchParams.set("config_id", configId);
-  else u.searchParams.set("scope", SCOPES[platform]);
+  else u.searchParams.set("scope", SCOPES[platform] + (process.env.META_POSTING === "1" ? POSTING_SCOPE[platform] : ""));
   u.searchParams.set("response_type", "code");
   return u.toString();
 }

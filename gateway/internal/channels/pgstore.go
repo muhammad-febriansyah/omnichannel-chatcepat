@@ -45,16 +45,18 @@ func scanInfo(tenantID, chType string, credsRaw []byte) (ChannelInfo, error) {
 }
 
 func (s *PgChannelStore) Lookup(ctx context.Context, channelID string) (ChannelInfo, error) {
-	var tenantID, chType string
+	var tenantID, chType, externalID string
 	var credsRaw []byte
 	err := s.pool.QueryRow(ctx,
-		`SELECT tenant_id::text, type::text, credentials FROM channels WHERE id = $1`,
+		`SELECT tenant_id::text, type::text, credentials, coalesce(external_id, '') FROM channels WHERE id = $1`,
 		channelID,
-	).Scan(&tenantID, &chType, &credsRaw)
+	).Scan(&tenantID, &chType, &credsRaw, &externalID)
 	if err != nil {
 		return ChannelInfo{}, fmt.Errorf("channel %s: %w", channelID, err)
 	}
-	return scanInfo(tenantID, chType, credsRaw)
+	info, err := scanInfo(tenantID, chType, credsRaw)
+	info.ExternalID = externalID
+	return info, err
 }
 
 func (s *PgChannelStore) LookupByExternal(ctx context.Context, t contracts.ChannelType, externalID string) (string, ChannelInfo, error) {

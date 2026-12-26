@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 
 from ..db import AsyncSessionLocal
 from ..repositories import broadcasts
+from . import post_worker
 from ..services.broadcast import dispatch, run_broadcast
 
 log = logging.getLogger("engine.broadcast.worker")
@@ -53,9 +54,13 @@ async def run() -> None:
         await asyncio.sleep(POLL_INTERVAL_S)
 
 
+async def run_all() -> None:
+    await asyncio.gather(run(), post_worker.run())
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
-    asyncio.run(run())
+    asyncio.run(run_all())
 
 
 if __name__ == "__main__":

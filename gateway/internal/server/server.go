@@ -35,6 +35,8 @@ type Server struct {
 	Media *channels.MetaMedia
 	// Status saves a channel's connection status (nil = skip).
 	Status channels.ChannelStatusSink
+	// Posts publishes Facebook/Instagram posts (nil = off).
+	Posts *channels.PostPublisher
 	// ServiceToken protects the endpoints only our own web app calls (X-Service-Token).
 	ServiceToken string
 	// DevAPI opens /api/ without the token, for the local /omnichannel test console.
@@ -64,6 +66,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("/webhooks/meta/fb", s.handleMessenger)                         // Facebook Messenger
 	mux.HandleFunc("/webhooks/telegram/", s.handleTelegram)                        // /webhooks/telegram/{channel_id}
 	mux.Handle("/channels/", s.internalOnly(http.HandlerFunc(s.handleChannelOps))) // connect-unofficial (QR)
+	mux.Handle("/posts/publish", s.internalOnly(http.HandlerFunc(s.handlePublishPost)))
 	if s.WS != nil {
 		mux.Handle("/ws", s.WS)
 	}

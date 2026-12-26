@@ -12,6 +12,7 @@ import { knowledge } from "./en/knowledge";
 import { billing } from "./en/billing";
 import { settings } from "./en/settings";
 import { ai } from "./en/ai";
+import { posts } from "./en/posts";
 import { tutorial } from "./en/tutorial";
 
 export const EN: Record<string, string> = {
@@ -29,4 +30,5 @@ export const EN: Record<string, string> = {
   ...settings,
   ...ai,
   ...tutorial,
+  ...posts,
 };

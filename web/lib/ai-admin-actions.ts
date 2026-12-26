@@ -100,7 +100,7 @@ const modelSchema = z.object({
   providerId: z.string().uuid("Pilih provider"),
   model: z.string().trim().min(1, "ID model wajib diisi").max(120),
   label: z.string().trim().min(1, "Nama tampilan wajib diisi").max(80),
-  purpose: z.enum(["chat", "embedding"]),
+  purpose: z.enum(["chat", "embedding", "image"]),
   inputMultiplier: z.number().min(0, "Pengali tidak boleh negatif").max(1000),
   outputMultiplier: z.number().min(0, "Pengali tidak boleh negatif").max(1000),
   isActive: z.boolean(),
@@ -147,7 +147,7 @@ export async function setFeature(feature: AiFeatureKey, modelId: string | null, 
     const m = await db.query.aiModels.findFirst({ where: eq(aiModels.id, modelId), columns: { purpose: true } });
     if (!m) throw userError("Model tidak ditemukan");
     const want = AI_FEATURES.find((f) => f.value === feature)!.purpose;
-    if (m.purpose !== want) throw userError(want === "embedding" ? "Pilih model embedding" : "Pilih model chat");
+    if (m.purpose !== want) throw userError({ chat: "Pilih model chat", embedding: "Pilih model embedding", image: "Pilih model gambar" }[want]);
   }
   await db
     .insert(aiFeatures)

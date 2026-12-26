@@ -23,6 +23,7 @@ from .plan import Plan
 from .order import Order
 from .product import Product
 from .social import SocialAccount, SocialActivityLog, SocialJob
+from .social_post import SocialPost, SocialPostTarget
 from .email_notification import EmailNotification
 from .ai_agent import AiAgent, AiAgentKnowledge, Promo
 from .referral import (
@@ -59,6 +60,8 @@ __all__ = [
     "SocialAccount",
     "SocialJob",
     "SocialActivityLog",
+    "SocialPost",
+    "SocialPostTarget",
     "EmailNotification",
     "AiAgent",
     "AiAgentKnowledge",

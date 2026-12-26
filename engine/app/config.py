@@ -31,6 +31,9 @@ NOTIFICATION_WORKER_INTERVAL_S = int(
     os.environ.get("NOTIFICATION_WORKER_INTERVAL_SECONDS", "3600")
 )
 
+# Gateway internal API (publishing Facebook/Instagram posts).
+GATEWAY_URL = os.environ.get("GATEWAY_URL", "http://localhost:8080").rstrip("/")
+
 # Redis Streams (09-api-contracts)
 STREAM_INBOUND = "message.inbound"
 STREAM_OUTBOUND = "message.outbound"
@@ -56,6 +59,10 @@ LLM_MODEL = os.environ.get("LLM_MODEL", "claude-opus-4-8")
 LLM_MAX_TOKENS = int(os.environ.get("LLM_MAX_TOKENS", "1024"))
 OPENAI_CHAT_MODEL = os.environ.get("OPENAI_CHAT_MODEL", "gpt-4o-mini")
 EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL", "text-embedding-3-small")
+# Poster backgrounds (Postingan). Used when the superadmin set no image model. A picture
+# costs far more per token than a chat reply, so tenants pay a multiple of its tokens.
+OPENAI_IMAGE_MODEL = os.environ.get("OPENAI_IMAGE_MODEL", "gpt-image-2")
+IMAGE_TOKEN_MULTIPLIER = float(os.environ.get("IMAGE_TOKEN_MULTIPLIER", "10"))
 EMBEDDING_DIM = 1536
 RAG_TOP_K = 5
 # Memori AI: jumlah pesan terakhir yang dikirim sebagai konteks percakapan (06).

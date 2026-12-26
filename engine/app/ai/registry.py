@@ -13,11 +13,18 @@ from dataclasses import dataclass
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..config import EMBEDDING_MODEL, LLM_MODEL, LLM_PROVIDER, OPENAI_CHAT_MODEL
+from ..config import (
+    EMBEDDING_MODEL,
+    IMAGE_TOKEN_MULTIPLIER,
+    LLM_MODEL,
+    LLM_PROVIDER,
+    OPENAI_CHAT_MODEL,
+    OPENAI_IMAGE_MODEL,
+)
 from . import secrets
 from .llm import AnthropicProvider, LLMProvider, OpenAIProvider, get_provider
 
-FEATURES = ("flow_reply", "simulator", "embedding")
+FEATURES = ("flow_reply", "simulator", "embedding", "post_writer", "post_image")
 _TTL = 30.0  # seconds; superadmin changes apply within half a minute
 
 
@@ -55,6 +62,10 @@ def _env_fallback(feature: str) -> Resolved | None:
     if provider is None or not getattr(provider, "enabled", False):
         return None
     name = (LLM_PROVIDER or "").lower()
+    if feature == "post_image":
+        if not hasattr(provider, "image"):
+            return None
+        return Resolved(provider, OPENAI_IMAGE_MODEL, IMAGE_TOKEN_MULTIPLIER, IMAGE_TOKEN_MULTIPLIER)
     if feature == "embedding":
         model = EMBEDDING_MODEL
     else:

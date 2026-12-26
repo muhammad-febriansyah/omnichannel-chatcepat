@@ -31,7 +31,7 @@ import {
   type PackInput,
   type ProviderInput,
 } from "@/lib/ai-admin-actions";
-import { AI_FEATURES, PROVIDER_KINDS, featureLabel, sampleCost, type AiFeatureKey } from "@/lib/ai-admin-options";
+import { AI_FEATURES, MODEL_PURPOSES, PROVIDER_KINDS, featureLabel, sampleCost, type AiFeatureKey, type ModelPurpose } from "@/lib/ai-admin-options";
 import { fmtTokens } from "@/lib/plan-config";
 
 export type AiAdminData = {
@@ -41,7 +41,7 @@ export type AiAdminData = {
     providerId: string;
     model: string;
     label: string;
-    purpose: "chat" | "embedding";
+    purpose: ModelPurpose;
     inputMultiplier: number;
     outputMultiplier: number;
     isActive: boolean;
@@ -249,7 +249,7 @@ function ModelsCard({ data }: { data: AiAdminData }) {
     {
       accessorKey: "purpose",
       header: "Jenis",
-      cell: ({ row }) => <Badge variant="outline">{row.original.purpose === "chat" ? "Chat" : "Embedding"}</Badge>,
+      cell: ({ row }) => <Badge variant="outline">{{ chat: "Chat", embedding: "Embedding", image: "Gambar" }[row.original.purpose]}</Badge>,
     },
     {
       id: "potongan",
@@ -331,10 +331,7 @@ function ModelsCard({ data }: { data: AiAdminData }) {
                   <SimpleSelect
                     value={edit.v.purpose}
                     onChange={(x) => setEdit({ ...edit, v: { ...edit.v, purpose: x as ModelInput["purpose"] } })}
-                    options={[
-                      { value: "chat", label: "Chat (balasan)" },
-                      { value: "embedding", label: "Embedding (pencarian)" },
-                    ]}
+                    options={[...MODEL_PURPOSES]}
                   />
                 </Field>
               </div>

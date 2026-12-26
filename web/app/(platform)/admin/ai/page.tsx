@@ -8,6 +8,7 @@ import { requireSession } from "@/lib/session";
 import { decryptCreds } from "@/lib/channel-crypto";
 import { PageHeader } from "@/components/app/page-header";
 import { AiAdminPanel, type AiAdminData } from "@/components/app/ai-admin/ai-admin-panel";
+import type { ModelPurpose } from "@/lib/ai-admin-options";
 import { cn } from "@/lib/utils";
 
 type Tab = "model" | "fitur" | "topup" | "pemakaian";
@@ -79,7 +80,7 @@ export default async function AdminAiPage({ searchParams }: { searchParams: Prom
       providerId: m.providerId,
       model: m.model,
       label: m.label,
-      purpose: m.purpose as "chat" | "embedding",
+      purpose: m.purpose as ModelPurpose,
       inputMultiplier: Number(m.inputMultiplier),
       outputMultiplier: Number(m.outputMultiplier),
       isActive: m.isActive,

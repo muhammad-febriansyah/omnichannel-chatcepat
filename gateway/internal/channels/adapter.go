@@ -24,6 +24,7 @@ type ChannelInfo struct {
 	TenantID    string
 	Type        contracts.ChannelType
 	Credentials Credentials
+	ExternalID  string // Page / Instagram / phone id at the platform; set by Lookup
 }
 
 // ChannelStore me-resolve channel_id → tipe + kredensial (read-only dari channels).

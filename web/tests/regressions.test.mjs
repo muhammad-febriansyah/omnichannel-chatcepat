@@ -993,3 +993,40 @@ test("post details: token stays out of the URL, one request per post, failures g
     globalThis.fetch = real;
   }
 });
+
+test("a post's status shows what needs attention first", () => {
+  const { postState } = loadTS("lib/posting.ts");
+  const s = (...x) => postState("scheduled", x.map((status) => ({ status })));
+  assert.equal(postState("draft", [{ status: "pending" }]), "draft");
+  assert.equal(s("published", "publishing"), "publishing");
+  assert.equal(s("published", "failed", "unknown"), "unknown", "a possibly live post comes before a failed one");
+  assert.equal(s("published", "failed"), "failed");
+  assert.equal(s("published", "pending"), "scheduled");
+  assert.equal(s("published", "published"), "published");
+  assert.equal(s(), "draft", "its accounts were deleted: not published");
+});
+
+test("a suggested hour is always in the future, in WIB", () => {
+  const { nextSlot, parseHashtags, posterText } = loadTS("lib/posting.ts");
+  const noon = Date.parse("2026-12-26T05:00:00Z"); // 12:00 WIB
+  assert.equal(nextSlot("19:00", noon), "2026-12-26T12:00:00.000Z");
+  assert.equal(nextSlot("12:20", noon), "2026-12-27T05:20:00.000Z", "too close: tomorrow");
+  assert.equal(nextSlot("", Date.parse("2026-12-31T18:00:00Z")), "2027-01-01T12:00:00.000Z", "already 1 January in WIB");
+  assert.deepEqual(parseHashtags("#Loker, bandung #loker-kerja #Loker a b c"), ["#Loker", "#bandung", "#lokerkerja", "#a", "#b"]);
+  assert.equal(posterText("Halo 🎉 dunia"), "Halo dunia");
+});
+
+test("the longest texts allowed still fit on the poster", () => {
+  const { fitPoster, lightColor } = loadTS("lib/poster-fit.ts");
+  const text = (n) => "M".repeat(n);
+  const full = { badge: text(30), headline: text(60), subtitle: text(90), points: Array(5).fill(text(70)), footer: text(90) };
+  for (const photo of [false, true]) {
+    const s = fitPoster(full, photo);
+    assert.ok(s.height <= s.room, `photo=${photo}: ${s.height} > ${s.room}`);
+    assert.ok(!photo || s.photo >= 440);
+    assert.ok(s.point >= 14, `readable: ${s.point}`);
+  }
+  assert.ok(fitPoster({ badge: "PROMO", headline: "Diskon 20%", subtitle: "", points: [], footer: "" }, false).headline > 110);
+  assert.equal(lightColor("#facc15"), true);
+  assert.equal(lightColor("#0f52ba"), false);
+});

@@ -803,3 +803,44 @@ export const referralCommissions = pgTable("referral_commissions", {
 	foreignKey({ columns: [table.referralId], foreignColumns: [referrals.id], name: "referral_commissions_referral_id_fkey" }).onDelete("cascade"),
 	foreignKey({ columns: [table.payoutId], foreignColumns: [referralPayouts.id], name: "referral_commissions_payout_id_fkey" }).onDelete("set null"),
 ]);
+
+// --- Postingan Facebook/Instagram (engine migration 0035) ---
+
+export const socialPosts = pgTable("social_posts", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	tenantId: uuid("tenant_id").notNull(),
+	createdBy: uuid("created_by"),
+	prompt: text().default('').notNull(),
+	caption: text().default('').notNull(),
+	hashtags: text().array().default([]).notNull(),
+	design: jsonb(), // PosterDesign (lib/posting.ts); null = own photos only
+	photos: text().array().default([]).notNull(),
+	images: text().array().default([]).notNull(), // rendered poster + photos, as sent
+	status: text().default('draft').notNull(), // 'draft' | 'scheduled'
+	scheduledAt: timestamp("scheduled_at", { withTimezone: true, mode: 'string' }),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("idx_social_post_tenant_time").on(table.tenantId, table.createdAt.desc(), table.id),
+	foreignKey({ columns: [table.tenantId], foreignColumns: [tenants.id], name: "social_posts_tenant_id_fkey" }).onDelete("cascade"),
+	foreignKey({ columns: [table.createdBy], foreignColumns: [users.id], name: "social_posts_created_by_fkey" }).onDelete("set null"),
+]);
+
+export const socialPostTargets = pgTable("social_post_targets", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	tenantId: uuid("tenant_id").notNull(),
+	postId: uuid("post_id").notNull(),
+	channelId: uuid("channel_id").notNull(),
+	status: text().default('pending').notNull(), // pending | publishing | published | failed | unknown
+	providerPostId: text("provider_post_id"),
+	permalink: text(),
+	error: text(),
+	publishedAt: timestamp("published_at", { withTimezone: true, mode: 'string' }),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	unique("uq_social_post_target").on(table.postId, table.channelId),
+	foreignKey({ columns: [table.tenantId], foreignColumns: [tenants.id], name: "social_post_targets_tenant_id_fkey" }).onDelete("cascade"),
+	foreignKey({ columns: [table.postId], foreignColumns: [socialPosts.id], name: "social_post_targets_post_id_fkey" }).onDelete("cascade"),
+	foreignKey({ columns: [table.channelId], foreignColumns: [channels.id], name: "social_post_targets_channel_id_fkey" }).onDelete("cascade"),
+]);

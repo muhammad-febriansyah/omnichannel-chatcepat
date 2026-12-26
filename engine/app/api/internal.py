@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+import logging
 import uuid
 
 import httpx
@@ -27,6 +28,7 @@ from ..services.conversation import (
 )
 from ..services.notifications import send_welcome_notification
 
+log = logging.getLogger("engine.internal")
 router = APIRouter(prefix="/internal/v1")
 
 
@@ -559,3 +561,68 @@ async def ai_status(x_service_token: str | None = Header(default=None)) -> dict:
 
     async with AsyncSessionLocal() as session:
         return {"data": {"enabled": await registry.resolve(session, "flow_reply") is not None}}
+
+
+# --- Postingan: AI caption + poster background ---
+class PostWriteIn(BaseModel):
+    tenant_id: uuid.UUID
+    prompt: str = Field(min_length=3, max_length=2000)
+
+
+class PostBackgroundIn(BaseModel):
+    tenant_id: uuid.UUID
+    idea: str = Field(min_length=3, max_length=400)
+
+
+_NO_TOKENS = "Token AI habis. Isi ulang di Tagihan & Paket."
+
+
+@router.post("/posts/write")
+async def posts_write(
+    payload: PostWriteIn,
+    x_service_token: str | None = Header(default=None),
+    x_actor_role: str | None = Header(default=None),
+) -> dict:
+    """Prompt → poster text, caption, hashtags, suggested hour, missing facts."""
+    _auth(x_service_token)
+    _require(x_actor_role, "broadcast.manage")
+    from ..ai.metered import QuotaExceeded
+    from ..db import AsyncSessionLocal
+    from ..services import post_writer
+
+    async with AsyncSessionLocal() as session, session.begin():
+        try:
+            draft = await post_writer.write(session, payload.tenant_id, payload.prompt.strip())
+            error = None if draft else (503, "AI belum aktif. Hubungi admin.")
+        except QuotaExceeded:
+            draft, error = None, (402, _NO_TOKENS)
+        except post_writer.WriterError as e:
+            # Raised after the block: the tokens spent must still be charged.
+            draft, error = None, (502, str(e))
+    if draft is None:
+        raise HTTPException(status_code=error[0], detail=error[1])
+    return {"data": draft.model_dump()}
+
+
+@router.post("/posts/background")
+async def posts_background(
+    payload: PostBackgroundIn,
+    x_service_token: str | None = Header(default=None),
+    x_actor_role: str | None = Header(default=None),
+) -> dict:
+    """Idea → background picture (base64 JPEG)."""
+    _auth(x_service_token)
+    _require(x_actor_role, "broadcast.manage")
+    from ..ai import metered
+    from ..services.post_writer import BACKGROUND_STYLE
+
+    try:
+        b64 = await metered.image(payload.tenant_id, BACKGROUND_STYLE.format(idea=payload.idea.strip().rstrip(".")))
+    except metered.QuotaExceeded as e:
+        raise HTTPException(status_code=402, detail=_NO_TOKENS) from e
+    except Exception as e:  # the provider refused the idea, or is unreachable
+        log.exception("poster background failed")
+        raise HTTPException(status_code=502, detail="Gambar gagal dibuat. Ubah idenya atau coba lagi.") from e
+    if not b64:
+        raise HTTPException(status_code=503, detail="Model gambar AI belum diatur. Hubungi admin.")
+    return {"data": {"image": b64}}

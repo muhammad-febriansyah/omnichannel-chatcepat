@@ -11,6 +11,7 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..db import AsyncSessionLocal
 from ..repositories import ai_billing as billing
 from . import registry
 from .llm import ChatResult, Turn, run_chat, run_embed
@@ -80,3 +81,27 @@ async def embed(
             output_mult=model.output_mult,
         )
     return vec
+
+
+async def image(tenant_id: uuid.UUID, prompt: str) -> str | None:
+    """Base64 picture, or None = no image model. Raises QuotaExceeded. Drawing takes up to
+    a minute or two, so no database transaction stays open meanwhile."""
+    async with AsyncSessionLocal() as session, session.begin():
+        model = await registry.resolve(session, "post_image")
+        if model is None or not hasattr(model.provider, "image"):
+            return None
+        if not await has_balance(session, tenant_id):
+            raise QuotaExceeded
+    result = await model.provider.image(prompt, model.model)
+    async with AsyncSessionLocal() as session, session.begin():
+        await billing.charge(
+            session,
+            tenant_id,
+            feature="post_image",
+            model=model.model,
+            input_tokens=result.input_tokens,
+            output_tokens=result.output_tokens,
+            input_mult=model.input_mult,
+            output_mult=model.output_mult,
+        )
+    return result.b64

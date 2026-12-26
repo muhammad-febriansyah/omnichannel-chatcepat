@@ -22,6 +22,7 @@ import {
   Gift,
   CirclePlay,
   MessageCircle,
+  ImagePlus,
 } from "lucide-react";
 import { can, type Ability, type Role } from "@/lib/rbac";
 import { planAllows, type TenantPlan } from "@/lib/plan";
@@ -48,6 +49,7 @@ export const TENANT_SECTIONS: NavSection[] = [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, ability: "report.view", keywords: "beranda statistik" },
       { href: "/inbox", label: "Inbox", icon: Inbox, ability: "conversation.view_assigned", keywords: "chat percakapan pesan" },
       { href: "/comments", label: "Komentar", icon: MessageCircle, ability: "conversation.view_assigned", keywords: "postingan facebook instagram balas komentar post" },
+      { href: "/posts", label: "Postingan", icon: ImagePlus, ability: "broadcast.manage", keywords: "buat posting facebook instagram poster caption jadwal konten lowongan promo" },
       { href: "/tutorial", label: "Tutorial", icon: CirclePlay, keywords: "video panduan bantuan cara pakai belajar" },
     ],
   },

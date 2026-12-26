@@ -1,0 +1,162 @@
+"""Postingan: AI answer parsing and publishing exactly once."""
+
+import json
+import os
+import uuid
+
+import httpx
+import pytest
+import pytest_asyncio
+import sqlalchemy as sa
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+from app.ai import registry
+from app.ai.llm import EchoProvider, set_provider, reset_provider
+from app.models import Base, Channel, SocialPost, SocialPostTarget, Tenant
+from app.services import post_publisher
+from app.services.post_writer import WriterError, parse
+
+
+def test_parse_cleans_the_answer():
+    draft = parse(
+        "```json\n"
+        + json.dumps(
+            {
+                "template": "job", "headline": "Admin Toko", "caption": "Kami mencari admin.",
+                "points": ["Jujur", "", None, "Teliti", "a", "b", "c", "d"],
+                "hashtags": ["#Loker Bandung", "lokerbandung", "Admin-Toko", "x", "y", "z", "w"],
+                "time": "25:00", "footer": None,
+            }
+        )
+        + "\n```"
+    )
+    assert draft.points == ["Jujur", "Teliti", "a", "b", "c"]
+    assert draft.hashtags == ["#lokerbandung", "#admintoko", "#x", "#y", "#z"]
+    assert draft.time == "" and draft.footer == ""
+
+
+@pytest.mark.parametrize("raw", ["", "maaf, tidak bisa", '{"headline": "x"}', '{"headline": "x", "capt'])
+def test_parse_refuses_a_broken_answer(raw):
+    with pytest.raises(WriterError):
+        parse(raw)
+
+
+def test_no_image_model_without_a_provider_that_draws():
+    set_provider(EchoProvider())
+    try:
+        assert registry._env_fallback("post_image") is None
+        assert registry._env_fallback("post_writer") is not None
+    finally:
+        reset_provider()
+
+
+@pytest_asyncio.fixture
+async def posts_db(monkeypatch):
+    dsn = os.getenv("SOCIAL_TEST_DATABASE_URL")
+    if not dsn:
+        pytest.skip("requires isolated SOCIAL_TEST_DATABASE_URL")
+    dsn = dsn.replace("postgres://", "postgresql+asyncpg://", 1).split("?")[0]
+    admin = create_async_engine(dsn)
+    schema = "posts_test_" + uuid.uuid4().hex
+    async with admin.begin() as c:
+        await c.execute(sa.text(f"CREATE SCHEMA {schema}"))
+    engine = create_async_engine(dsn, connect_args={"server_settings": {"search_path": schema}})
+    names = {"plans", "tenants", "users", "ai_agents", "flows", "channels", "social_posts", "social_post_targets"}
+    tables = [t for t in Base.metadata.tables.values() if t.name in names]
+
+    def create(sync):
+        for table in tables:
+            for column in table.columns:
+                if isinstance(column.type, sa.Enum):
+                    column.type.create(sync, checkfirst=True)
+        Base.metadata.create_all(sync, tables=tables)
+
+    async with engine.begin() as c:
+        await c.run_sync(create)
+    maker = async_sessionmaker(engine, expire_on_commit=False)
+    monkeypatch.setattr(post_publisher, "AsyncSessionLocal", maker)
+    yield maker
+    await engine.dispose()
+    async with admin.begin() as c:
+        await c.execute(sa.text(f"DROP SCHEMA {schema} CASCADE"))
+    await admin.dispose()
+
+
+async def _post(maker, *, minutes: int, status: str = "scheduled") -> uuid.UUID:
+    async with maker() as s, s.begin():
+        tenant = Tenant(name="T", slug=uuid.uuid4().hex)
+        s.add(tenant)
+        await s.flush()
+        channel = Channel(tenant_id=tenant.id, type="facebook", name="FB", credentials={})
+        when = (await s.scalar(sa.select(sa.func.now()))) + sa.func.make_interval(0, 0, 0, 0, 0, minutes)
+        post = SocialPost(tenant_id=tenant.id, caption="Halo", hashtags=["#a"], images=["/uploads/x.jpg"], status=status, scheduled_at=when)
+        s.add_all([channel, post])
+        await s.flush()
+        target = SocialPostTarget(tenant_id=tenant.id, post_id=post.id, channel_id=channel.id)
+        s.add(target)
+        await s.flush()
+        return target.id
+
+
+async def _run(maker, handler) -> int:
+    calls = 0
+
+    def answer(request):
+        nonlocal calls
+        calls += 1
+        return handler(request)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
+        for _ in range(3):
+            await post_publisher.publish_next(client)
+    return calls
+
+
+async def _state(maker, target_id):
+    async with maker() as s:
+        return await s.get(SocialPostTarget, target_id)
+
+
+@pytest.mark.asyncio
+async def test_due_post_is_published_once(posts_db):
+    due, later, draft = await _post(posts_db, minutes=-1), await _post(posts_db, minutes=60), await _post(posts_db, minutes=-1, status="draft")
+    sent = []
+
+    def ok(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"id": "p_1", "permalink": "https://fb/1"})
+
+    assert await _run(posts_db, ok) == 1
+    assert sent[0]["caption"] == "Halo\n\n#a" and sent[0]["image_urls"][0].startswith("http")
+    done = await _state(posts_db, due)
+    assert (done.status, done.provider_post_id, done.permalink) == ("published", "p_1", "https://fb/1") and done.published_at
+    assert (await _state(posts_db, later)).status == "pending"
+    assert (await _state(posts_db, draft)).status == "pending"
+
+
+@pytest.mark.asyncio
+async def test_lost_answers_are_never_sent_again(posts_db):
+    def timeout(request):
+        raise httpx.ReadTimeout("slow")
+
+    target = await _post(posts_db, minutes=-1)
+    assert await _run(posts_db, timeout) == 1
+    assert (await _state(posts_db, target)).status == "unknown"
+    target = await _post(posts_db, minutes=-1)
+    assert await _run(posts_db, lambda r: httpx.Response(422, json={"error": "x", "uncertain": True})) == 1
+    assert (await _state(posts_db, target)).status == "unknown"
+
+
+@pytest.mark.asyncio
+async def test_refused_fails_and_unreachable_gateway_waits(posts_db):
+    refused = await _post(posts_db, minutes=-1)
+    assert await _run(posts_db, lambda r: httpx.Response(422, json={"error": "Belum ada izin", "uncertain": False})) == 1
+    got = await _state(posts_db, refused)
+    assert (got.status, got.error) == ("failed", "Belum ada izin")
+
+    def down(request):
+        raise httpx.ConnectError("down")
+
+    waiting = await _post(posts_db, minutes=-1)
+    assert await _run(posts_db, down) == 3
+    assert (await _state(posts_db, waiting)).status == "pending"
