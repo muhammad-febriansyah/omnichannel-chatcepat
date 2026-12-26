@@ -1,0 +1,83 @@
+<!doctype html>
+<!-- A drawing of Telegram for the tutorial video: BotFather, then the new bot (?chat=bot). -->
+<html lang="id"><meta charset="utf-8"><title>Telegram</title>
+<style>
+  * { box-sizing: border-box; margin: 0 }
+  body { width: 1440px; height: 810px; display: flex; overflow: hidden; font: 16px/1.45 "Plus Jakarta Sans", system-ui, sans-serif; color: #17212b; background: #fff }
+  aside { width: 400px; border-right: 1px solid #dfe5ec; padding: 16px 12px }
+  aside input { width: 100%; height: 46px; border: 0; outline: 0; border-radius: 23px; background: #f0f3f7; padding: 0 20px; font: inherit; margin-bottom: 12px }
+  .row { display: flex; gap: 14px; align-items: center; width: 100%; padding: 10px 12px; border: 0; border-radius: 14px; background: none; font: inherit; text-align: left; color: inherit }
+  .row.on { background: #3390ec; color: #fff } .row.on small { color: #dcecff }
+  .row[hidden] { display: none }
+  .ava { flex: none; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 20px }
+  small { display: block; color: #707e8c; font-size: 14px }
+  .tick { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #3390ec; color: #fff; font-size: 11px; vertical-align: 1px; margin-left: 5px }
+  .on .ava { box-shadow: 0 0 0 2px #fff }
+  .on .tick { background: #fff; color: #3390ec }
+  main { flex: 1; display: flex; flex-direction: column; background: #cfe0cf }
+  header { display: flex; gap: 14px; align-items: center; height: 72px; padding: 0 22px; background: #fff }
+  #log { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding: 18px 90px; overflow: hidden }
+  .msg { max-width: 560px; padding: 10px 16px; border-radius: 16px 16px 16px 5px; background: #fff; box-shadow: 0 1px 2px #0002; white-space: pre-line; font-size: 17px }
+  .me { align-self: flex-end; background: #e3fed5; border-radius: 16px 16px 5px 16px }
+  .msg:not(.me) { align-self: flex-start }
+  code { display: inline-block; margin: 4px 0; padding: 4px 10px; border-radius: 8px; background: #eaf3fd; color: #1c6fc4; font: 600 16px ui-monospace, Menlo, monospace; cursor: pointer }
+  form { display: flex; gap: 12px; padding: 14px 90px 20px }
+  form input { flex: 1; height: 54px; border: 0; outline: 0; border-radius: 18px; padding: 0 22px; font: inherit; font-size: 17px }
+  form button { width: 54px; height: 54px; border: 0; border-radius: 50%; background: #3390ec; color: #fff; font-size: 22px }
+  #start { margin: 14px 90px 20px; height: 54px; border: 0; border-radius: 18px; background: #3390ec; color: #fff; font: inherit; font-weight: 700 }
+  #toast { position: fixed; left: 1090px; bottom: 128px; transform: translateX(-50%); padding: 10px 22px; border-radius: 12px; background: #17212bdd; color: #fff }
+  #blank { flex: 1; display: grid; place-items: center; background: #cfe0cf } #blank span { background: #0003; color: #fff; padding: 6px 16px; border-radius: 16px }
+  [hidden] { display: none !important }
+</style>
+<aside>
+  <input id="search" placeholder="Cari" autocomplete="off">
+  <button class="row" data-chat="botfather" hidden><span class="ava" style="background:#3390ec">B</span><span><b>BotFather</b><i class="tick" style="font-style:normal">✓</i><small>@BotFather</small></span></button>
+  <button class="row" data-chat="bot" hidden><span class="ava" style="background:#e07f0a">RT</span><span><b>Rona Tas</b><small>@ronatas_bot</small></span></button>
+  <button class="row friend"><span class="ava" style="background:#8b6fd8">D</span><span><b>Dina</b><small>Oke, sampai besok ya</small></span></button>
+  <button class="row friend"><span class="ava" style="background:#3bab6b">K</span><span><b>Keluarga</b><small>Foto</small></span></button>
+</aside>
+<section id="blank"><span>Pilih chat untuk mulai</span></section>
+<main hidden>
+  <header><span class="ava" id="ava"></span><span id="who"></span></header>
+  <div id="log"></div>
+  <button id="start">START</button>
+  <form hidden><input id="text" placeholder="Tulis pesan..." autocomplete="off"><button aria-label="Kirim">➤</button></form>
+</main>
+<div id="toast" hidden>Token disalin</div>
+<script>
+  const $ = (q) => document.querySelector(q);
+  const TOKEN = "7012345678:CONTOH-token-dari-BotFather";
+  // What BotFather answers, one entry per message sent to it.
+  const replies = ["Alright, a new bot. Please choose a name for your bot.", "Good. Now choose a username for your bot. It must end in `bot`.",
+    ["Done! Congratulations on your new bot: t.me/ronatas_bot\n\nUse this token to access the HTTP API:\n", TOKEN, "\nKeep your token secure and store it safely."]];
+  const add = (parts, me) => {
+    const el = document.createElement("div");
+    el.className = me ? "msg me" : "msg";
+    [parts].flat().forEach((p) => { const n = document.createElement(p === TOKEN ? "code" : "span"); n.textContent = p; el.append(n); });
+    $("#log").append(el);
+  };
+  const open = (row) => {
+    document.querySelectorAll(".row").forEach((r) => r.classList.toggle("on", r === row));
+    $("#blank").hidden = true; $("main").hidden = false;
+    $("#ava").replaceWith(Object.assign(row.querySelector(".ava").cloneNode(true), { id: "ava" }));
+    $("#who").replaceChildren(...[...row.children[1].childNodes].map((n) => n.cloneNode(true)));
+  };
+  $("#start").onclick = () => {
+    $("#start").hidden = true; $("form").hidden = false;
+    add("/start", true);
+    if (!bot) add("I can help you create and manage Telegram bots.\n\n/newbot - create a new bot");
+  };
+  const bot = new URLSearchParams(location.search).get("chat") === "bot";
+  $("#search").oninput = (e) => {
+    const q = e.target.value.toLowerCase().replace("@", "");
+    document.querySelectorAll(".row").forEach((r) => { r.hidden = q ? !r.textContent.toLowerCase().includes(q) || (r.dataset.chat === "bot") !== bot : !!r.dataset.chat; });
+  };
+  document.querySelectorAll("[data-chat]").forEach((r) => (r.onclick = () => open(r)));
+  $("form").onsubmit = (e) => {
+    e.preventDefault();
+    add($("#text").value, true); $("#text").value = "";
+    if (!bot && replies.length) setTimeout(() => add(replies.shift()), 300);
+  };
+  document.onclick = (e) => { if (e.target.matches("code")) $("#toast").hidden = false; };
+</script>
+</html>

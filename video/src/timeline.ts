@@ -1,6 +1,8 @@
 // Turns a recording (scripts/record.mjs) into frame numbers.
 import { LOOKS } from "./Backdrop";
 import channel from "./recording/channel.json";
+import botfather from "./recording/botfather.json";
+import telegram from "./recording/telegram.json";
 import inbox from "./recording/inbox.json";
 import komentar from "./recording/komentar.json";
 import produk from "./recording/produk.json";
@@ -25,7 +27,7 @@ export type Point = { at: number; x: number; y: number };
 export type Scene = {
   id: string; title: string; look: keyof typeof LOOKS; length: number;
   images: { at: number; file: string }[]; camera: Camera[]; cursor: Point[]; presses: number[];
-  steps: { at: number; text: string }[]; sounds: { at: number; name: Sound }[];
+  steps: { at: number; text: string }[]; sites: { at: number; text: string }[]; sounds: { at: number; name: Sound }[];
   drags: { from: number; to: number; rect: number[]; file: string }[];
 };
 
@@ -42,7 +44,7 @@ const frameOf = (rect: number[] | null | undefined): Omit<Camera, "at"> => {
 };
 
 function build(id: string, title: string, look: Scene["look"], events: Event[]): Scene {
-  const s: Scene = { id, title, look, length: 0, images: [], camera: [{ at: 0, ...frameOf(null) }], cursor: [{ at: 0, x: 900, y: 560 }], presses: [], steps: [], sounds: [], drags: [] };
+  const s: Scene = { id, title, look, length: 0, images: [], camera: [{ at: 0, ...frameOf(null) }], cursor: [{ at: 0, x: 900, y: 560 }], presses: [], steps: [], sites: [], sounds: [], drags: [] };
   let t = LEAD, keys = 0;
   const travel = (x: number, y: number) => {
     const from = s.cursor[s.cursor.length - 1];
@@ -58,7 +60,8 @@ function build(id: string, title: string, look: Scene["look"], events: Event[]):
       const last = s.steps[s.steps.length - 1];
       if (last) { t = Math.max(t, last.at + MIN_STEP); s.sounds.push({ at: t, name: "step" }); }
       s.steps.push({ at: s.steps.length ? t : 0, text: e.text! });
-    } else if (e.t === "hold") t += Math.round(e.s! * FPS);
+    } else if (e.t === "site") s.sites.push({ at: s.images.length ? t : 0, text: e.text! });
+    else if (e.t === "hold") t += Math.round(e.s! * FPS);
     else if (e.t === "ding" || e.t === "pop") s.sounds.push({ at: t, name: e.t });
     else if (e.t === "show") { s.images.push({ at: s.images.length ? t : 0, file: e.file! }); t += 10; }
     else if (e.t === "zoom") {
@@ -97,6 +100,8 @@ function build(id: string, title: string, look: Scene["look"], events: Event[]):
 
 export const SCENES: Scene[] = [
   build("channel", "Hubungkan channel", "blue", channel as Event[]),
+  build("botfather", "Buat bot Telegram", "amber", botfather as Event[]),
+  build("telegram", "Hubungkan Telegram", "blue", telegram as Event[]),
   build("inbox", "Satu inbox untuk semua", "green", inbox as Event[]),
   build("komentar", "Komentar jadi obrolan", "pink", komentar as Event[]),
   build("produk", "Katalog produk", "amber", produk as Event[]),

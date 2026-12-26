@@ -1,7 +1,7 @@
 // Tutorial page and its dashboard card.
 export const tutorial: Record<string, string> = {
   "Video tutorial": "Tutorial video",
-  "Tonton semuanya dalam 3,5 menit, atau klik bagian yang ingin dipelajari.": "Watch it all in 3.5 minutes, or click the part you want to learn. The video is in Indonesian.",
+  "Tonton semuanya dalam 4,5 menit, atau klik bagian yang ingin dipelajari.": "Watch it all in 4.5 minutes, or click the part you want to learn. The video is in Indonesian.",
   "Buka halaman {title}": "Open the page for {title}",
   "Tonton tutorial": "Watch the tutorial",
   "Sembunyikan tutorial": "Hide the tutorial",
@@ -9,6 +9,10 @@ export const tutorial: Record<string, string> = {
   "{n} bagian singkat, dari menghubungkan channel sampai membaca laporan.": "{n} short parts, from connecting a channel to reading your reports.",
   "Hubungkan channel": "Connect a channel",
   "WhatsApp, Instagram, Facebook, dan Telegram": "WhatsApp, Instagram, Facebook, and Telegram",
+  "Buat bot Telegram": "Create a Telegram bot",
+  "Buat bot di @BotFather dan salin tokennya": "Create a bot in @BotFather and copy its token",
+  "Hubungkan Telegram": "Connect Telegram",
+  "Tempel token, lalu tes kirim pesan": "Paste the token, then send a test message",
   "Satu inbox untuk semua": "One inbox for everything",
   "Balas chat, ambil alih dari bot, tugaskan ke tim": "Reply, take over from the bot, assign to your team",
   "Komentar jadi obrolan": "Turn comments into conversations",

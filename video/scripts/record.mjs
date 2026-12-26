@@ -2,9 +2,11 @@
 // Remotion replays src/recording/*.json, so this file is also the storyboard.
 //   node scripts/seed.mjs && node scripts/record.mjs [scene,scene]   (scenes are independent: run several at once)
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { BASE, VIEW, open } from "./lib.mjs";
 
 const ROOT = new URL("..", import.meta.url);
+const TELEGRAM = new URL("telegram.html", import.meta.url).href;
 const only = process.argv[2]?.split(",");
 const { browser, page } = await open();
 let id, events, n;
@@ -31,6 +33,8 @@ const push = (e) => events.push(e);
 const r = {
   step: (text) => push({ t: "step", text }),
   hold: (s) => push({ t: "hold", s }),
+  /** Address shown in the window bar from the next screen on. */
+  site: (text) => push({ t: "site", text }),
   async go(path, ms = 1300) { await page.goto(BASE + path); await page.waitForTimeout(ms); push({ t: "show", file: await shot() }); },
   async show(ms = 500) { await page.waitForTimeout(ms); push({ t: "show", file: await shot() }); },
   /** Zoom to an element (or x, y, w, h); null = whole window. */
@@ -98,11 +102,89 @@ const scenes = {
     await r.zoom([250, 90, 1180, 400], 10);
     push({ t: "ding" }); r.hold(1.4);
   },
+  async botfather() {
+    r.site("Telegram (ilustrasi)");
+    r.step("Buka Telegram, cari @BotFather");
+    await page.goto(TELEGRAM); await r.show(500);
+    await r.zoom([0, 0, 800, 450], 0);
+    await r.type(page.locator("#search"), "@BotFather");
+    r.hold(0.4);
+    await r.click(page.locator("[data-chat=botfather]"), 500);
+    const say = async (text) => { await r.type(page.locator("#text"), text); await r.click(btn("Kirim"), 700); push({ t: "pop" }); r.hold(1); };
+    r.step("Tekan START, lalu kirim /newbot");
+    await r.zoom([440, 250, 1000, 560], 0);
+    await r.click(btn("START"), 500); r.hold(0.5);
+    await say("/newbot");
+    r.step("Tulis nama bot, misalnya nama toko");
+    await say("Rona Tas");
+    r.step("Tulis username, akhirnya harus bot");
+    await say("ronatas_bot");
+    r.step("Ketuk token untuk menyalin");
+    await r.zoom(page.locator("code"), 150);
+    r.hold(0.8);
+    await r.click(page.locator("code"), 300);
+    push({ t: "ding" }); r.hold(1.2);
+    r.step("Jangan bagikan token ke siapa pun");
+    r.hold(1.6);
+  },
+  async telegram() {
+    // The demo shop already has a Telegram bot; this scene connects it from scratch.
+    const sql = createRequire(new URL("../../web/package.json", import.meta.url))("postgres")("postgresql://demo:demo@127.0.0.1:5434/chatcepat_video", { idle_timeout: 1 });
+    await sql`delete from channels where type = 'telegram'`;
+    r.step("Di ChatCepat, buka Hubungkan Channel");
+    await r.go("/channels");
+    await r.click(link("Hubungkan Channel"), 1500);
+    r.step("Pilih Telegram, lalu isi nama channel");
+    await r.zoom([240, 200, 760, 480], 20);
+    await r.click(page.locator("main button").filter({ hasText: "Telegram" }).first());
+    await r.zoom([990, 170, 440, 480], 10);
+    await r.type(page.locator("main input").nth(0), "Telegram Toko");
+    r.step("Tempel token dari BotFather");
+    await r.click(page.locator("main input").nth(1), 200);
+    await page.keyboard.insertText("7012345678:CONTOH-token-dari-BotFather");
+    await r.show(300); r.hold(0.9);
+    r.step("Klik Hubungkan, bot langsung aktif");
+    await r.click(btn("Hubungkan", { exact: true }), 300);
+    await page.waitForURL("**/channels", { timeout: 15000 });
+    await page.waitForTimeout(1200);
+    push({ t: "zoom", rect: null });
+    await r.show(300);
+    await r.zoom([250, 90, 1180, 660], 0);
+    push({ t: "pop" }); r.hold(1.6);
+    r.step("Tes: kirim pesan dari akun Telegram lain");
+    push({ t: "zoom", rect: null });
+    r.site("Telegram (ilustrasi)");
+    await page.goto(`${TELEGRAM}?chat=bot`); await r.show(500);
+    await r.zoom([0, 0, 800, 450], 0);
+    await r.type(page.locator("#search"), "@ronatas_bot");
+    await r.click(page.locator("[data-chat=bot]"), 400);
+    await r.zoom([440, 250, 1000, 560], 0);
+    await r.click(btn("START"), 400);
+    await r.type(page.locator("#text"), "Halo, tas hitam masih ada?");
+    await r.click(btn("Kirim"), 500);
+    r.hold(0.8);
+    r.step("Pesannya masuk ke Inbox ChatCepat");
+    const [ch] = await sql`select id, tenant_id from channels where type = 'telegram'`;
+    const own = { tenant_id: ch.tenant_id };
+    const text = "Halo, tas hitam masih ada?";
+    const [who] = await sql`insert into contacts ${sql({ ...own, name: "Galih Ramadhan", external_id: "tg-demo", opt_in_status: "unknown", last_contacted_at: new Date() })} returning id`;
+    const [conv] = await sql`insert into conversations ${sql({ ...own, channel_id: ch.id, contact_id: who.id, status: "open", handler: "bot", last_message_at: new Date(), last_message_preview: text, unread_count: 2 })} returning id`;
+    await sql`insert into messages ${sql(["/start", text].map((body, i) => ({ ...own, conversation_id: conv.id, channel_id: ch.id, direction: "inbound", sender: "contact", type: "text", body, status: "delivered", provider_message_id: `tg-demo-${i}`, created_at: new Date(Date.now() - 9000 + i * 6000) })))}`;
+    push({ t: "zoom", rect: null });
+    r.site("chatcepat.id");
+    await r.go("/inbox");
+    await r.click(page.getByText("Galih Ramadhan").first(), 1500);
+    await r.zoom([250, 64, 880, 495], 0);
+    push({ t: "ding" }); r.hold(2);
+  },
   async inbox() {
     r.step("Semua chat masuk ke satu inbox");
     await r.go("/inbox");
     await r.zoom([0, 50, 847, 476], 0);
     r.hold(1.2);
+    r.step("Pakai tab untuk melihat satu channel saja");
+    await r.click(btn("Instagram"), 500); r.hold(0.5);
+    await r.click(btn("WhatsApp"), 500); r.hold(0.5);
     r.step("Buka chat, lihat jawaban AI");
     await r.click(page.getByText("Rina Wulandari").first(), 1400);
     await r.zoom([560, 64, 880, 500], 0);

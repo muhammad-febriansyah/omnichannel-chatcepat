@@ -9,6 +9,9 @@ export REDIS_URL=redis://127.0.0.1:6390/0
 export SERVICE_TOKEN=video-demo-token
 export ENGINE_INTERNAL_URL=http://127.0.0.1:8100/internal/v1
 if [ "$1" = web ]; then
+  export CHANNEL_CRED_KEY=$(printf 'demo-demo-demo-demo-demo-demo-12' | base64) # 32 bytes, demo only
+  export TELEGRAM_WEBHOOK_BASE=https://demo.test
+  export NODE_OPTIONS="--import $PWD/video/scripts/fake-telegram.mjs"
   cd web && exec npx next start -p 3100
 fi
 # Only the AI settings come from .env, so nothing here can send email or messages.

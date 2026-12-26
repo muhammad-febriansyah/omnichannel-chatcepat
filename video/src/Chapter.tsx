@@ -1,5 +1,5 @@
 import { AbsoluteFill, Easing, Img, interpolate, random, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { BadgePercent, BarChart3, BookOpen, Bot, CalendarClock, CreditCard, Crown, Gift, Heart, Lightbulb, Megaphone, MessageCircle, MessageCircleQuestion, MessagesSquare, PieChart, QrCode, Send, Tag, TrendingUp, UserCheck, Users, Workflow, Zap, type LucideIcon } from "lucide-react";
+import { BadgePercent, BarChart3, BookOpen, Bot, CalendarClock, CreditCard, Crown, Gift, Heart, KeyRound, Lightbulb, Megaphone, MessageCircle, MessageCircleQuestion, MessagesSquare, PieChart, QrCode, Send, Tag, TrendingUp, UserCheck, Users, Workflow, Zap, type LucideIcon } from "lucide-react";
 import { Backdrop, LOOKS } from "./Backdrop";
 import { Badge, type Channel } from "./cards";
 import { COVER, HEAD, LEAD, PAGE, SCENES, TITLE, type Point, type Scene } from "./timeline";
@@ -28,6 +28,8 @@ export const bubblePath = (p: number) => {
 type Prop = { icon: LucideIcon; color: string } | { channel: Channel } | { img: string };
 const PROPS: Record<string, Prop[]> = {
   channel: [{ channel: "wa_official" }, { channel: "facebook" }, { channel: "telegram" }, { channel: "instagram" }],
+  botfather: [{ channel: "telegram" }, { icon: Bot, color: "#2347fa" }, { icon: KeyRound, color: "#e07f0a" }, { icon: Send, color: "#0c8a55" }],
+  telegram: [{ channel: "telegram" }, { icon: KeyRound, color: "#e07f0a" }, { icon: MessagesSquare, color: "#2347fa" }, { icon: UserCheck, color: "#0c8a55" }],
   inbox: [{ channel: "wa_official" }, { icon: MessagesSquare, color: "#2347fa" }, { icon: UserCheck, color: "#d8306f" }, { channel: "facebook" }],
   komentar: [{ channel: "facebook" }, { icon: Heart, color: "#d8306f" }, { icon: MessageCircle, color: "#0c8a55" }, { icon: Send, color: "#2347fa" }],
   produk: [{ img: "shop/tas-cokelat.png" }, { img: "shop/tas-biru.png" }, { img: "shop/tas-hijau.png" }, { img: "shop/tas-hitam.png" }],
@@ -172,7 +174,7 @@ const AppWindow = ({ scene, frame }: { scene: Scene; frame: number }) => {
     <div style={{ position: "absolute", left: WIN.x, top: WIN.y, width: WIN.w, height: WIN.h + BAR, borderRadius: 26, overflow: "hidden", background: "#fff", boxShadow: "0 50px 90px -30px rgba(6,6,40,.62), 0 12px 26px -10px rgba(6,6,40,.35)", transform: `perspective(2600px) translateY(${(1 - rise) * 1150}px) rotateX(${(1 - rise) * 26 + tiltX}deg) rotateY(${tiltY}deg) scale(${0.86 + 0.14 * rise})` }}>
       <div style={{ height: BAR, display: "flex", alignItems: "center", paddingLeft: 22, gap: 10, background: "#eef1fa" }}>
         {["#ff6a5e", "#ffbf3c", "#2bc84c"].map((c) => <span key={c} style={{ width: 15, height: 15, borderRadius: 99, background: c }} />)}
-        <span style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", background: "#fff", borderRadius: 99, padding: "4px 56px", fontSize: 19, fontWeight: 600, color: "#5a5f7d" }}>chatcepat.id</span>
+        <span style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", background: "#fff", borderRadius: 99, padding: "4px 56px", fontSize: 19, fontWeight: 600, color: "#5a5f7d" }}>{scene.sites.findLast((s) => s.at <= frame)?.text ?? "chatcepat.id"}</span>
       </div>
       <div style={{ position: "absolute", left: 0, top: BAR, width: WIN.w, height: WIN.h, overflow: "hidden", background: "#f6f8fe" }}>
         <Img src={staticFile(image.file)} style={{ position: "absolute", width: PAGE.w * zoom, height: PAGE.h * zoom, left: WIN.w / 2 - cam.x * zoom, top: WIN.h / 2 - cam.y * zoom, maxWidth: "none" }} />
