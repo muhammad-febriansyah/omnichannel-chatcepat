@@ -9,7 +9,7 @@ import { channels, socialPosts, socialPostTargets } from "./db/schema";
 import { enginePost } from "./engine-call";
 import { ownUpload, renderPoster } from "./post-images";
 import { metaPostingEnabled } from "./post-server";
-import { MAX_CAPTION, MAX_HASHTAGS, MAX_IMAGES, MAX_OLDER, POST_TEMPLATES, fullCaption, type AiDraft, type PostInput, type PosterDesign } from "./posting";
+import { MAX_CAPTION, MAX_HASHTAGS, MAX_IMAGES, MAX_OLDER, MAX_SLIDES, POST_TEMPLATES, aiPictures, fullCaption, type AiDraft, type PostInput, type PosterDesign } from "./posting";
 import { allowAttempt } from "./rate-limit";
 import { requireFeature } from "./entitlements";
 import { requireAbility } from "./rbac";
@@ -19,6 +19,9 @@ import { getWebSettingsByTenant } from "./web-settings-server";
 
 const line = (max: number, label: string) => z.string().trim().max(max, `${label} maksimal ${max} karakter`);
 
+const upload = z.string().max(300).default("");
+const older = z.array(z.string().max(300)).max(MAX_OLDER).default([]);
+
 const postSchema = z.object({
   id: z.uuid().nullable(),
   prompt: line(2000, "Permintaan"),
@@ -27,8 +30,22 @@ const postSchema = z.object({
   design: z
     .object({
       mode: z.enum(["ai", "template"]).default("template"),
-      image: z.string().max(300).default(""),
-      older: z.array(z.string().max(300)).max(MAX_OLDER).default([]),
+      image: upload,
+      older,
+      slides: z
+        .array(
+          z.object({
+            headline: line(60, "Judul poster"),
+            subtitle: line(90, "Subjudul"),
+            points: z.array(line(70, "Poin")).max(5, "Maksimal 5 poin"),
+            footer: line(90, "Ajakan / kontak"),
+            idea: line(400, "Deskripsi gambar"),
+            image: upload,
+            older,
+          }),
+        )
+        .max(MAX_SLIDES - 1)
+        .default([]),
       template: z.enum(POST_TEMPLATES.map((t) => t.value)),
       badge: line(30, "Label"),
       headline: line(60, "Judul poster"),
@@ -57,13 +74,13 @@ async function tenantSession() {
 }
 
 /** Prompt → poster text, caption, hashtags. Returned as a value so the message survives. */
-export async function writePost(prompt: string): Promise<{ draft?: AiDraft; error?: string }> {
+export async function writePost(prompt: string, slides = 1): Promise<{ draft?: AiDraft; error?: string }> {
   const { session, tenantId } = await tenantSession();
   const text = prompt.trim().slice(0, 2000);
   if (text.length < 3) return { error: "Tulis dulu postingan apa yang mau dibuat" };
   if (!allowAttempt(`post-write:${tenantId}`, 60, 3600_000)) return { error: "Terlalu banyak permintaan dalam 1 jam. Coba lagi nanti." };
   try {
-    return { draft: await enginePost<AiDraft>("/posts/write", session.role, { tenant_id: tenantId, prompt: text }, 55_000) };
+    return { draft: await enginePost<AiDraft>("/posts/write", session.role, { tenant_id: tenantId, prompt: text, slides: Math.min(MAX_SLIDES, Math.max(1, Math.floor(slides) || 1)) }, 55_000) };
   } catch (e) {
     return { error: errorMessage(e) ?? "AI gagal menulis. Coba lagi." };
   }
@@ -71,7 +88,8 @@ export async function writePost(prompt: string): Promise<{ draft?: AiDraft; erro
 
 const postFiles = (p: { images: string[]; design: unknown }) => {
   const d = p.design as Partial<PosterDesign> | null;
-  return [...new Set([...p.images, d?.background, d?.image, ...(d?.older ?? [])])].filter((u) => !!u) as string[];
+  const slides = [d, ...(d?.slides ?? [])].flatMap((x) => [x?.image, ...(x?.older ?? [])]);
+  return [...new Set([...p.images, d?.background, ...slides])].filter((u) => !!u) as string[];
 };
 
 // Posts that went out, or are going out, can't be changed any more. Locks the target
@@ -93,11 +111,12 @@ export async function savePost(input: PostInput, mode: "draft" | "schedule" | "n
   const parsed = postSchema.safeParse(input);
   if (!parsed.success) throw userError(parsed.error.issues[0]?.message ?? "Data tidak valid");
   const v = parsed.data;
-  const urls = [...v.photos, ...(v.design ? [v.design.background, v.design.photo, v.design.image, ...v.design.older] : [])].filter(Boolean);
+  const urls = [...postFiles({ images: v.photos, design: v.design }), v.design?.photo].filter((u) => !!u) as string[];
   if (!urls.every((u) => ownUpload(tenantId, u))) throw userError("Foto tidak valid. Unggah lagi.");
   const ai = v.design?.mode === "ai";
-  const hasPoster = ai ? !!v.design?.image : !!v.design;
-  if (v.photos.length + (hasPoster ? 1 : 0) > MAX_IMAGES) throw userError(`Maksimal ${MAX_IMAGES} foto per postingan, termasuk poster`);
+  const drawn = ai && v.design ? aiPictures(v.design) : [];
+  const pictures = v.photos.length + (ai ? drawn.length : v.design ? 1 : 0);
+  if (pictures > MAX_IMAGES) throw userError(`Maksimal ${MAX_IMAGES} foto per postingan, termasuk poster`);
 
   const accounts = v.channelIds.length
     ? await db.query.channels.findMany({
@@ -111,8 +130,7 @@ export async function savePost(input: PostInput, mode: "draft" | "schedule" | "n
     if (accounts.length === 0) throw userError("Pilih minimal satu akun");
     const off = accounts.find((a) => a.status !== "connected");
     if (off) throw userError(`Akun ${off.name} terputus. Hubungkan ulang di menu Channel.`);
-    if (ai && !hasPoster) throw userError("Gambar AI belum dibuat. Buat dulu, atau matikan gambar poster.");
-    const pictures = v.photos.length + (hasPoster ? 1 : 0);
+    if (ai && drawn.length <= v.design!.slides.length) throw userError("Ada gambar AI yang belum dibuat. Buat dulu, atau hapus slidenya.");
     if (pictures === 0 && accounts.some((a) => a.type === "instagram")) throw userError("Instagram butuh minimal 1 foto atau poster");
     const text = fullCaption(v.caption, v.hashtags);
     if (!text && pictures === 0) throw userError("Isi caption atau tambahkan foto");
@@ -122,8 +140,7 @@ export async function savePost(input: PostInput, mode: "draft" | "schedule" | "n
 
   const ws = await getWebSettingsByTenant(tenantId);
   const poster = v.design && !ai ? await renderPoster(tenantId, v.design, { name: ws.siteName, logoUrl: ws.logoUrl }) : null;
-  const first = ai ? v.design?.image : poster;
-  const images = first ? [first, ...v.photos] : v.photos;
+  const images = [...drawn, ...(poster ? [poster] : []), ...v.photos];
   const row = {
     prompt: v.prompt,
     caption: v.caption,

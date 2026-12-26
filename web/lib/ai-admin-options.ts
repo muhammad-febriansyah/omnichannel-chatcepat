@@ -36,6 +36,6 @@ export function sampleCost(inputMult: number, outputMult: number): number {
 export const IMAGE_MULTIPLIER = 10;
 
 /** Token cost of one typical AI post picture. */
-export function imageCost(inputMult: number, outputMult: number): number {
-  return Math.ceil(300 * inputMult + 1250 * outputMult);
+export function imageCost(inputMult: number, outputMult: number, inputTokens = 300): number {
+  return Math.ceil(inputTokens * inputMult + 1250 * outputMult);
 }

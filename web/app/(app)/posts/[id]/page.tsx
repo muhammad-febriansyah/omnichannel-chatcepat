@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Download, ExternalLink, MessageCircle, Workflow } from "lucide-react";
+import { ExternalLink, MessageCircle, Workflow } from "lucide-react";
 import { ChannelBadge } from "@/components/app/channel-icon";
 import { PageHeader } from "@/components/app/page-header";
 import { PostEditor } from "@/components/app/posting/post-editor";
 import { PostCard } from "@/components/app/posting/post-card";
-import { CancelPost, CopyCaption, DeletePost, PostRefresher, TargetActions } from "@/components/app/posting/post-tools";
+import { CancelPost, CopyCaption, DeletePost, DownloadPictures, PostRefresher, TargetActions } from "@/components/app/posting/post-tools";
 import { PostPreview } from "@/components/app/posting/post-preview";
 import { SectionCard } from "@/components/app/section-card";
 import { StatusPill } from "@/components/app/status-pill";
@@ -15,7 +15,7 @@ import { formatWib } from "@/lib/broadcast-flow";
 import { hasFeature, requirePageFeature } from "@/lib/entitlements";
 import { makeT } from "@/lib/i18n/core";
 import { getLang } from "@/lib/i18n/server";
-import { getPostRow, listPosts, metaPostingEnabled, postAccounts, productPhotos } from "@/lib/post-server";
+import { getPostRow, listPosts, metaPostingEnabled, pictureTokens, postAccounts, productPhotos } from "@/lib/post-server";
 import { POST_STATE, fullCaption, postState, type PosterDesign, type PostState } from "@/lib/posting";
 import { can } from "@/lib/rbac";
 import { requirePageAbility } from "@/lib/session";
@@ -30,12 +30,13 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const tenantId = session.tenantId;
   if (!tenantId || (id !== "new" && !UUID.test(id))) notFound();
   const t = makeT(await getLang());
-  const [post, accounts, products, ws, recent] = await Promise.all([
+  const [post, accounts, products, ws, recent, tokens] = await Promise.all([
     id === "new" ? null : getPostRow(tenantId, id),
     postAccounts(tenantId),
     productPhotos(tenantId),
     getWebSettingsByTenant(tenantId),
-    id === "new" ? listPosts(tenantId, undefined, 6) : null,
+    id === "new" ? listPosts(tenantId, 6) : null,
+    pictureTokens(),
   ]);
   if (id !== "new" && !post) notFound();
   const posting = metaPostingEnabled();
@@ -48,11 +49,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const tools = post && (
     <>
       {caption && <CopyCaption text={caption} />}
-      {post.images.map((url, i) => (
-        <a key={url} href={url} download={`postingan-${i + 1}.jpg`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-          <Download className="size-3.5" /> {post.images.length > 1 ? t("Unduh gambar {n}", { n: i + 1 }) : t("Unduh gambar")}
-        </a>
-      ))}
+      {post.images.length > 0 && <DownloadPictures urls={post.images} />}
       {state !== "publishing" && <DeletePost id={post.id} live={post.targets.some((x) => x.status === "published")} />}
     </>
   );
@@ -86,6 +83,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
           brand={brand}
           color={/^#[0-9a-f]{6}$/i.test(ws.themeColor) ? ws.themeColor.toLowerCase() : "#0f52ba"}
           canPublish={posting}
+          pictureTokens={tokens}
         >
           {recent && recent.posts.length > 0 && (
             <SectionCard

@@ -103,10 +103,12 @@ export function PostPreview({
   busy?: string; // what the AI is doing right now
 }) {
   const t = useT();
-  const [net, setNet] = useState<Net>(names.instagram && !names.facebook ? "instagram" : "facebook");
+  const [chosen, setNet] = useState<Net | null>(null);
   const [at, setAt] = useState(0);
   const [ratio, setRatio] = useState(0.8);
   const count = photos.length + (design ? 1 : 0);
+  // Several pictures open on Instagram, which shows them as slides; Facebook makes a collage.
+  const net: Net = chosen ?? (count > 1 || (names.instagram && !names.facebook) ? "instagram" : "facebook");
   const i = Math.min(at, Math.max(0, count - 1));
   const text = fullCaption(caption, hashtags);
   const name = (names[net] ?? brand.name).replace(/^@/, "");

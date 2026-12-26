@@ -27,7 +27,7 @@ from ..services.conversation import (
     start_conversation,
 )
 from ..services.notifications import send_welcome_notification
-from ..services.post_writer import PosterIn
+from ..services.post_writer import MAX_SLIDES, PosterIn
 
 log = logging.getLogger("engine.internal")
 router = APIRouter(prefix="/internal/v1")
@@ -555,6 +555,7 @@ async def ai_status(x_service_token: str | None = Header(default=None)) -> dict:
 class PostWriteIn(BaseModel):
     tenant_id: uuid.UUID
     prompt: str = Field(min_length=3, max_length=2000)
+    slides: int = Field(1, ge=1, le=MAX_SLIDES)
 
 
 class PostImageIn(BaseModel):
@@ -581,7 +582,7 @@ async def posts_write(
 
     async with AsyncSessionLocal() as session, session.begin():
         try:
-            draft = await post_writer.write(session, payload.tenant_id, payload.prompt.strip())
+            draft = await post_writer.write(session, payload.tenant_id, payload.prompt.strip(), payload.slides)
             error = None if draft else (503, "AI belum aktif. Hubungi admin.")
         except QuotaExceeded:
             draft, error = None, (402, _NO_TOKENS)

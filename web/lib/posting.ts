@@ -10,7 +10,19 @@ export const POST_TEMPLATES = [
 
 export type PostTemplate = (typeof POST_TEMPLATES)[number]["value"];
 
+/** One picture of a carousel after the first; the first is the design itself. */
+export type PostSlide = {
+  headline: string;
+  subtitle: string;
+  points: string[];
+  footer: string;
+  idea: string; // what the AI picture shows
+  image?: string; // "" = not made yet
+  older?: string[];
+};
+
 export type PosterDesign = {
+  slides?: PostSlide[]; // mode "ai" only
   mode?: "ai" | "template"; // ai = the AI draws the whole picture; older posts have none = template
   image?: string; // finished AI picture (upload URL), "" = not made yet
   older?: string[]; // earlier AI pictures of this post, newest first
@@ -39,6 +51,7 @@ export type AiDraft = {
   time: string; // "19:00" WIB or ""
   background: string; // idea for the background picture
   missing: string[];
+  slides: { headline: string; subtitle: string; points: string[]; footer: string; background: string }[]; // after the first
 };
 
 export type PostInput = {
@@ -56,9 +69,17 @@ export const POSTER_W = 1080;
 export const POSTER_H = 1350; // 4:5, the tallest Instagram accepts
 export const POSTER_COLORS = ["#0f52ba", "#0f766e", "#b91c1c", "#c2410c", "#7c3aed", "#1f2937"];
 export const MAX_IMAGES = 10;
+export const MAX_SLIDES = 5; // AI pictures per post; keep in step with engine/app/services/post_writer.py
 export const MAX_OLDER = 12; // earlier AI pictures kept per post
 export const MAX_HASHTAGS = 5;
 export const MAX_CAPTION = 2200; // Instagram's limit, hashtags included
+
+/** The AI pictures of a post that are made, in order. */
+export const aiPictures = (d: PosterDesign): string[] => [d, ...(d.slides ?? [])].map((s) => s.image ?? "").filter(Boolean);
+
+/** The design with slide `n` changed (0 = the first picture). */
+export const withSlide = (d: PosterDesign, n: number, patch: Partial<PostSlide>): PosterDesign =>
+  n === 0 ? { ...d, ...patch } : { ...d, slides: d.slides?.map((s, i) => (i === n - 1 ? { ...s, ...patch } : s)) };
 
 /** Keep in step with full_caption in engine/app/services/post_publisher.py. */
 export function fullCaption(caption: string, hashtags: string[]): string {

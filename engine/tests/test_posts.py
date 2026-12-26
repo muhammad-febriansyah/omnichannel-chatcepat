@@ -16,7 +16,7 @@ from app.ai.llm import EchoProvider, ImageResult, OpenAIProvider, set_provider, 
 from app.models import Base, Channel, Plan, SocialPost, SocialPostTarget, Tenant
 from app.repositories import ai_billing
 from app.services import post_publisher
-from app.services.post_writer import PosterIn, WriterError, parse, poster_prompt
+from app.services.post_writer import PosterIn, WriterError, parse, parse_slides, poster_prompt
 
 
 def test_parse_cleans_the_answer():
@@ -63,6 +63,28 @@ def test_poster_prompt_quotes_the_text_and_numbers_the_pictures():
     assert '"Rona"' not in prompt  # the logo stands for the name
     assert '"Rona"' in poster_prompt(PosterIn(business="Rona"), "")[0]
     assert poster_prompt(PosterIn(business="Rona", show_brand=False), "x")[0].count("contains no text") == 1
+
+
+def test_gaps_left_by_the_model_are_dropped():
+    draft = parse(json.dumps({"headline": "Loker", "caption": "x", "points": ["Lokasi: ...", "Kirim ke [nomor WA]", "Jujur"], "slides": [{"headline": "x"}]}))
+    assert draft.points == ["Jujur"] and draft.slides == []
+
+
+def test_carousel_slides_must_all_be_there():
+    raw = json.dumps({"slides": [{"headline": "Rapikan CV", "background": "meja"}, {"headline": "Kirim"}, {"headline": "Lebih"}]})
+    assert [s.headline for s in parse_slides(raw, 2)] == ["Rapikan CV", "Kirim"]
+    with pytest.raises(WriterError):
+        parse_slides(raw, 4)
+
+
+def test_later_slides_follow_the_first_picture():
+    png = base64.b64encode(b"png").decode()
+    prompt, refs = poster_prompt(PosterIn(headline="Dua", slide=2, slides=3, style=png, logo=png), "x")
+    assert refs == [b"png", b"png"] and "slide 2 of 3" in prompt
+    assert "Image 1 is slide 1" in prompt and "Image 2 is the logo" in prompt
+    shots = {n: poster_prompt(PosterIn(slide=n, slides=5, style=png), "x")[0].split("Composition of this slide: ")[1].split("\n")[0] for n in (2, 3, 4, 5)}
+    assert len(set(shots.values())) == 4  # no two slides share a composition
+    assert "carousel" not in poster_prompt(PosterIn(headline="Satu"), "x")[0]
 
 
 @pytest.mark.asyncio

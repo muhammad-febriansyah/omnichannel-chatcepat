@@ -2,7 +2,7 @@
 
 import { useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Copy, Loader2, RotateCcw, Undo2 } from "lucide-react";
+import { Check, Copy, Download, Loader2, RotateCcw, Undo2 } from "lucide-react";
 import { DeleteButton } from "@/components/app/delete-button";
 import { useT } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
@@ -76,6 +76,27 @@ export function CopyCaption({ text }: { text: string }) {
       }
     >
       <Copy className="size-3.5" /> {t("Salin caption")}
+    </Button>
+  );
+}
+
+/** Every picture of the post, as separate files in order. */
+export function DownloadPictures({ urls, title }: { urls: string[]; title?: string }) {
+  const t = useT();
+  const label = urls.length > 1 ? t("Unduh {n} gambar", { n: urls.length }) : t("Unduh gambar");
+  const run = async () => {
+    for (const [i, url] of urls.entries()) {
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `postingan-${i + 1}.jpg`;
+      a.click();
+      await new Promise((done) => setTimeout(done, 400)); // browsers drop downloads that start together
+    }
+  };
+  // With a title = the small icon button on a card.
+  return (
+    <Button type="button" variant="outline" size={title ? "icon-sm" : "sm"} aria-label={title && `${label}: ${title}`} title={title && label} onClick={run} className={title && "relative z-10 ml-auto shrink-0"}>
+      <Download className="size-3.5" /> {!title && label}
     </Button>
   );
 }
