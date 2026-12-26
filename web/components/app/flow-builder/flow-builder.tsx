@@ -108,15 +108,18 @@ type Props = {
   allowedNodes?: string[] | null; // null = every step (plan entitlements)
   tags?: string[];
   templates?: BroadcastTemplateOpt[];
+  openTrigger?: boolean; // start with the trigger settings open
 };
 
-function Builder({ id, name: initialName, status: initialStatus, definition, docs = [], promos = [], channels = [], agents = [], otherFlows = [], allowedNodes = null, tags = [], templates = [] }: Props) {
+function Builder({ id, name: initialName, status: initialStatus, definition, docs = [], promos = [], channels = [], agents = [], otherFlows = [], allowedNodes = null, tags = [], templates = [], openTrigger = false }: Props) {
   const initial = useMemo(() => toRF(loadGraph(definition), agents), [definition, agents]);
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowRFNode>(initial.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initial.edges);
   const [name, setName] = useState(initialName);
   const [status, setStatus] = useState(initialStatus);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => (openTrigger && initial.nodes.find((n) => n.data.kind === "trigger")?.id) || null,
+  );
   const [dirty, setDirty] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(true);
   const [confirmOpen, setConfirmOpen] = useState(false);

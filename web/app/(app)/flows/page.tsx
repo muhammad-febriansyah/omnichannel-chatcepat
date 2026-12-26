@@ -1,6 +1,6 @@
 import { desc, eq } from "drizzle-orm";
 import Link from "next/link";
-import { Plus, Workflow, Zap, ArrowRight, ListChecks, Clock, LayoutTemplate, GraduationCap, Megaphone, ShieldCheck, Settings2, BookOpen } from "lucide-react";
+import { Plus, Workflow, Zap, ArrowRight, ListChecks, Clock, LayoutTemplate, ChevronLeft, ChevronRight, GraduationCap, Megaphone, ShieldCheck, Settings2, BookOpen, Unplug } from "lucide-react";
 import { loadBroadcastHistory, loadKnowledgeOverview } from "@/lib/automation-data";
 import { KnowledgeTab } from "@/components/app/knowledge/knowledge-tab";
 import { ReplySettings } from "@/components/app/reply-settings";
@@ -12,29 +12,35 @@ import { FlowGuide } from "@/components/app/flow-guide";
 import { TEMPLATE_CATEGORIES, type TemplateCategory } from "@/lib/flow-templates";
 import { cn } from "@/lib/utils";
 import { ActionLink } from "@/components/app/action-link";
-import { timeAgo } from "@/lib/format";
+import { ChannelBadge } from "@/components/app/channel-icon";
+import { triggerInfo } from "@/lib/flow-conflicts";
+import { statusLabel, timeAgo, type ChannelType } from "@/lib/format";
 import { db } from "@/lib/db";
 import { channels, flows } from "@/lib/db/schema";
 import { requirePageAbility } from "@/lib/session";
 import { allowedFlowNodes, hasFeature } from "@/lib/entitlements";
 import { createFlow, deleteFlow } from "@/lib/actions";
 import { DeleteButton } from "@/components/app/delete-button";
+import { FlowSearch } from "@/components/app/flow-search";
 import { FlowActiveToggle } from "@/components/app/flow-active-toggle";
 import { PlanLock } from "@/components/app/plan-lock";
 import { PageHeader } from "@/components/app/page-header";
 import { EmptyState } from "@/components/app/empty-state";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { StatusPill } from "@/components/app/status-pill";
 import { Card, CardContent } from "@/components/ui/card";
 import { getLang } from "@/lib/i18n/server";
 import { makeT } from "@/lib/i18n/core";
+
+const PAGE_SIZE = 9;
 
 async function load(tenantId: string | null) {
   if (!tenantId) return [];
   try {
     return await db.query.flows.findMany({
       where: eq(flows.tenantId, tenantId),
-      orderBy: [desc(flows.updatedAt)],
+      // Not by updatedAt: switching a flow on or off would move its card to another page.
+      orderBy: [desc(flows.createdAt), desc(flows.id)],
     });
   } catch {
     return [];
@@ -58,6 +64,16 @@ async function replySettings(tenantId: string) {
   );
 }
 
+function PageLink({ page, q, disabled, label, children }: { page: number; q: string; disabled: boolean; label: string; children: React.ReactNode }) {
+  const cls = buttonVariants({ variant: "outline", size: "icon-sm" });
+  if (disabled) return <span aria-hidden className={cn(cls, "opacity-50")}>{children}</span>;
+  return (
+    <Link href={`/flows?${new URLSearchParams({ ...(q && { q }), ...(page > 1 && { hal: String(page) }) })}`} aria-label={label} className={cls}>
+      {children}
+    </Link>
+  );
+}
+
 type Tab = "flow" | "broadcast" | "template" | "pengetahuan" | "pengaturan" | "panduan";
 
 const TABS: { value: Tab; label: string; icon: React.ElementType }[] = [
@@ -69,9 +85,10 @@ const TABS: { value: Tab; label: string; icon: React.ElementType }[] = [
   { value: "panduan", label: "Panduan", icon: GraduationCap },
 ];
 
-export default async function FlowsPage({ searchParams }: { searchParams: Promise<{ tab?: string; kat?: string }> }) {
+export default async function FlowsPage({ searchParams }: { searchParams: Promise<{ tab?: string; kat?: string; hal?: string; q?: string | string[] }> }) {
   const session = await requirePageAbility("flow.manage");
-  const { tab: rawTab, kat } = await searchParams;
+  const { tab: rawTab, kat, hal, q: rawQ } = await searchParams;
+  const q = (Array.isArray(rawQ) ? rawQ[0] : (rawQ ?? "")).trim();
   const lang = await getLang();
   const t = makeT(lang);
   const canBroadcast = can(session, "broadcast.manage");
@@ -88,12 +105,32 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
       />
     );
   }
-  const [rows, history] = await Promise.all([
+  const [rows, accounts, history] = await Promise.all([
     load(session.tenantId),
+    tab === "flow" && session.tenantId
+      ? db.query.channels.findMany({
+          where: eq(channels.tenantId, session.tenantId),
+          columns: { id: true, name: true, type: true, status: true },
+        })
+      : Promise.resolve([]),
     tab === "broadcast" && session.tenantId ? loadBroadcastHistory(session.tenantId).catch(() => []) : Promise.resolve([]),
   ]);
 
+  const accountById = new Map(accounts.map((a) => [a.id, a]));
   const active = rows.filter((f) => f.status === "active").length;
+  const needle = q.toLowerCase();
+  const found = needle
+    ? rows.filter((f) => {
+        const def = f.definition as { nodes?: { type?: string; trigger?: { match?: string[] } }[] };
+        const keywords = def?.nodes?.find((n) => n?.type === "trigger")?.trigger?.match ?? [];
+        const names = triggerInfo(f).channels.map((id) => accountById.get(id)?.name ?? "");
+        return [f.name, ...keywords, ...names].some((x) => x.toLowerCase().includes(needle));
+      })
+    : rows;
+  const pageCount = Math.max(1, Math.ceil(found.length / PAGE_SIZE));
+  const page = Math.min(pageCount, Math.max(1, Math.floor(Number(hal)) || 1));
+  const from = (page - 1) * PAGE_SIZE;
+  const pageRows = found.slice(from, from + PAGE_SIZE);
 
   return (
     <div className="p-6">
@@ -188,8 +225,11 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
               }
             />
           ) : (
+            <>
+            <FlowSearch q={q} />
+            {found.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">{t("Tidak ada hasil untuk “{q}”.", { q })}</p>}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {rows.map((f) => {
+              {pageRows.map((f) => {
                 const isActive = f.status === "active";
                 const def = f.definition as {
                   nodes?: { type?: string; trigger?: { match?: string[] } }[];
@@ -210,12 +250,17 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
                           : f.trigger === "broadcast"
                             ? "Broadcast terjadwal"
                             : "Keyword");
+                const info = triggerInfo(f);
+                // A deleted account is no longer in the map, so its flow shows as unlinked.
+                const linked = info.channels.flatMap((id) => accountById.get(id) ?? []);
+                // Flows activated before the one-account rule answer every account.
+                const everyAccount = isActive && info.kind !== "broadcast" && info.channels.length === 0;
                 return (
                   <div
                     key={f.id}
                     className="group relative flex flex-col gap-3 rounded-[16px] border border-border bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-brand-blue/40 hover:shadow-md"
                   >
-                    <Link href={`/flows/${f.id}`} className="flex flex-col gap-3">
+                    <Link href={`/flows/${f.id}${linked.length || everyAccount ? "" : "?pemicu=1"}`} className="flex flex-1 flex-col gap-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-brand-blue dark:bg-blue-500/10">
                         <Workflow className="size-5" />
@@ -242,8 +287,25 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
                         </p>
                       )}
                     </div>
+                    {linked.length > 0 ? (
+                      <div className="mt-auto flex items-center gap-2 rounded-xl bg-muted/50 px-3 py-2 text-xs">
+                        <ChannelBadge type={linked[0].type as ChannelType} size="md" />
+                        <span className="min-w-0 flex-1 truncate font-medium">{linked.map((a) => a.name).join(", ")}</span>
+                        {linked.length === 1 && linked[0].status !== "connected" && (
+                          <StatusPill tone="amber">{t(statusLabel(linked[0].status))}</StatusPill>
+                        )}
+                      </div>
+                    ) : everyAccount ? (
+                      <div className="mt-auto rounded-xl bg-muted/50 px-3 py-2 text-xs font-medium">{t("Semua akun")}</div>
+                    ) : (
+                      <div className="mt-auto flex items-center gap-2 rounded-xl border border-dashed border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300">
+                        <Unplug className="size-4 shrink-0" />
+                        <span className="min-w-0 flex-1 truncate">{t("Belum ada akun tertaut")}</span>
+                        <span className="shrink-0 font-semibold">{t("Pilih akun")}</span>
+                      </div>
+                    )}
                     </Link>
-                    <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs">
                       <span className="inline-flex items-center gap-1 text-muted-foreground">
                         <Clock className="size-3" />{" "}
                         {timeAgo(f.updatedAt) === "baru saja" ? t("Diperbarui baru saja") : t("Diperbarui {ago} lalu", { ago: timeAgo(f.updatedAt, lang) })}
@@ -272,6 +334,23 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
                 );
               })}
             </div>
+            {pageCount > 1 && (
+              <nav aria-label={t("Halaman flow")} className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+                <span>
+                  {t("Menampilkan")} <b className="font-semibold text-foreground">{from + 1}–{from + pageRows.length}</b> {t("dari")} {found.length}
+                </span>
+                <div className="flex items-center gap-2">
+                  <PageLink q={q} page={page - 1} disabled={page === 1} label={t("Halaman sebelumnya")}>
+                    <ChevronLeft className="size-4" />
+                  </PageLink>
+                  <span className="tabular-nums">{t("Halaman {a} dari {b}", { a: page, b: pageCount })}</span>
+                  <PageLink q={q} page={page + 1} disabled={page === pageCount} label={t("Halaman berikutnya")}>
+                    <ChevronRight className="size-4" />
+                  </PageLink>
+                </div>
+              </nav>
+            )}
+            </>
           )}
         </CardContent>
       </Card>

@@ -30,8 +30,9 @@ async function loadTemplates(tenantId: string): Promise<BroadcastTemplateOpt[]> 
   }
 }
 
-export default async function FlowEditorPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function FlowEditorPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pemicu?: string }> }) {
   const { id } = await params;
+  const { pemicu } = await searchParams;
   const session = await requirePageAbility("flow.manage");
   if (!session.tenantId) notFound();
   const flow = await db.query.flows.findFirst({
@@ -71,6 +72,7 @@ export default async function FlowEditorPage({ params }: { params: Promise<{ id:
       otherFlows={otherFlows}
       tags={tagRows.map((t) => t.name)}
       templates={templates}
+      openTrigger={pemicu === "1"}
     />
   );
 }
