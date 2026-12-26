@@ -19,6 +19,7 @@ import {
   assertFlowNodesAllowed,
   hasFeature,
   requireFeature,
+  withChannelSlot,
 } from "./entitlements";
 import { passwordVersion, requireSession, type Session } from "./session";
 import { allowAttempt, allowIp, clearAttempts, clientIp } from "./rate-limit";
@@ -472,23 +473,27 @@ export async function createChannel(input: {
 
   // unofficial butuh scan QR (gateway) → pending; lainnya langsung connected kalau creds ada.
   const status = input.type === "wa_unofficial" ? "pending" : "connected";
-  const [row] = await db
-    .insert(channels)
-    .values({
-      tenantId: session.tenantId,
-      type: input.type,
-      name: input.name.trim(),
-      status,
-      credentials: encryptCreds(input.credentials), // AES-256-GCM at-rest
-      externalId: input.externalId || null,
-      // Balas otomatis: unofficial default OFF (nomor pribadi rawan banned bila
-      // auto-reply) — harus di-ON-kan sadar risiko. Channel resmi default ON.
-      autoReplyEnabled: input.type !== "wa_unofficial",
-      autoReplyMode: "hybrid",
-      defaultFlowId: null,
-      ...(await workspaceReplyFallback(session.tenantId)),
-    })
-    .returning({ id: channels.id });
+  const tenantId = session.tenantId;
+  const fallback = await workspaceReplyFallback(tenantId);
+  const [row] = await withChannelSlot(session, input.type, (tx) =>
+    tx
+      .insert(channels)
+      .values({
+        tenantId,
+        type: input.type,
+        name: input.name.trim(),
+        status,
+        credentials: encryptCreds(input.credentials), // AES-256-GCM at-rest
+        externalId: input.externalId || null,
+        // Balas otomatis: unofficial default OFF (nomor pribadi rawan banned bila
+        // auto-reply) — harus di-ON-kan sadar risiko. Channel resmi default ON.
+        autoReplyEnabled: input.type !== "wa_unofficial",
+        autoReplyMode: "hybrid",
+        defaultFlowId: null,
+        ...fallback,
+      })
+      .returning({ id: channels.id }),
+  );
 
   // Telegram: daftarkan webhook ke Bot API supaya pesan masuk diterima gateway.
   // Butuh TELEGRAM_WEBHOOK_BASE (URL publik gateway).
@@ -684,15 +689,19 @@ export async function connectMetaPage(pageId: string): Promise<void> {
       .set({ status: "connected", credentials, updatedAt: sql`now()` })
       .where(and(eq(channels.id, own.id), eq(channels.tenantId, session.tenantId)));
   } else {
-    await db.insert(channels).values({
-      tenantId: session.tenantId,
-      type: oauth.platform,
-      name: page.name,
-      status: "connected",
-      credentials,
-      externalId,
-      ...(await workspaceReplyFallback(session.tenantId)),
-    });
+    const tenantId = session.tenantId;
+    const fallback = await workspaceReplyFallback(tenantId);
+    await withChannelSlot(session, oauth.platform, (tx) =>
+      tx.insert(channels).values({
+        tenantId,
+        type: oauth.platform,
+        name: page.name,
+        status: "connected",
+        credentials,
+        externalId,
+        ...fallback,
+      }),
+    );
   }
 
   store.delete(authCookieDelete(FB_OAUTH_COOKIE));
@@ -728,19 +737,23 @@ export async function connectWhatsAppEmbedded(input: {
   });
 
   // external_id = phone_number_id (resolver gateway WA). credentials utk kirim balasan.
-  await db.insert(channels).values({
-    tenantId: session.tenantId,
-    type: "wa_official",
-    name,
-    status: "connected",
-    credentials: encryptCreds({
-      access_token: token,
-      phone_number_id: input.phoneNumberId,
-      waba_id: input.wabaId,
+  const tenantId = session.tenantId;
+  const fallback = await workspaceReplyFallback(tenantId);
+  await withChannelSlot(session, "wa_official", (tx) =>
+    tx.insert(channels).values({
+      tenantId,
+      type: "wa_official",
+      name,
+      status: "connected",
+      credentials: encryptCreds({
+        access_token: token,
+        phone_number_id: input.phoneNumberId,
+        waba_id: input.wabaId,
+      }),
+      externalId: input.phoneNumberId,
+      ...fallback,
     }),
-    externalId: input.phoneNumberId,
-    ...(await workspaceReplyFallback(session.tenantId)),
-  });
+  );
 
   revalidatePath("/", "layout");
 }

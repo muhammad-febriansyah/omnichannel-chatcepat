@@ -896,3 +896,15 @@ test("steps below a condition with many branches do not overlap it", () => {
   assert.equal(y.c - y.start, 190); // ordinary steps keep the usual spacing
   assert.ok(y.b - y.c >= 404, String(y.b - y.c)); // measured height of a 13-output step
 });
+
+test("channel limits lock at the plan total and per type", () => {
+  const { channelLimitHit, TIER_DEFAULTS } = loadTS("lib/plan-config.ts");
+  const basic = TIER_DEFAULTS.basic.limits; // 2 channels
+  assert.equal(channelLimitHit(basic, { telegram: 1 }, "instagram"), null);
+  assert.deepEqual(channelLimitHit(basic, { telegram: 1, facebook: 1 }, "instagram"), { scope: "total", max: 2 });
+  assert.deepEqual(channelLimitHit(basic, { telegram: 5 }, "telegram"), { scope: "total", max: 2 }); // after a downgrade
+  const perType = { ...basic, maxChannels: null, channels: { ...basic.channels, instagram: 1 } };
+  assert.deepEqual(channelLimitHit(perType, { instagram: 1 }, "instagram"), { scope: "type", max: 1 });
+  assert.equal(channelLimitHit(perType, { instagram: 1, telegram: 9 }, "telegram"), null);
+  assert.equal(channelLimitHit(TIER_DEFAULTS.enterprise.limits, { telegram: 99 }, "telegram"), null);
+});

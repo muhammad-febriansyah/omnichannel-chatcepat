@@ -108,22 +108,30 @@ const FIELDS: Record<
   wa_unofficial: [],
 };
 
-export function ConnectChannelForm({ waUnofficialEnabled }: { waUnofficialEnabled: boolean }) {
+type Props = {
+  waUnofficialEnabled: boolean;
+  usage: { planName: string; used: number; max: number | null; locked: ChannelType[] } | null; // null = no limit
+};
+
+export function ConnectChannelForm(props: Props) {
   return (
     <Suspense>
-      <ConnectChannel waUnofficialEnabled={waUnofficialEnabled} />
+      <ConnectChannel {...props} />
     </Suspense>
   );
 }
 
-function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean }) {
+function ConnectChannel({ waUnofficialEnabled, usage }: Props) {
   const params = useSearchParams();
   const tr = useT();
   const types = waUnofficialEnabled ? TYPES : TYPES.filter((t) => t.value !== "wa_unofficial");
   const [type, setType] = useState<ChannelType>(() => {
     const t = params.get("type");
-    return types.some((x) => x.value === t) ? (t as ChannelType) : "wa_official";
+    if (types.some((x) => x.value === t)) return t as ChannelType;
+    return types.find((x) => !usage?.locked.includes(x.value))?.value ?? "wa_official";
   });
+  const isLocked = usage?.locked.includes(type) ?? false;
+  const full = usage !== null && usage.max !== null && usage.used >= usage.max;
   // WA Official / Facebook / Instagram: login Meta (disarankan) atau input manual ID + token.
   const [waMode, setWaMode] = useState<"embedded" | "manual">("embedded");
   const isMeta = type === "facebook" || type === "instagram";
@@ -183,6 +191,13 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
       </Link>
       <PageHeader title={tr("Hubungkan Channel")} description={tr("Pilih tipe channel lalu isi kredensial.")} />
 
+      {usage && usage.max !== null && (
+        <p className="mb-5 inline-flex items-center gap-2 rounded-full bg-card px-3.5 py-1.5 text-sm text-muted-foreground">
+          {full && <Lock className="size-3.5 text-amber-600" />}
+          {tr("{used} dari {max} channel terpakai · Paket {plan}", { used: usage.used, max: usage.max, plan: usage.planName })}
+        </p>
+      )}
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
         {/* Type picker */}
         <div>
@@ -193,6 +208,7 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
             {types.map((t) => {
               const active = type === t.value;
               const meta = CHANNEL_META[t.value];
+              const locked = usage?.locked.includes(t.value) ?? false;
               return (
                 <button
                   key={t.value}
@@ -223,7 +239,7 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
                   </span>
 
                   <span
-                    className="flex size-10 items-center justify-center rounded-xl text-white shadow-sm ring-1 ring-black/5 transition-transform group-hover:scale-105"
+                    className={cn("flex size-10 items-center justify-center rounded-xl text-white shadow-sm ring-1 ring-black/5 transition-transform group-hover:scale-105", locked && "opacity-50 grayscale")}
                     style={{ background: meta.color }}
                   >
                     <ChannelIcon type={t.value} className="size-5" />
@@ -240,6 +256,11 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
                       >
                         {tr(t.tag.label)}
                       </span>
+                      {locked && (
+                        <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold", TAG_CLS.amber)}>
+                          <Lock className="size-2.5" /> {tr("Terkunci")}
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs leading-snug text-muted-foreground">
                       {tr(t.desc)}
@@ -275,7 +296,7 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
               </div>
             </div>
 
-            {(type === "wa_official" || isMeta) && (
+            {!isLocked && (type === "wa_official" || isMeta) && (
               <div className="flex gap-2 px-5 pt-5">
                 {(["embedded", "manual"] as const).map((m) => (
                   <button
@@ -295,7 +316,20 @@ function ConnectChannel({ waUnofficialEnabled }: { waUnofficialEnabled: boolean 
               </div>
             )}
 
-            {type === "wa_official" && waMode === "embedded" ? (
+            {isLocked ? (
+              <div className="flex flex-col items-center gap-3 p-6 text-center">
+                <span className="grid size-12 place-items-center rounded-2xl bg-brand-blue/10 text-brand-blue">
+                  <Lock className="size-6" />
+                </span>
+                <p className="font-semibold">{tr(full ? "Batas channel paket tercapai" : "Batas akun jenis ini tercapai")}</p>
+                <p className="text-sm text-muted-foreground">
+                  {tr("Paket {plan} sudah penuh untuk pilihan ini. Upgrade paket, atau putuskan channel yang tidak dipakai.", { plan: usage?.planName ?? "" })}
+                </p>
+                <Link href="/billing" className={cn(buttonVariants({ size: "lg" }), "w-full")}>
+                  {tr("Lihat Paket")}
+                </Link>
+              </div>
+            ) : type === "wa_official" && waMode === "embedded" ? (
               <div className="p-5">
                 <WaEmbeddedSignup />
               </div>

@@ -6,11 +6,13 @@ import { broadcastRecipients, channels, knowledgeDocuments, plans, tenants, user
 import { PLAN_LABEL, type TenantPlan } from "./plan";
 import {
   CHANNEL_KINDS,
+  channelLimitHit,
   nodeAllowed,
   resolveEntitlements,
   type ChannelKind,
   type PlanEntitlements,
   type PlanFeature,
+  type PlanLimitsConfig,
 } from "./plan-config";
 import type { Session } from "./session";
 
@@ -92,24 +94,58 @@ async function countTenant(tenantId: string, table: typeof channels | typeof use
   return Number(row?.n ?? 0);
 }
 
-// Total channel limit + per-type limit (e.g. Paket Plus: maks 2 WA, 2 IG).
-export async function assertCanAddChannel(session: Session, type?: ChannelKind): Promise<void> {
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function channelCounts(tenantId: string, exec: typeof db | Tx = db): Promise<Partial<Record<ChannelKind, number>>> {
+  const rows = await exec
+    .select({ type: channels.type, n: sql<number>`count(*)::int` })
+    .from(channels)
+    .where(eq(channels.tenantId, tenantId))
+    .groupBy(channels.type);
+  return Object.fromEntries(rows.map((r) => [r.type, Number(r.n)]));
+}
+
+function assertChannelRoom(session: Session, limits: PlanLimitsConfig, counts: Partial<Record<ChannelKind, number>>, type: ChannelKind) {
+  const hit = channelLimitHit(limits, counts, type);
+  if (!hit) return;
+  if (hit.scope === "total") {
+    throw new PlanLimitError(`Paket ${planLabel(session)} maksimal ${hit.max} channel. Upgrade untuk menambah channel.`);
+  }
+  const label = CHANNEL_KINDS.find((c) => c.value === type)?.label ?? type;
+  throw new PlanLimitError(`Paket ${planLabel(session)} maksimal ${hit.max} akun ${label}. Upgrade untuk menambah.`);
+}
+
+// Channels used vs. the plan, for the channel pages. null = no limit applies (platform admin).
+export async function channelUsage(session: Session) {
+  if (unlimited(session) || !session.tenantId) return null;
+  const [{ limits, planName }, counts] = await Promise.all([sessionEntitlements(session), channelCounts(session.tenantId)]);
+  return {
+    planName,
+    used: Object.values(counts).reduce((s, n) => s + n, 0),
+    max: limits.maxChannels,
+    locked: CHANNEL_KINDS.map((c) => c.value).filter((k) => channelLimitHit(limits, counts, k)),
+  };
+}
+
+// Early check, before any call to Meta or Telegram. withChannelSlot has the final word.
+export async function assertCanAddChannel(session: Session, type: ChannelKind): Promise<void> {
   if (unlimited(session) || !session.tenantId) return;
   const { limits } = await sessionEntitlements(session);
-  if (limits.maxChannels !== null && (await countTenant(session.tenantId, channels)) >= limits.maxChannels) {
-    throw new PlanLimitError(`Paket ${planLabel(session)} maksimal ${limits.maxChannels} channel. Upgrade untuk menambah channel.`);
-  }
-  const perType = type ? limits.channels[type] : null;
-  if (type && perType !== null) {
-    const [row] = await db
-      .select({ n: sql<number>`count(*)::int` })
-      .from(channels)
-      .where(and(eq(channels.tenantId, session.tenantId), eq(channels.type, type)));
-    if (Number(row?.n ?? 0) >= perType) {
-      const label = CHANNEL_KINDS.find((c) => c.value === type)?.label ?? type;
-      throw new PlanLimitError(`Paket ${planLabel(session)} maksimal ${perType} akun ${label}. Upgrade untuk menambah.`);
+  assertChannelRoom(session, limits, await channelCounts(session.tenantId), type);
+}
+
+// Runs the insert with the limit checked under a per-tenant lock, so two connects at
+// the same moment can't both take the last slot.
+export async function withChannelSlot<T>(session: Session, type: ChannelKind, insert: (tx: Tx) => Promise<T>): Promise<T> {
+  const tenantId = session.tenantId;
+  const limits = unlimited(session) || !tenantId ? null : (await sessionEntitlements(session)).limits;
+  return db.transaction(async (tx) => {
+    if (limits && tenantId) {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"channels:" + tenantId}))`);
+      assertChannelRoom(session, limits, await channelCounts(tenantId, tx), type);
     }
-  }
+    return insert(tx);
+  });
 }
 
 export async function assertCanAddAgent(session: Session): Promise<void> {

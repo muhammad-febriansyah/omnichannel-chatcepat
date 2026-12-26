@@ -1,7 +1,8 @@
 import { desc, eq } from "drizzle-orm";
-import { Plus, Plug, QrCode, RefreshCw } from "lucide-react";
+import { Lock, Plus, Plug, QrCode, RefreshCw } from "lucide-react";
 import { db } from "@/lib/db";
 import { channels } from "@/lib/db/schema";
+import { channelUsage } from "@/lib/entitlements";
 import { requirePageAbility } from "@/lib/session";
 import { CHANNEL_META, ChannelType, statusLabel, timeAgo } from "@/lib/format";
 import { PageHeader } from "@/components/app/page-header";
@@ -46,7 +47,8 @@ async function load(tenantId: string | null) {
 
 export default async function ChannelsPage() {
   const session = await requirePageAbility("channel.view");
-  const rows = await load(session.tenantId);
+  const [rows, usage] = await Promise.all([load(session.tenantId), channelUsage(session)]);
+  const full = usage !== null && usage.max !== null && usage.used >= usage.max;
   const lang = await getLang();
   const t = makeT(lang);
 
@@ -62,13 +64,21 @@ export default async function ChannelsPage() {
         title={t("Channel")}
         description={
           rows.length
-            ? t("{n} channel · {c} terhubung", { n: rows.length, c: connected })
+            ? usage && usage.max !== null
+              ? t("{used} dari {max} channel terpakai · Paket {plan}", { used: usage.used, max: usage.max, plan: usage.planName })
+              : t("{n} channel · {c} terhubung", { n: rows.length, c: connected })
             : t("WhatsApp, Telegram, Facebook, atau Instagram")
         }
         actions={
-          <ActionLink href="/channels/connect">
-            <Plus className="size-4" /> {t("Hubungkan Channel")}
-          </ActionLink>
+          full ? (
+            <ActionLink href="/billing">
+              <Lock className="size-4" /> {t("Upgrade untuk tambah channel")}
+            </ActionLink>
+          ) : (
+            <ActionLink href="/channels/connect">
+              <Plus className="size-4" /> {t("Hubungkan Channel")}
+            </ActionLink>
+          )
         }
       />
 

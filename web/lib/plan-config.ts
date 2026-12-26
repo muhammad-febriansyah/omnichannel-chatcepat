@@ -25,6 +25,18 @@ export const PLAN_FEATURES: { value: PlanFeature; label: string; desc: string; h
   { value: "multiNumber", label: "Multi nomor per CS", desc: "Satu CS pegang banyak nomor", hidden: true },
 ];
 
+/** Which channel limit is reached for `type`: the plan total, the per-type limit, or none. */
+export function channelLimitHit(
+  limits: PlanLimitsConfig,
+  counts: Partial<Record<ChannelKind, number>>,
+  type: ChannelKind,
+): { scope: "total" | "type"; max: number } | null {
+  const total = Object.values(counts).reduce((s, n) => s + n, 0);
+  if (limits.maxChannels !== null && total >= limits.maxChannels) return { scope: "total", max: limits.maxChannels };
+  const max = limits.channels[type];
+  return max !== null && (counts[type] ?? 0) >= max ? { scope: "type", max } : null;
+}
+
 // null = tanpa batas.
 export type PlanLimitsConfig = {
   maxChannels: number | null; // total semua channel
