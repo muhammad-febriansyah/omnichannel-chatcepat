@@ -46,7 +46,10 @@ class Entitlements:
     flow_nodes: tuple[str, ...] | None  # None = every flow step
 
     def node_allowed(self, kind: str) -> bool:
-        # broadcast_message is governed by the "broadcast" feature, not the node list.
+        # broadcast_message is governed by the "broadcast" feature, not the node list;
+        # send_catalog needs the "catalog" feature on top of it.
+        if kind == "send_catalog" and not self.features.get("catalog", False):
+            return False
         return kind in ("trigger", "broadcast_message") or self.flow_nodes is None or kind in self.flow_nodes
 
     def flow_allowed(self, flow) -> bool:

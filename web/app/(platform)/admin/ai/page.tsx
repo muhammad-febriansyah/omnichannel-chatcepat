@@ -37,7 +37,6 @@ export default async function AdminAiPage({ searchParams }: { searchParams: Prom
   const session = await requireSession();
   if (!session.isPlatformAdmin) notFound();
   const { tab: raw } = await searchParams;
-  const tab: Tab = TABS.some((t) => t.value === raw) ? (raw as Tab) : "model";
 
   const since = daysAgo(30);
   const [providers, models, features, packs, byTenant, byFeature, tenantList] = await Promise.all([
@@ -73,6 +72,12 @@ export default async function AdminAiPage({ searchParams }: { searchParams: Prom
     db.query.tenants.findMany({ columns: { id: true, name: true }, orderBy: [asc(tenants.name)] }),
   ]);
 
+  // Without an own provider the AI runs on the key in the server's env and these two tabs do
+  // nothing, so they are left out. /admin/ai?tab=model still opens them, to add a provider.
+  const custom = providers.length > 0 || features.some((f) => !f.isEnabled) || raw === "model" || raw === "fitur";
+  const tabs = TABS.filter((x) => custom || (x.value !== "model" && x.value !== "fitur"));
+  const tab: Tab = tabs.find((x) => x.value === raw)?.value ?? tabs[0].value;
+
   const data: AiAdminData = {
     providers: providers.map((p) => ({ id: p.id, name: p.name, kind: p.kind, baseUrl: p.baseUrl ?? "", isActive: p.isActive, keyHint: maskKey(p.apiKey) })),
     models: models.map((m) => ({
@@ -96,13 +101,13 @@ export default async function AdminAiPage({ searchParams }: { searchParams: Prom
     <div className="p-6">
       <PageHeader
         title="AI & Token"
-        description="Hubungkan provider AI, pilih model tiap fitur, atur potongan token, dan jual paket top-up."
+        description={custom ? "Hubungkan provider AI, pilih model tiap fitur, atur potongan token, dan jual paket top-up." : "Jual paket top-up token dan pantau pemakaian AI tiap tenant."}
         tabs={
           <div className="inline-flex flex-wrap gap-1 rounded-[16px] border border-border bg-card p-1 shadow-sm">
-            {TABS.map((t) => (
+            {tabs.map((t) => (
               <Link
                 key={t.value}
-                href={t.value === "model" ? "/admin/ai" : `/admin/ai?tab=${t.value}`}
+                href={`/admin/ai?tab=${t.value}`}
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors",
                   t.value === tab ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground",

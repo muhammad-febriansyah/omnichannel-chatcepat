@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Send, CheckCheck, XCircle, ShieldOff, Clock, MousePointerClick, Tag, Workflow, AlertTriangle } from "lucide-react";
 import { db } from "@/lib/db";
 import { broadcasts, channels, flows } from "@/lib/db/schema";
+import { requirePageFeature } from "@/lib/entitlements";
 import { requirePageAbility } from "@/lib/session";
 import { cleanIDR, CHANNEL_META, type ChannelType } from "@/lib/format";
 import { ActionLink } from "@/components/app/action-link";
@@ -87,6 +88,7 @@ async function buttonClicks(tenantId: string, broadcastId: string) {
 export default async function BroadcastDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const session = await requirePageAbility("broadcast.manage");
+  await requirePageFeature(session, "/flows", "broadcast");
   const lang = await getLang();
   const t = makeT(lang);
   const loc = localeOf(lang);

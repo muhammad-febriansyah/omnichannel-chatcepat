@@ -5,18 +5,20 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { SimpleSelect } from "@/components/app/simple-select";
 import { errorMessage } from "@/lib/action-error";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useForm, Controller, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Save, Plus, X, Check } from "lucide-react";
+import { ArrowLeft, ArrowRight, Save, Plus, X, Check } from "lucide-react";
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ActionLink } from "@/components/app/action-link";
 import { createPlan, updatePlan, type PlanInput } from "@/lib/billing-actions";
 import { cn } from "@/lib/utils";
-import { PlanEntitlementsEditor } from "@/components/app/plan-entitlements-editor";
+import { EntitlementList } from "@/components/app/entitlement-list";
+import { PlanLimitsFields, PlanMenusFields, PlanSection } from "@/components/app/plan-entitlements-editor";
+import { useT } from "@/components/i18n-provider";
 import { TIER_DEFAULTS, type PlanEntitlements } from "@/lib/plan-config";
 import { PageHeader } from "@/components/app/page-header";
 
@@ -66,6 +68,14 @@ export interface PlanInitial {
   entitlements?: PlanEntitlements;
 }
 
+const STEPS = [
+  { title: "Info & harga", hint: "Nama, tier, dan harga paket." },
+  { title: "Batas", hint: "Jumlah channel, token AI, tim, dan broadcast." },
+  { title: "Menu & fitur", hint: "Menu dan langkah flow yang didapat klien." },
+  { title: "Tampilan & cek", hint: "Isi kartu harga, lalu periksa sebelum disimpan." },
+];
+const LAST = STEPS.length - 1;
+
 const inputCls =
   "h-11 w-full text-sm";
 
@@ -78,12 +88,22 @@ export function PlanForm({
   planId?: string;
   initial?: PlanInitial;
 }) {
+  const t = useT();
   const [pending, start] = useTransition();
+  const [step, setStep] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
+  // A new step starts at its title, also for screen readers.
+  useEffect(() => {
+    if (moved.current) heading.current?.focus();
+    moved.current = true;
+  }, [step]);
   const [ent, setEnt] = useState<PlanEntitlements>(initial?.entitlements ?? TIER_DEFAULTS[initial?.tier ?? "pro"]);
   const {
     register,
     handleSubmit,
     control,
+    trigger,
     formState: { errors },
   } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -101,6 +121,12 @@ export function PlanForm({
       sortOrder: initial?.sortOrder ?? 0,
     },
   });
+
+  // Every checked field is on the first step, so that one is checked before leaving it.
+  async function go(to: number) {
+    if (step === 0 && to > 0 && !(await trigger(undefined, { shouldFocus: true }))) return;
+    setStep(to);
+  }
 
   function onSubmit(v: Values) {
     const quotaRaw = v.quota;
@@ -137,16 +163,52 @@ export function PlanForm({
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)}>
+    <form
+      noValidate
+      onSubmit={(e) => {
+        // Enter in a field of a new plan goes on to the next step; only the last one saves.
+        if (mode === "create" && step < LAST) {
+          e.preventDefault();
+          void go(step + 1);
+          return;
+        }
+        void handleSubmit(onSubmit, () => setStep(0))(e);
+      }}
+    >
       <PageHeader
         title={mode === "edit" ? "Edit Paket" : "Paket Baru"}
         description={"Paket harga global SaaS untuk seluruh tenant ChatCepat."}
       />
       <Card>
+        <ol className="grid grid-cols-4 gap-1 border-b border-border px-3 pb-4 sm:gap-2 sm:px-6" aria-label="Langkah pengisian">
+          {STEPS.map((s, i) => (
+            <li key={s.title}>
+              <button
+                type="button"
+                aria-current={i === step ? "step" : undefined}
+                onClick={() => go(i)}
+                className="flex w-full flex-col items-center gap-1.5 rounded-xl px-1 py-2 text-center outline-none transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 sm:flex-row sm:gap-3 sm:px-3 sm:text-left"
+              >
+                <span
+                  className={cn(
+                    "grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold tabular-nums",
+                    i === step ? "bg-primary text-primary-foreground" : i < step ? "bg-blue-50 text-brand-blue dark:bg-blue-500/10" : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {i < step ? <Check className="size-4" /> : i + 1}
+                </span>
+                <span className={cn("text-[11px] font-medium leading-tight sm:text-sm", i === step ? "text-foreground" : "text-muted-foreground")}>{s.title}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
         <CardContent className="space-y-6">
-          {/* Identitas */}
           <div>
-            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Identitas</h3>
+            <h2 ref={heading} tabIndex={-1} className="scroll-mt-52 text-lg font-semibold outline-none">{STEPS[step].title}</h2>
+            <p className="text-sm text-muted-foreground">{STEPS[step].hint}</p>
+          </div>
+
+          {step === 0 && (
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">
@@ -195,13 +257,6 @@ export function PlanForm({
                   <p className="mt-1.5 text-xs font-medium text-danger">{errors.sortOrder.message}</p>
                 )}
               </div>
-            </div>
-          </div>
-
-          {/* Harga & kuota */}
-          <div className="border-t border-border pt-6">
-            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Harga &amp; Kuota</h3>
-            <div className="grid gap-4 sm:grid-cols-3">
               <div>
                 <label htmlFor="priceIdr" className="mb-1.5 block text-sm font-medium text-foreground">
                   Harga
@@ -258,9 +313,35 @@ export function PlanForm({
                   )}
                 />
               </div>
+              <div className="sm:col-span-2">
+                <label htmlFor="description" className="mb-1.5 block text-sm font-medium text-foreground">
+                  Deskripsi
+                </label>
+                <Textarea
+                  id="description"
+                  {...register("description")}
+                  rows={2}
+                  placeholder="Cocok untuk bisnis yang sedang bertumbuh."
+                  className="w-full py-2.5 text-sm"
+                />
+                {errors.description && (
+                  <p className="mt-1.5 text-xs font-medium text-danger">{errors.description.message}</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {step === 1 && <PlanLimitsFields value={ent} onChange={setEnt} />}
+          {step === 2 && <PlanMenusFields value={ent} onChange={setEnt} />}
+
+          {step === LAST && (
+            <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+              <div className="space-y-6">
+                <PlanSection title="Kartu harga">
+                  <div className="space-y-4">
               <div>
                 <label htmlFor="quota" className="mb-1.5 block text-sm font-medium text-foreground">
-                  Kuota Pesan
+                  Kuota percakapan / bulan
                 </label>
                 <Controller
                   control={control}
@@ -278,38 +359,14 @@ export function PlanForm({
                           const d = onlyDigits(e.target.value);
                           field.onChange(d === "" ? "" : Number(d));
                         }}
-                        placeholder="Unlimited"
+                        placeholder="mis. 5.000"
                         className={cn(inputCls, "tabular-nums")}
                       />
                     );
                   }}
                 />
                 {errors.quota && <p className="mt-1.5 text-xs font-medium text-danger">{errors.quota.message}</p>}
-                <p className="mt-1.5 text-xs text-muted-foreground">Kosongkan = unlimited.</p>
-              </div>
-            </div>
-          </div>
-
-          <PlanEntitlementsEditor value={ent} onChange={setEnt} />
-
-          {/* Detail */}
-          <div className="border-t border-border pt-6">
-            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Detail</h3>
-            <div className="space-y-4">
-              <div>
-                <label htmlFor="description" className="mb-1.5 block text-sm font-medium text-foreground">
-                  Deskripsi
-                </label>
-                <Textarea
-                  id="description"
-                  {...register("description")}
-                  rows={2}
-                  placeholder="Cocok untuk bisnis yang sedang bertumbuh."
-                  className="w-full py-2.5 text-sm"
-                />
-                {errors.description && (
-                  <p className="mt-1.5 text-xs font-medium text-danger">{errors.description.message}</p>
-                )}
+                <p className="mt-1.5 text-xs text-muted-foreground">Hanya tulisan di halaman harga, tidak membatasi klien. Kosong = tidak ditulis.</p>
               </div>
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-foreground">Poin jualan (tampil di halaman harga)</label>
@@ -331,13 +388,10 @@ export function PlanForm({
                   Ketik fitur lalu tekan Enter. Klik ✕ untuk menghapus.
                 </p>
               </div>
-            </div>
-          </div>
-
-          {/* Opsi */}
-          <div className="border-t border-border pt-6">
-            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Opsi</h3>
-            <div className="flex flex-wrap gap-6">
+                  </div>
+                </PlanSection>
+                <PlanSection title="Opsi">
+                  <div className="flex flex-col gap-4">
               <Controller
                 control={control}
                 name="isActive"
@@ -358,20 +412,64 @@ export function PlanForm({
                   </label>
                 )}
               />
+                  </div>
+                </PlanSection>
+              </div>
+              <PlanSummary control={control}>
+                <EntitlementList e={ent} t={t} />
+              </PlanSummary>
             </div>
-          </div>
+          )}
         </CardContent>
 
-        <CardFooter className="justify-end gap-2 border-t border-border">
-          <ActionLink href="/admin/plans" variant="outline" className="px-5">
-            Batal
-          </ActionLink>
-          <Button type="submit" size="lg" disabled={pending} className="px-5">
-            <Save className="size-4" /> {pending ? "Menyimpan…" : "Simpan Paket"}
-          </Button>
+        <CardFooter className="flex-wrap justify-between gap-2 border-t border-border">
+          {step === 0 ? (
+            <ActionLink href="/admin/plans" variant="outline" className="px-5">
+              Batal
+            </ActionLink>
+          ) : (
+            <Button type="button" variant="outline" size="lg" className="px-5" onClick={() => go(step - 1)}>
+              <ArrowLeft className="size-4" /> Kembali
+            </Button>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {step < LAST && (
+              // A submit button in a new plan, or Enter in a field does nothing.
+              <Button
+                key="next"
+                type={mode === "edit" ? "button" : "submit"}
+                variant={mode === "edit" ? "outline" : "default"}
+                size="lg"
+                className="px-5"
+                onClick={mode === "edit" ? () => go(step + 1) : undefined}
+              >
+                Lanjut <ArrowRight className="size-4" />
+              </Button>
+            )}
+            {(mode === "edit" || step === LAST) && (
+              <Button key="save" type="submit" size="lg" disabled={pending} className="px-5">
+                <Save className="size-4" /> {pending ? "Menyimpan…" : "Simpan Paket"}
+              </Button>
+            )}
+          </div>
         </CardFooter>
       </Card>
     </form>
+  );
+}
+
+// The plan as it will be sold, to check before saving.
+function PlanSummary({ control, children }: { control: ReturnType<typeof useForm<Values>>["control"]; children: React.ReactNode }) {
+  const [name, price, period] = useWatch({ control, name: ["name", "priceIdr", "period"] });
+  return (
+    <aside aria-label="Ringkasan paket" className="rounded-[16px] bg-muted/50 p-5">
+      <p className="text-xs text-muted-foreground">Yang didapat klien</p>
+      <p className="mt-1 break-words text-lg font-semibold">{String(name).trim() || "Tanpa nama"}</p>
+      <p className="mb-4 text-sm font-medium tabular-nums text-brand-blue">
+        {Number(price) > 0 ? `Rp ${groupID(Number(price))} / ${period === "year" ? "tahun" : "bulan"}` : "Harga custom"}
+      </p>
+      {children}
+    </aside>
   );
 }
 

@@ -17,7 +17,7 @@ import {
   assertCanAddChannel,
   assertCanAddKb,
   assertFlowNodesAllowed,
-  hasFeature,
+  requireAutomationOrBroadcast,
   requireFeature,
   withChannelSlot,
 } from "./entitlements";
@@ -603,6 +603,7 @@ export async function setReplyFallback(input: { action: FallbackAction; message:
   const session = await requireSession();
   requireAbility(session, "flow.manage");
   if (!session.tenantId) throw userError("Tenant tidak ditemukan");
+  await requireAutomationOrBroadcast(session);
   if (!["ai", "message", "silent"].includes(input.action)) throw userError("Pilihan balasan tidak valid");
   await db
     .update(channels)
@@ -994,6 +995,7 @@ export async function addKnowledge(title: string, text: string) {
   const session = await requireSession();
   requireAbility(session, "knowledge.manage");
   if (!session.tenantId) throw userError("Tenant tidak ditemukan");
+  await requireAutomationOrBroadcast(session);
   await assertCanAddKb(session); // lock: batas dokumen knowledge base per paket (admin bypass)
   const res = await fetch(`${ENGINE}/knowledge`, {
     method: "POST",
@@ -1050,13 +1052,6 @@ export async function aiAgentStatus(): Promise<boolean> {
 }
 
 // --- Flows (06) ---
-// Flow builder is open to plans with Otomasi or Broadcast (broadcast lives in flows);
-// what each flow may do is checked again on save.
-async function requireAutomationOrBroadcast(session: Session): Promise<void> {
-  if (await hasFeature(session, "broadcast")) return;
-  await requireFeature(session, "automation", "Otomasi");
-}
-
 export async function createFlow() {
   const session = await requireSession();
   requireAbility(session, "flow.manage");
@@ -1867,6 +1862,7 @@ export async function uploadBroadcastMedia(form: FormData): Promise<{ url: strin
   const session = await requireSession();
   requireAbility(session, "broadcast.manage");
   if (!session.tenantId) throw userError("Tenant tidak ditemukan");
+  await requireFeature(session, "broadcast", "Broadcast");
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) throw userError("Pilih gambar terlebih dulu");
   const rel = await saveImage(file, `broadcast/${session.tenantId}`);

@@ -1,7 +1,7 @@
 import { errorMessage } from "@/lib/action-error";
 import { requireSession } from "@/lib/session";
 import { requireAbility } from "@/lib/rbac";
-import { assertCanAddKb } from "@/lib/entitlements";
+import { assertCanAddKb, requireAutomationOrBroadcast } from "@/lib/entitlements";
 import { enginePost, MAX_UPLOAD_BYTES } from "@/lib/engine-call";
 import { revalidatePath } from "next/cache";
 
@@ -13,6 +13,7 @@ export async function POST(request: Request) {
   requireAbility(session, "knowledge.manage");
   if (!session.tenantId) return Response.json({ error: "Tenant tidak ditemukan" }, { status: 400 });
   try {
+    await requireAutomationOrBroadcast(session);
     await assertCanAddKb(session);
     const form = await request.formData();
     const file = form.get("file");

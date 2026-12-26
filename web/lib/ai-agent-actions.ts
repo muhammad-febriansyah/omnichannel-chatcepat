@@ -7,6 +7,7 @@ import { z } from "zod";
 import { db } from "./db";
 import { aiAgentKnowledge, aiAgents, knowledgeDocuments, promos } from "./db/schema";
 import { requireAbility } from "./rbac";
+import { requireAutomationOrBroadcast } from "./entitlements";
 import { requireSession } from "./session";
 import { businessToEngine, type AgentInput } from "./ai-agent-options";
 
@@ -54,6 +55,7 @@ async function tenantSession() {
   const session = await requireSession();
   requireAbility(session, "knowledge.manage");
   if (!session.tenantId) throw userError("Tenant tidak ditemukan");
+  await requireAutomationOrBroadcast(session);
   return { session, tenantId: session.tenantId };
 }
 

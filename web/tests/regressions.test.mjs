@@ -932,6 +932,17 @@ test("a WhatsApp-only plan hides the Facebook/Instagram menus, and only what is 
   assert.deepEqual(channelLimitHit(limits, { telegram: 1, wa_official: 1 }, "instagram"), { scope: "type", max: 0 });
 });
 
+test("the catalog step is closed when the plan has no catalog", () => {
+  const { openFlowNodes, nodeAllowed, TIER_DEFAULTS } = loadTS("lib/plan-config.ts");
+  const all = ["send_text", "send_catalog", "ai_agent"];
+  const pro = TIER_DEFAULTS.pro;
+  assert.equal(openFlowNodes(pro, all), null);
+  const off = { ...pro, features: { ...pro.features, catalog: false } };
+  assert.deepEqual(openFlowNodes(off, all), ["send_text", "ai_agent"]);
+  assert.deepEqual(openFlowNodes({ ...off, flowNodes: ["send_catalog", "send_text"] }, all), ["send_text"]);
+  assert.equal(nodeAllowed(openFlowNodes(off, all), "send_catalog"), false);
+});
+
 test("linking an account updates the runtime trigger and the canvas, nothing else", () => {
   const { withTriggerAccount, accountFits } = loadTS("lib/flow-conflicts.ts");
   const def = {

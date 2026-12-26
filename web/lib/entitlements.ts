@@ -11,12 +11,14 @@ import {
   noSocial,
   nodeAllowed,
   openFeatures,
+  openFlowNodes,
   resolveEntitlements,
   type ChannelKind,
   type PlanEntitlements,
   type PlanFeature,
   type PlanLimitsConfig,
 } from "./plan-config";
+import { PALETTE_GROUPS } from "@/components/app/flow-builder/meta";
 import type { Session } from "./session";
 
 // Batas per paket kini diatur superadmin di Konsol → Paket (plans.limits,
@@ -64,7 +66,7 @@ export const tenantEntitlements = cache(async (tenantId: string, tier: TenantPla
       where: and(eq(channels.tenantId, tenantId), inArray(channels.type, ["facebook", "instagram"])),
       columns: { id: true },
     }));
-  return { ...ent, features: openFeatures(ent, hasSocial), aiTokensMonthly: expired ? 0 : ent.aiTokensMonthly, planName: row?.name ?? PLAN_LABEL[tier] };
+  return { ...ent, features: openFeatures(ent, hasSocial), flowNodes: openFlowNodes(ent, PALETTE_GROUPS.flatMap((g) => g.kinds)), aiTokensMonthly: expired ? 0 : ent.aiTokensMonthly, planName: row?.name ?? PLAN_LABEL[tier] };
 });
 
 export async function sessionEntitlements(session: Session) {
@@ -101,6 +103,13 @@ export async function planWith(...features: PlanFeature[]): Promise<string | nul
 export async function requireFeature(session: Session, feature: PlanFeature, label: string): Promise<void> {
   if (await hasFeature(session, feature)) return;
   throw new PlanLimitError(`Fitur ${label} tidak tersedia di paket ${planLabel(session)}. Upgrade paket untuk mengaktifkan.`);
+}
+
+/** Automation (flows, AI knowledge, reply settings) is open to plans with Otomasi or
+ *  Broadcast, as broadcasts are made in flows; what a flow may do is checked on save. */
+export async function requireAutomationOrBroadcast(session: Session): Promise<void> {
+  if (await hasFeature(session, "broadcast")) return;
+  await requireFeature(session, "automation", "Otomasi");
 }
 
 // Flow steps the plan allows (null = all). Admin = all.

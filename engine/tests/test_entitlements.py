@@ -53,6 +53,14 @@ def test_flow_with_step_outside_plan_is_blocked():
     assert ent.flow_allowed(flow("broadcast", "broadcast_message", "send_text"))
 
 
+def test_catalog_step_needs_the_catalog_feature():
+    for nodes in (None, ["send_text", "send_catalog"]):
+        ent = resolve("pro", {"feature_flags": {"catalog": False}, "flow_nodes": nodes})
+        assert not ent.flow_allowed(flow("keyword", "send_catalog"))
+        assert ent.flow_allowed(flow("keyword", "send_text"))
+    assert resolve("pro", None).flow_allowed(flow("keyword", "send_catalog"))
+
+
 def test_posts_need_facebook_or_instagram():
     off = {"wa_official": None, "facebook": 0, "instagram": 0}
     assert resolve("basic", None).features["posts"] is True

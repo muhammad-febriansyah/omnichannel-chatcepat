@@ -23,7 +23,7 @@ export const PLAN_FEATURES: { value: PlanFeature; label: string; desc: string; h
   { value: "catalog", label: "Katalog Produk", desc: "Produk, harga, kirim katalog" },
   { value: "reports", label: "Laporan", desc: "Analitik percakapan & tim" },
   { value: "comments", label: "Komentar", desc: "Komentar Facebook & Instagram per postingan" },
-  { value: "posts", label: "Postingan", desc: "Buat poster & caption dengan AI, jadwalkan ke Facebook & Instagram" },
+  { value: "posts", label: "Postingan", desc: "Buat gambar, carousel & caption dengan AI untuk Facebook & Instagram" },
   { value: "multiNumber", label: "Multi nomor per CS", desc: "Satu CS pegang banyak nomor", hidden: true },
 ];
 
@@ -140,6 +140,12 @@ export const whatsappOnly = (l: PlanLimitsConfig) =>
 export function openFeatures(e: Pick<PlanEntitlements, "limits" | "features">, hasSocial = false): Record<PlanFeature, boolean> {
   const closed = noSocial(e.limits);
   return { ...e.features, comments: e.features.comments && (!closed || hasSocial), posts: e.features.posts && !closed };
+}
+
+/** Flow steps that really work on the plan: Kirim Katalog needs the catalog feature.
+ *  `all` = every step there is, for plans without a list. Same rule in engine/app/repositories/entitlements.py. */
+export function openFlowNodes(e: Pick<PlanEntitlements, "features" | "flowNodes">, all: string[]): string[] | null {
+  return e.features.catalog ? e.flowNodes : (e.flowNodes ?? all).filter((k) => k !== "send_catalog");
 }
 
 export function nodeAllowed(flowNodes: string[] | null, kind: string): boolean {

@@ -11,7 +11,7 @@ import { db } from "./db";
 import { aiUnanswered, knowledgeFaqs } from "./db/schema";
 import { requireAbility } from "./rbac";
 import { requireSession } from "./session";
-import { assertCanAddKb } from "./entitlements";
+import { assertCanAddKb, requireAutomationOrBroadcast } from "./entitlements";
 import { enginePost } from "./engine-call";
 import { MAX_IMPORT_ROWS } from "./table-import";
 
@@ -29,6 +29,7 @@ async function tenantSession() {
   const session = await requireSession();
   requireAbility(session, "knowledge.manage");
   if (!session.tenantId) throw userError("Tenant tidak ditemukan");
+  await requireAutomationOrBroadcast(session);
   return session.tenantId;
 }
 
@@ -99,6 +100,7 @@ export async function importKnowledgeUrl(url: string, title: string): Promise<{ 
   if (!session.tenantId) throw userError("Tenant tidak ditemukan");
   const clean = url.trim();
   if (!/^https?:\/\/\S+$/i.test(clean) || clean.length > 500) throw userError("Masukkan alamat lengkap, mis. https://tokoanda.com/faq");
+  await requireAutomationOrBroadcast(session);
   await assertCanAddKb(session);
   try {
     const data = await enginePost<{ chars: number }>("/knowledge/url", session.role, {

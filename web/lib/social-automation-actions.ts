@@ -2,7 +2,6 @@
 
 import { userError } from "@/lib/action-error";
 import { revalidatePath } from "next/cache";
-import { requireAbility } from "./rbac";
 import { requireSession } from "./session";
 
 const gateway = process.env.GATEWAY_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
@@ -81,7 +80,8 @@ export type AutomationActivity = {
 
 async function socialRequest<T>(session: Awaited<ReturnType<typeof requireSession>>, path: string, init?: RequestInit): Promise<T> {
   if (!session.tenantId) throw userError("Tenant aktif tidak ditemukan");
-  requireAbility(session, "flow.manage");
+  // Internal tool: hidden from clients, so its actions are closed to them too.
+  if (session.role !== "admin") throw userError("Tidak diizinkan");
   const headers = new Headers(init?.headers);
   headers.set("X-Workspace-ID", session.tenantId);
   if (process.env.SOCIAL_API_TOKEN) headers.set("Authorization", `Bearer ${process.env.SOCIAL_API_TOKEN}`);
@@ -94,7 +94,6 @@ async function socialRequest<T>(session: Awaited<ReturnType<typeof requireSessio
 
 export async function getAutomationPageData() {
   const session = await requireSession();
-  requireAbility(session, "flow.manage");
   const [accounts, rules, incoming, activity] = await Promise.all([
     socialRequest<SocialAccount[]>(session, "/api/accounts"),
     socialRequest<AutoReplyRule[]>(session, "/api/automation/rules"),
