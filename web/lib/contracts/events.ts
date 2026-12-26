@@ -15,6 +15,7 @@ export interface ChatCepatEvents {
   outbound?: OutboundCommand;
   status?: MessageStatus;
   realtime?: RealtimeEvent;
+  typing?: TypingSignal;
   [k: string]: unknown;
 }
 /**
@@ -43,6 +44,9 @@ export interface InboundMessage {
    * provider_message_id pesan yang dibalas / tombolnya diklik
    */
   reply_to?: string | null;
+  /**
+   * Diisi bila inbound adalah komentar postingan FB/IG (bukan DM)
+   */
   comment?: SocialComment;
   provider_message_id: string;
   timestamp: string;
@@ -61,7 +65,7 @@ export interface Media {
   [k: string]: unknown;
 }
 /**
- * Diisi bila inbound adalah komentar postingan FB/IG (bukan DM)
+ * Komentar postingan Facebook Page / Instagram (webhook feed/comments).
  */
 export interface SocialComment {
   comment_id: string;
@@ -139,5 +143,17 @@ export interface RealtimeEvent {
   payload: {
     [k: string]: unknown;
   };
+  [k: string]: unknown;
+}
+/**
+ * Pub/Sub message.typing (Engine -> Gateway): AI sedang menyusun balasan, tampilkan "mengetik" ke pelanggan. Best-effort, tidak disimpan.
+ */
+export interface TypingSignal {
+  channel_id: string;
+  to: Party;
+  /**
+   * provider_message_id pesan pelanggan (wajib untuk WhatsApp Cloud API)
+   */
+  message_id: string;
   [k: string]: unknown;
 }

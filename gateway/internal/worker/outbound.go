@@ -18,6 +18,8 @@ type Outbound struct {
 	Registry *channels.Registry
 	Store    channels.ChannelStore
 	Consumer string
+
+	typing sync.Map // chatKey → context.CancelFunc of a running typing call
 }
 
 const (
@@ -89,6 +91,7 @@ func (w *Outbound) process(ctx context.Context, m bus.OutMsg) {
 		return
 	}
 
+	w.stopTyping(cmd.ChannelId, cmd.To)
 	providerID, err := w.sendWithRetry(ctx, adapter, cmd, info.Credentials)
 	if err != nil {
 		w.fail(ctx, st, err)

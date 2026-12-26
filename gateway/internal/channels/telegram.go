@@ -85,7 +85,7 @@ func (t *Telegram) Send(ctx context.Context, cmd contracts.OutboundCommand, cred
 
 	if cmd.Humanize != nil && *cmd.Humanize {
 		// Best effort. Telegram shows "typing" for 5 seconds at most.
-		_, _ = t.call(ctx, token, "sendChatAction", map[string]string{"chat_id": cmd.To.ExternalId, "action": "typing"}, nil)
+		_ = t.sendTyping(ctx, token, cmd.To.ExternalId)
 		if !humanPause(ctx, min(typingDelay(len(body)), 5*time.Second)) {
 			return "", ctx.Err()
 		}
@@ -107,6 +107,20 @@ func (t *Telegram) Send(ctx context.Context, cmd contracts.OutboundCommand, cred
 		}
 	}
 	return firstID, nil
+}
+
+// Typing shows "typing" for about 5 seconds; the engine repeats the signal.
+func (t *Telegram) Typing(ctx context.Context, sig contracts.TypingSignal, creds Credentials) error {
+	token := creds.String("bot_token")
+	if token == "" {
+		return fmt.Errorf("telegram: bot_token kosong")
+	}
+	return t.sendTyping(ctx, token, sig.To.ExternalId)
+}
+
+func (t *Telegram) sendTyping(ctx context.Context, token, chatID string) error {
+	_, err := t.call(ctx, token, "sendChatAction", map[string]string{"chat_id": chatID, "action": "typing"}, nil)
+	return err
 }
 
 // telegramKeyboard shows options as reply buttons: a tap sends the label as a normal

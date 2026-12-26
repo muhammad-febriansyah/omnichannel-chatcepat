@@ -332,6 +332,41 @@ func (w *Whatsmeow) Send(ctx context.Context, cmd contracts.OutboundCommand, cre
 	return string(resp.ID), nil
 }
 
+// Typing marks the chat read and shows "typing…" while the AI is composing. Same order
+// as a reply: online, a reading pause, blue ticks, then typing. Only on a session that is
+// already connected; reconnecting is Send's job.
+func (w *Whatsmeow) Typing(ctx context.Context, sig contracts.TypingSignal, _ Credentials) error {
+	w.mu.Lock()
+	sess, ok := w.clients[sig.ChannelId]
+	w.mu.Unlock()
+	if !ok || !sess.cli.IsConnected() {
+		return nil
+	}
+	to, err := parseRecipient(sig.To.ExternalId)
+	if err != nil {
+		return err
+	}
+	if !sleepCtx(ctx, readDelay()) {
+		return nil // the reply is already going out and shows typing itself
+	}
+	gen := w.presence.bump(sig.ChannelId)
+	// No reply may follow (AI error, handover): go offline anyway. The extra wait
+	// outlasts the engine's refresh, so the number stays online while the AI thinks.
+	go func() {
+		time.Sleep(typingOnlineFor)
+		w.goOfflineLater(sess.cli, sig.ChannelId, gen)
+	}()
+	_ = sess.cli.SendPresence(ctx, types.PresenceAvailable)
+	if unread := w.reads.takeChat(sig.ChannelId, to.User); len(unread) > 0 {
+		// Taken from the list, so it must be marked read even when a reply cancels ctx.
+		markReadNow(context.WithoutCancel(ctx), sess.cli, unread)
+	}
+	if ctx.Err() != nil {
+		return nil
+	}
+	return sess.cli.SendChatPresence(ctx, to, types.ChatPresenceComposing, types.ChatPresenceMediaText)
+}
+
 // ensure mengembalikan sesi tersambung; lazy-restore dari sqlstore via device_jid.
 func (w *Whatsmeow) ensure(ctx context.Context, channelID string, creds Credentials) (*waSession, error) {
 	w.mu.Lock()
@@ -395,6 +430,9 @@ func (w *Whatsmeow) ensure(ctx context.Context, channelID string, creds Credenti
 	w.put(channelID, sess)
 	return sess, nil
 }
+
+// typingOnlineFor is longer than the engine repeats the signal (8 s) plus readDelay.
+const typingOnlineFor = 10 * time.Second
 
 // waitConnected polls until the client is connected again (or the wait/ctx ends).
 func waitConnected(ctx context.Context, cli *whatsmeow.Client, max time.Duration) bool {

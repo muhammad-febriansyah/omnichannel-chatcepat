@@ -127,6 +127,7 @@ func main() {
 		defer close(outboundDone)
 		ow.Run(ctx)
 	}()
+	go ow.RunTyping(ctx) // "mengetik…" selama AI menyusun balasan
 
 	// HTTP: webhook + WS.
 	// Same secret as web/lib/realtime-token.ts (falls back to SERVICE_TOKEN).

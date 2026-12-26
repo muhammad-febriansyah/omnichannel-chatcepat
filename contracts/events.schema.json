@@ -124,6 +124,17 @@
         "payload": { "type": "object" }
       },
       "required": ["type", "payload"]
+    },
+
+    "TypingSignal": {
+      "type": "object",
+      "description": "Pub/Sub message.typing (Engine -> Gateway): AI sedang menyusun balasan, tampilkan \"mengetik\" ke pelanggan. Best-effort, tidak disimpan.",
+      "properties": {
+        "channel_id": { "type": "string", "format": "uuid" },
+        "to": { "$ref": "#/definitions/Party" },
+        "message_id": { "type": "string", "description": "provider_message_id pesan pelanggan (wajib untuk WhatsApp Cloud API)" }
+      },
+      "required": ["channel_id", "to", "message_id"]
     }
   },
   "type": "object",
@@ -131,6 +142,7 @@
     "inbound": { "$ref": "#/definitions/InboundMessage" },
     "outbound": { "$ref": "#/definitions/OutboundCommand" },
     "status": { "$ref": "#/definitions/MessageStatus" },
-    "realtime": { "$ref": "#/definitions/RealtimeEvent" }
+    "realtime": { "$ref": "#/definitions/RealtimeEvent" },
+    "typing": { "$ref": "#/definitions/TypingSignal" }
   }
 }

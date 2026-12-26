@@ -24,6 +24,7 @@ from . import rag
 from . import metered, registry
 from .llm import Turn
 from .styles import AgentSpec, business_prompt, examples_prompt, fill_placeholders, identity_prompt, style_prompt
+from .typing_signal import show_typing
 
 _WIB = timezone(timedelta(hours=7))
 
@@ -385,17 +386,19 @@ async def try_ai(
     if not await metered.has_balance(session, conv.tenant_id):
         return AIResult(reply=AI_ESCALATION_MESSAGE, handoff=True)
 
-    spec = await _agent_spec(session, conv, channel, agent_id, inline)
-    history = await _build_history(session, conv, query)
-    system, _sources = await build_system_prompt(
-        session, conv.tenant_id, spec, query, getattr(contact, "name", None), history
-    )
-    try:
-        result = await metered.chat(
-            session, conv.tenant_id, "flow_reply", system, query, history, conversation_id=conv.id
+    # The customer sees "typing…" from here until the answer is ready.
+    async with show_typing(channel, contact, inbound):
+        spec = await _agent_spec(session, conv, channel, agent_id, inline)
+        history = await _build_history(session, conv, query)
+        system, _sources = await build_system_prompt(
+            session, conv.tenant_id, spec, query, getattr(contact, "name", None), history
         )
-    except metered.QuotaExceeded:
-        return AIResult(reply=AI_ESCALATION_MESSAGE, handoff=True)
+        try:
+            result = await metered.chat(
+                session, conv.tenant_id, "flow_reply", system, query, history, conversation_id=conv.id
+            )
+        except metered.QuotaExceeded:
+            return AIResult(reply=AI_ESCALATION_MESSAGE, handoff=True)
     if result is None:
         return None
     answer = (result.text or "").strip()

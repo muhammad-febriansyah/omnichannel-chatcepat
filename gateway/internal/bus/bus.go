@@ -22,6 +22,7 @@ const (
 	StreamStatus   = "message.status"
 	GroupGateway   = "gateway"
 	realtimePrefix = "realtime."
+	typingChannel  = "message.typing" // Pub/Sub, same name as engine config.TYPING_CHANNEL
 	sendingKey     = "gateway:sending:"
 )
 
@@ -168,6 +169,20 @@ func (b *Bus) AckOutbound(ctx context.Context, id string) error {
 // PublishRealtime: fire-and-forget ke dashboard per tenant.
 func (b *Bus) PublishRealtime(ctx context.Context, tenantID string, payload []byte) error {
 	return b.rdb.Publish(ctx, realtimePrefix+tenantID, payload).Err()
+}
+
+// PublishTyping: normally published by the engine; here for tests / tooling.
+func (b *Bus) PublishTyping(ctx context.Context, sig *contracts.TypingSignal) error {
+	raw, err := json.Marshal(sig)
+	if err != nil {
+		return err
+	}
+	return b.rdb.Publish(ctx, typingChannel, raw).Err()
+}
+
+// SubscribeTyping: signals that the AI is composing a reply (engine → gateway).
+func (b *Bus) SubscribeTyping(ctx context.Context) *redis.PubSub {
+	return b.rdb.Subscribe(ctx, typingChannel)
 }
 
 // Subscribe ke realtime.<tenant> (dipakai WS hub).

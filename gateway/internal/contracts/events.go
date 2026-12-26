@@ -57,6 +57,9 @@ type EventsSchemaJson struct {
 
 	// Status corresponds to the JSON schema field "status".
 	Status *MessageStatus `json:"status,omitempty,omitzero" yaml:"status,omitempty" mapstructure:"status,omitempty"`
+
+	// Typing corresponds to the JSON schema field "typing".
+	Typing *TypingSignal `json:"typing,omitempty,omitzero" yaml:"typing,omitempty" mapstructure:"typing,omitempty"`
 }
 
 // Stream message.inbound (Gateway -> Engine).
@@ -589,5 +592,42 @@ func (j *SocialComment) UnmarshalJSON(value []byte) error {
 		return err
 	}
 	*j = SocialComment(plain)
+	return nil
+}
+
+// Pub/Sub message.typing (Engine -> Gateway): AI sedang menyusun balasan,
+// tampilkan "mengetik" ke pelanggan. Best-effort, tidak disimpan.
+type TypingSignal struct {
+	// ChannelId corresponds to the JSON schema field "channel_id".
+	ChannelId string `json:"channel_id" yaml:"channel_id" mapstructure:"channel_id"`
+
+	// provider_message_id pesan pelanggan (wajib untuk WhatsApp Cloud API)
+	MessageId string `json:"message_id" yaml:"message_id" mapstructure:"message_id"`
+
+	// To corresponds to the JSON schema field "to".
+	To Party `json:"to" yaml:"to" mapstructure:"to"`
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *TypingSignal) UnmarshalJSON(value []byte) error {
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["channel_id"]; raw != nil && !ok {
+		return fmt.Errorf("field channel_id in TypingSignal: required")
+	}
+	if _, ok := raw["message_id"]; raw != nil && !ok {
+		return fmt.Errorf("field message_id in TypingSignal: required")
+	}
+	if _, ok := raw["to"]; raw != nil && !ok {
+		return fmt.Errorf("field to in TypingSignal: required")
+	}
+	type Plain TypingSignal
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	*j = TypingSignal(plain)
 	return nil
 }

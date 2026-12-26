@@ -39,6 +39,7 @@ CONSUMER_GROUP = "engine"
 
 # Pub/Sub realtime per tenant
 REALTIME_PREFIX = "realtime."
+TYPING_CHANNEL = "message.typing"  # Pub/Sub, sama dengan gateway/internal/bus
 
 # Service window WA official (jam)
 SERVICE_WINDOW_HOURS = 24

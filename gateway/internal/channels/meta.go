@@ -507,6 +507,22 @@ func (m *MetaSender) Send(ctx context.Context, cmd contracts.OutboundCommand, cr
 	return out.Messages[0].ID, nil
 }
 
+// Typing marks the customer's message read and shows "typing…" (up to 25 seconds).
+// The Cloud API only offers both together, tied to the message id.
+func (m *MetaSender) Typing(ctx context.Context, sig contracts.TypingSignal, creds Credentials) error {
+	phoneNumberID := creds.String("phone_number_id")
+	token := creds.String("access_token")
+	if phoneNumberID == "" || token == "" {
+		return fmt.Errorf("meta: phone_number_id/access_token kosong")
+	}
+	return postIndicator(ctx, m.http, phoneNumberID, token, map[string]any{
+		"messaging_product": "whatsapp",
+		"status":            "read",
+		"message_id":        sig.MessageId,
+		"typing_indicator":  map[string]any{"type": "text"},
+	})
+}
+
 // MessengerSender mengirim lewat Messenger Platform Send API (Facebook + Instagram).
 // Endpoint sama untuk keduanya: POST /{page_id|ig_id}/messages, recipient.id = PSID/IGSID.
 // credentials: page_id (= external_id), access_token (page access token).
@@ -600,29 +616,50 @@ var humanPause = sleepCtx
 // reply length, then the caller sends. Indicator errors are ignored (best-effort);
 // false only when ctx ends.
 func (m *MessengerSender) actLikeHuman(ctx context.Context, pageID, token string, recipient map[string]any, bodyLen int) bool {
-	m.senderAction(ctx, pageID, token, recipient, "mark_seen")
+	_ = m.senderAction(ctx, pageID, token, recipient, "mark_seen")
 	if !humanPause(ctx, readDelay()) {
 		return false
 	}
-	m.senderAction(ctx, pageID, token, recipient, "typing_on")
+	_ = m.senderAction(ctx, pageID, token, recipient, "typing_on")
 	return humanPause(ctx, typingDelay(bodyLen))
 }
 
+// Typing marks the message seen and shows "typing…" (up to 20 seconds).
+func (m *MessengerSender) Typing(ctx context.Context, sig contracts.TypingSignal, creds Credentials) error {
+	pageID := creds.String("page_id")
+	token := creds.String("access_token")
+	if pageID == "" || token == "" {
+		return fmt.Errorf("messenger: page_id/access_token kosong")
+	}
+	recipient := map[string]any{"id": sig.To.ExternalId}
+	_ = m.senderAction(ctx, pageID, token, recipient, "mark_seen")
+	return m.senderAction(ctx, pageID, token, recipient, "typing_on")
+}
+
 // senderAction posts a sender_action (mark_seen / typing_on) to the Send API.
-func (m *MessengerSender) senderAction(ctx context.Context, pageID, token string, recipient map[string]any, action string) {
-	reqBody, _ := json.Marshal(map[string]any{"recipient": recipient, "sender_action": action})
-	endpoint := fmt.Sprintf(graphBase+"/%s/messages", pageID)
+func (m *MessengerSender) senderAction(ctx context.Context, pageID, token string, recipient map[string]any, action string) error {
+	return postIndicator(ctx, m.http, pageID, token, map[string]any{"recipient": recipient, "sender_action": action})
+}
+
+// postIndicator posts a read/typing indicator to /{account}/messages.
+func postIndicator(ctx context.Context, client *http.Client, accountID, token string, payload map[string]any) error {
+	reqBody, _ := json.Marshal(payload)
+	endpoint := fmt.Sprintf(graphBase+"/%s/messages", accountID)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(reqBody))
 	if err != nil {
-		return
+		return err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := m.http.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
-		return
+		return err
 	}
-	resp.Body.Close()
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("meta: indikator ditolak (HTTP %d)", resp.StatusCode)
+	}
+	return nil
 }
 
 // messengerAttachmentType maps a MIME type to Messenger/Instagram attachment types.

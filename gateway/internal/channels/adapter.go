@@ -43,6 +43,12 @@ type Adapter interface {
 	Send(ctx context.Context, cmd contracts.OutboundCommand, creds Credentials) (providerMessageID string, err error)
 }
 
+// Typer is implemented by adapters that can show "typing…" while the AI is still
+// composing. The platform hides it again when the reply arrives or after some seconds.
+type Typer interface {
+	Typing(ctx context.Context, sig contracts.TypingSignal, creds Credentials) error
+}
+
 // Registry memetakan channel type → adapter.
 type Registry struct {
 	adapters map[contracts.ChannelType]Adapter

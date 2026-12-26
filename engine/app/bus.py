@@ -14,6 +14,7 @@ from .config import (
     REDIS_URL,
     STREAM_OUTBOUND,
     STREAM_STATUS,
+    TYPING_CHANNEL,
 )
 
 _client: redis.Redis | None = None
@@ -78,6 +79,11 @@ async def publish_status(payload_json: str) -> str:
 async def publish_realtime(tenant_id: str, payload_json: str) -> int:
     """Fire-and-forget realtime ke channel per tenant."""
     return await client().publish(f"{REALTIME_PREFIX}{tenant_id}", payload_json)
+
+
+async def publish_typing(payload_json: str) -> int:
+    """Fire-and-forget: AI is composing a reply, the gateway shows "typing…"."""
+    return await client().publish(TYPING_CHANNEL, payload_json)
 
 
 async def close() -> None:
