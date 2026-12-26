@@ -83,3 +83,19 @@ export function takenAccounts(others: FlowTriggerInfo[]): Map<string, string> {
   }
   return taken;
 }
+
+/** The active comment flow answering this post (its own posts, or every post), if any. */
+export function commentFlowFor<F extends { id: string; name: string; trigger: string; definition: unknown }>(
+  active: F[],
+  channelId: string,
+  postId: string,
+): F | undefined {
+  return active.find((f) => {
+    const info = triggerInfo(f);
+    if (info.kind !== "comment" || (info.channels.length && !info.channels.includes(channelId))) return false;
+    const nodes = ((f.definition as { nodes?: unknown[] } | null)?.nodes ?? []) as { type?: string; trigger?: { posts?: unknown } }[];
+    const posts = nodes.find((n) => n?.type === "trigger")?.trigger?.posts;
+    // Facebook ids are "<page>_<post>"; the engine accepts either form too.
+    return !Array.isArray(posts) || posts.length === 0 || posts.some((p) => postId === String(p) || postId.endsWith(`_${p}`));
+  });
+}

@@ -22,7 +22,7 @@ import { requirePageAbility } from "@/lib/session";
 import { allowedFlowNodes, hasFeature } from "@/lib/entitlements";
 import { createFlow, deleteFlow } from "@/lib/actions";
 import { DeleteButton } from "@/components/app/delete-button";
-import { FlowSearch } from "@/components/app/flow-search";
+import { UrlSearch } from "@/components/app/url-search";
 import { FlowActiveToggle } from "@/components/app/flow-active-toggle";
 import { PlanLock } from "@/components/app/plan-lock";
 import { PageHeader } from "@/components/app/page-header";
@@ -228,7 +228,7 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
             />
           ) : (
             <>
-            <FlowSearch q={q} />
+            <UrlSearch q={q} path="/flows" placeholder={t("Cari nama flow, keyword, atau akun…")} label={t("Cari flow")} className="mb-4" />
             {found.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">{t("Tidak ada hasil untuk “{q}”.", { q })}</p>}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {pageRows.map((f) => {

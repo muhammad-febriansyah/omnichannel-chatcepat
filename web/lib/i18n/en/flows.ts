@@ -177,6 +177,7 @@ Object.assign(flows, {
   "Semua pesan yang masuk": "Every incoming message",
   "Belum ada label tombol": "No button labels yet",
   "Semua komentar FB/IG": "All FB/IG comments",
+  "Komentar di {n} postingan terpilih": "Comments on {n} selected posts",
   "Semua kontak opt-in": "All opted-in contacts",
   "segera saat diaktifkan": "as soon as it's activated",
   "Belum ada keyword": "No keywords yet",

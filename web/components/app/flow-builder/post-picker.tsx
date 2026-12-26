@@ -11,7 +11,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { gooeyToast } from "@/components/ui/goey-toaster";
-import { listChannelPosts, type SocialPost } from "@/lib/social-posts";
+import type { SocialPost } from "@/lib/meta-posts";
+import { listChannelPosts } from "@/lib/social-posts";
 import type { ChannelOption } from "./config-panel";
 import { useT } from "@/components/i18n-provider";
 

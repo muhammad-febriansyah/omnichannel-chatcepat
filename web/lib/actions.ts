@@ -30,7 +30,7 @@ import { registerTelegramWebhook, deleteTelegramWebhook, getTelegramBot } from "
 import { encryptCreds, decryptCreds } from "./channel-crypto";
 import { createWaTemplateOnMeta, listWaChannelCreds, uploadTemplateSample, type CreateWaTemplateInput } from "./wa-templates";
 import { getConversation } from "./queries";
-import { compileGraph, starterGraph, validateRuntimeNodes, type RuntimeNode } from "./flow-graph";
+import { compileGraph, starterGraph, validateRuntimeNodes, type FlowGraph, type RuntimeNode } from "./flow-graph";
 import { applyFlowBroadcast, prepareFlowBroadcast, type FlowBroadcastInfo, type FlowBroadcastResult } from "./flow-broadcast";
 import { accountFits, conflictMessage, findFlowConflicts, PICK_ACCOUNT, triggerInfo, withTriggerAccount, type FlowTriggerInfo } from "./flow-conflicts";
 import { ACTING_TENANT_COOKIE, COOKIE_MAX_AGE, IMPERSONATE_COOKIE, SESSION_COOKIE, signSession, authCookieOptions, authCookieDelete } from "./auth";
@@ -933,6 +933,7 @@ export async function replyToComment(conversationId: string, messageId: string, 
     throw userError(msg || "Gagal membalas komentar");
   }
   revalidatePath(`/inbox/${conversationId}`);
+  revalidatePath("/comments");
 }
 
 // Mulai percakapan baru ke 1 nomor (compose). Kirim pesan pertama via engine.
@@ -1086,7 +1087,28 @@ export async function createFlowFromTemplate(templateId: string) {
   if (!session.tenantId) throw userError("Tenant tidak ditemukan");
   const tpl = findTemplate(templateId);
   if (!tpl) throw userError("Template tidak ditemukan");
+  await insertTemplateFlow(session, session.tenantId, tpl.title, tpl.build());
+}
+
+// "Buat flow untuk postingan ini" (Komentar page): the per-post comment template with this
+// account and post already picked in the trigger.
+export async function createFlowForPost(channelId: string, postId: string) {
+  const session = await requireSession();
+  requireAbility(session, "flow.manage");
+  if (!session.tenantId) throw userError("Tenant tidak ditemukan");
+  if (!/^[0-9a-f-]{36}$/i.test(channelId) || !/^[\w-]{1,100}$/.test(postId)) throw userError("Postingan tidak valid");
+  const ch = await db.query.channels.findFirst({
+    where: and(eq(channels.id, channelId), eq(channels.tenantId, session.tenantId)),
+    columns: { type: true },
+  });
+  if (!ch || !accountFits("comment", ch.type)) throw userError("Akun Facebook/Instagram tidak ditemukan");
+  const tpl = findTemplate("comment-per-post")!;
   const graph = tpl.build();
+  Object.assign(graph.nodes.find((n) => n.type === "trigger")!.data, { channels: [channelId], posts: [postId] });
+  await insertTemplateFlow(session, session.tenantId, tpl.title, graph);
+}
+
+async function insertTemplateFlow(session: Session, tenantId: string, name: string, graph: FlowGraph): Promise<never> {
   const isBroadcast = graph.nodes.some((n) => n.type === "trigger" && (n.data as { kind?: string }).kind === "broadcast");
   if (isBroadcast) await requireFeature(session, "broadcast", "Broadcast");
   else await requireFeature(session, "automation", "Otomasi");
@@ -1095,8 +1117,8 @@ export async function createFlowFromTemplate(templateId: string) {
   const [row] = await db
     .insert(flows)
     .values({
-      tenantId: session.tenantId,
-      name: tpl.title,
+      tenantId,
+      name,
       status: "draft",
       trigger: compiled.trigger,
       definition: { nodes: compiled.nodes, ui: graph },

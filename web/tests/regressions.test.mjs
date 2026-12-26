@@ -951,3 +951,45 @@ test("a number from the WhatsApp Business app is found and never registered agai
     globalThis.fetch = realFetch;
   }
 });
+
+test("the Komentar page finds the active flow that answers a post", () => {
+  const fc = loadTS("lib/flow-conflicts.ts");
+  const flow = (id, kind, channels, posts) => ({ id, name: id, trigger: kind, definition: { nodes: [{ type: "trigger", trigger: { kind, channels, posts } }] } });
+  const find = (list, ch, post) => fc.commentFlowFor(list, ch, post)?.id;
+  assert.equal(find([flow("dm", "keyword", ["fb1"])], "fb1", "9_1"), undefined, "a chat flow doesn't answer comments");
+  assert.equal(find([flow("a", "comment", ["fb2"])], "fb1", "9_1"), undefined, "other account");
+  assert.equal(find([flow("a", "comment", ["fb1"], ["9_2"])], "fb1", "9_1"), undefined, "other post");
+  assert.equal(find([flow("a", "comment", ["fb1"], ["9_1"])], "fb1", "9_1"), "a");
+  assert.equal(find([flow("a", "comment", ["fb1"], ["1"])], "fb1", "9_1"), "a", "short Facebook id");
+  assert.equal(find([flow("a", "comment", ["fb1"], [])], "fb1", "9_1"), "a", "no post picked = every post");
+});
+
+test("post details: token stays out of the URL, one request per post, failures give null", async () => {
+  const calls = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), auth: init.headers.Authorization });
+    return String(url).includes("/111?") ? Response.json({ id: "111", media_type: "VIDEO", media_url: "v.mp4", thumbnail_url: "t.jpg", caption: "Halo" }) : Response.json({}, { status: 400 });
+  };
+  try {
+    const { getPost } = loadTS("lib/meta-posts.ts", {
+      react: { cache: (fn) => fn },
+      "./db": { db: { select: () => ({ from: () => ({ where: async () => [{ type: "instagram", externalId: "ig", credentials: {} }] }) }) } },
+      "./db/schema": { channels: {} },
+      "./channel-crypto": { decryptCreds: () => ({ access_token: "secret" }) },
+      "./facebook": { GRAPH_VERSION: "v1" },
+      "drizzle-orm": { and: () => null, eq: () => null },
+    });
+    const [a, b] = await Promise.all([getPost("t", "c", "111"), getPost("t", "c", "111")]);
+    assert.equal(a.image, "t.jpg", "a Reel shows its thumbnail, not the video file");
+    assert.equal(b, a);
+    assert.equal(calls.length, 1);
+    assert.ok(!calls[0].url.includes("secret"));
+    assert.equal(calls[0].auth, "Bearer secret");
+    assert.equal(await getPost("t", "c", "222"), null);
+    assert.equal(await getPost("t", "c", "../me"), null);
+    assert.equal(calls.length, 2, "an id that isn't an id is never requested");
+  } finally {
+    globalThis.fetch = real;
+  }
+});

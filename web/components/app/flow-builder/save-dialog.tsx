@@ -40,7 +40,7 @@ const TRIGGER_TEXT: Record<TriggerKind, string> = {
   button: "Tombol broadcast",
   welcome: "Awal percakapan",
   fallback: "Pesan tak dikenali",
-  comment: "Semua komentar FB/IG",
+  comment: "Komentar FB/IG",
   broadcast: "Broadcast terjadwal",
 };
 

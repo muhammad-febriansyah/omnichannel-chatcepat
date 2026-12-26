@@ -23,7 +23,10 @@ function summary(kind: NodeKind, payload: GraphNode["data"], tr: TFn): string {
         return d.idleHours ? tr("Pesan pertama / kembali setelah {h} jam", { h: d.idleHours }) : tr("Pesan pertama dari pelanggan");
       if (d.kind === "fallback") return tr("Semua pesan yang masuk");
       if (d.kind === "button") return d.keywords.length ? "" : tr("Belum ada label tombol");
-      if (d.kind === "comment") return d.keywords.length ? "" : tr("Semua komentar FB/IG");
+      if (d.kind === "comment") {
+        if (d.posts?.length) return tr("Komentar di {n} postingan terpilih", { n: d.posts.length });
+        return d.keywords.length ? "" : tr("Semua komentar FB/IG");
+      }
       if (d.kind === "broadcast") {
         const who = d.tags?.length ? `${tr("Tag")}: ${d.tags.join(", ")}` : tr("Semua kontak opt-in");
         const when = d.scheduleAt ? formatWib(d.scheduleAt) : tr("segera saat diaktifkan");

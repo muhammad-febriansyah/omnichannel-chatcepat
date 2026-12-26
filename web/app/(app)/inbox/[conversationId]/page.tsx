@@ -14,7 +14,6 @@ import {
   CircleAlert,
   PanelRight,
   MessageCircle,
-  ExternalLink,
   Send,
 } from "lucide-react";
 import { Message, MessageContent, MessageGroup } from "@/components/ui/message";
@@ -34,6 +33,8 @@ import { cn } from "@/lib/utils";
 import { getLang } from "@/lib/i18n/server";
 import { makeT, type TFn } from "@/lib/i18n/core";
 import { CommentReplyActions } from "@/components/app/comment-reply";
+import { PostInfo } from "@/components/app/post-info";
+import { COMMENT_PREFIX } from "@/lib/comments";
 
 // Sisa service window (24 jam WA official sejak pesan masuk terakhir).
 function serviceWindow(expiresAt: string | null, t: TFn): { expired: boolean; text: string } {
@@ -44,8 +45,6 @@ function serviceWindow(expiresAt: string | null, t: TFn): { expired: boolean; te
   const m = Math.floor((ms % 3_600_000) / 60_000);
   return { expired: false, text: t("Window {h}j {m}m", { h, m }) };
 }
-
-const COMMENT_PREFIX = "💬 Komentar: ";
 
 type CommentRef = { commentId: string; postId: string | null };
 
@@ -250,16 +249,15 @@ export default async function ThreadPage({
                           {comment && (
                             <div className="mb-0.5 flex items-center gap-1 text-[11.5px] font-semibold text-[#e1306c]">
                               <MessageCircle className="size-3.5" /> {t("Komentar di postingan")}
-                              {comment.postId && channelType === "facebook" && (
-                                <a
-                                  href={`https://www.facebook.com/${comment.postId}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="ml-1 inline-flex items-center gap-0.5 font-medium text-[#027eb5] hover:underline dark:text-[#53bdeb]"
-                                >
-                                  {t("lihat postingan")} <ExternalLink className="size-3" />
-                                </a>
-                              )}
+                            </div>
+                          )}
+                          {comment?.postId && conv.channel && (
+                            <div className="mb-1 w-64 max-w-full rounded-lg bg-black/5 p-2 dark:bg-white/5">
+                              <PostInfo tenantId={conv.tenantId} channelId={conv.channel.id} channelType={channelType} postId={comment.postId} showLink>
+                                <Link href={`/comments?post=${encodeURIComponent(comment.postId)}`} className="font-medium text-[#027eb5] hover:underline dark:text-[#53bdeb]">
+                                  {t("Semua komentar")}
+                                </Link>
+                              </PostInfo>
                             </div>
                           )}
                           {commentReply && (

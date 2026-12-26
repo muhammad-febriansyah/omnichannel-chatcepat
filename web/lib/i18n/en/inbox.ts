@@ -113,7 +113,6 @@ Object.assign(inbox, {
   "Kirim balasan": "Send reply",
   "Kirim DM": "Send DM",
   "Komentar di postingan": "Comment on post",
-  "lihat postingan": "view post",
   "Balasan publik di komentar": "Public reply to comment",
   "DM untuk komentar": "DM for comment",
   "Kontak ini baru berkomentar, belum mengirim DM. Balas lewat tombol Balas komentar / Balas via DM di bawah komentarnya.": "This contact has only commented, not sent a DM. Reply using the Reply to comment / Reply via DM buttons under their comment.",
@@ -124,4 +123,36 @@ Object.assign(inbox, {
 
 Object.assign(inbox, {
   "Balas chat pelanggan dari semua channel di satu tempat.": "Reply to customer chats from every channel in one place.",
+});
+
+// Komentar page and the post card in the thread.
+Object.assign(inbox, {
+  Komentar: "Comments",
+  "Komentar pelanggan di postingan Facebook dan Instagram, dikelompokkan per postingan.": "Customer comments on your Facebook and Instagram posts, grouped by post.",
+  "Belum ada akun Facebook atau Instagram": "No Facebook or Instagram account yet",
+  "Hubungkan Facebook Page atau Instagram supaya komentar di postingannya masuk ke sini.": "Connect a Facebook Page or Instagram so comments on its posts show up here.",
+  "Cari isi komentar atau nama…": "Search comment text or name…",
+  "Cari komentar": "Search comments",
+  "Belum dibalas": "Not replied",
+  "Sudah dibalas": "Replied",
+  "Tidak ada komentar yang cocok": "No matching comments",
+  "Semua komentar sudah dibalas": "Every comment has a reply",
+  "Semua komentar di postingan ini sudah dibalas": "Every comment on this post has a reply",
+  "Belum ada komentar": "No comments yet",
+  "Komentar baru di postingan akun yang terhubung muncul di sini. Komentar sebelum akun dihubungkan tidak ikut.": "New comments on your connected accounts' posts show up here. Comments from before the account was connected are not included.",
+  "{n} komentar": "{n} comments",
+  "{n} belum dibalas": "{n} not replied",
+  "Postingan lainnya": "More posts",
+  "Semua postingan": "All posts",
+  "Postingan tidak ditemukan": "Post not found",
+  "Belum ada komentar yang tercatat untuk postingan ini.": "No comments recorded for this post yet.",
+  "Komentar sebelumnya": "Earlier comments",
+  "Buka chat": "Open chat",
+  "Membalas komentar lain": "Reply to another comment",
+  "Gagal terkirim": "Failed to send",
+  "Lihat postingan": "View post",
+  "Postingan tanpa teks": "Post without text",
+  "Detail postingan tidak tersedia": "Post details unavailable",
+  "Flow aktif: {name}": "Active flow: {name}",
+  "Buat flow untuk postingan ini": "Create a flow for this post",
 });
