@@ -31,3 +31,11 @@ export const featureLabel = (f: string) => AI_FEATURES.find((x) => x.value === f
 export function sampleCost(inputMult: number, outputMult: number): number {
   return Math.ceil(1500 * inputMult + 200 * outputMult);
 }
+
+/** Suggested multiplier for image models; same as IMAGE_TOKEN_MULTIPLIER in the engine. */
+export const IMAGE_MULTIPLIER = 10;
+
+/** Token cost of one typical AI post picture. */
+export function imageCost(inputMult: number, outputMult: number): number {
+  return Math.ceil(300 * inputMult + 1250 * outputMult);
+}

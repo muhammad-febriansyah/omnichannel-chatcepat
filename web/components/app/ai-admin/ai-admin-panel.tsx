@@ -31,7 +31,7 @@ import {
   type PackInput,
   type ProviderInput,
 } from "@/lib/ai-admin-actions";
-import { AI_FEATURES, MODEL_PURPOSES, PROVIDER_KINDS, featureLabel, sampleCost, type AiFeatureKey, type ModelPurpose } from "@/lib/ai-admin-options";
+import { AI_FEATURES, IMAGE_MULTIPLIER, MODEL_PURPOSES, PROVIDER_KINDS, featureLabel, imageCost, sampleCost, type AiFeatureKey, type ModelPurpose } from "@/lib/ai-admin-options";
 import { fmtTokens } from "@/lib/plan-config";
 
 export type AiAdminData = {
@@ -330,7 +330,12 @@ function ModelsCard({ data }: { data: AiAdminData }) {
                 <Field label="Jenis">
                   <SimpleSelect
                     value={edit.v.purpose}
-                    onChange={(x) => setEdit({ ...edit, v: { ...edit.v, purpose: x as ModelInput["purpose"] } })}
+                    onChange={(x) => {
+                      const purpose = x as ModelInput["purpose"];
+                      // Picture tokens cost far more than text tokens, so a new image model does not start at ×1.
+                      const start = purpose === "image" ? IMAGE_MULTIPLIER : 1;
+                      setEdit({ ...edit, v: { ...edit.v, purpose, ...(edit.id ? {} : { inputMultiplier: start, outputMultiplier: start }) } });
+                    }}
                     options={[...MODEL_PURPOSES]}
                   />
                 </Field>
@@ -353,6 +358,12 @@ function ModelsCard({ data }: { data: AiAdminData }) {
                 <p className="rounded-xl bg-muted/60 px-3.5 py-2.5 text-xs text-muted-foreground">
                   Satu balasan AI (~1.500 token prompt + 200 token jawaban) memotong ≈{" "}
                   <b className="text-foreground">{sampleCost(edit.v.inputMultiplier, edit.v.outputMultiplier).toLocaleString("id-ID")} token</b> tenant.
+                </p>
+              )}
+              {edit.v.purpose === "image" && (
+                <p className="rounded-xl bg-muted/60 px-3.5 py-2.5 text-xs text-muted-foreground">
+                  Satu gambar postingan (~300 token input + 1.250 token output) memotong ≈{" "}
+                  <b className="text-foreground">{imageCost(edit.v.inputMultiplier, edit.v.outputMultiplier).toLocaleString("id-ID")} token</b> tenant. Disarankan pengali ×{IMAGE_MULTIPLIER}.
                 </p>
               )}
               <label className="flex items-center justify-between rounded-xl border border-border px-3.5 py-2.5 text-sm font-medium">

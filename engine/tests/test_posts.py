@@ -11,9 +11,10 @@ import pytest_asyncio
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from app.ai import registry
-from app.ai.llm import EchoProvider, OpenAIProvider, set_provider, reset_provider
+from app.ai import metered, registry
+from app.ai.llm import EchoProvider, ImageResult, OpenAIProvider, set_provider, reset_provider
 from app.models import Base, Channel, Plan, SocialPost, SocialPostTarget, Tenant
+from app.repositories import ai_billing
 from app.services import post_publisher
 from app.services.post_writer import PosterIn, WriterError, parse, poster_prompt
 
@@ -77,6 +78,45 @@ async def test_pictures_to_work_from_use_the_edit_endpoint():
     assert (await provider.image("x", "m")).b64 == "eA=="
     assert (await provider.image("x", "m", [b"png"])).b64 == "eA=="
     assert seen == ["/v1/images/generations", "/v1/images/edits"]
+
+
+@pytest.mark.asyncio
+async def test_a_picture_is_charged_with_the_image_multiplier(monkeypatch):
+    class Session:
+        def begin(self):
+            return self
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return None
+
+    class Painter:
+        async def image(self, prompt, model, references=()):
+            return ImageResult(b64="eA==", input_tokens=60, output_tokens=1400)
+
+    async def resolve(session, feature):
+        return registry.Resolved(Painter(), "img", 10, 10)
+
+    async def balance(session, tenant_id):
+        return left
+
+    async def charge(session, tenant_id, **kw):
+        charged.append(kw)
+
+    charged, tenant = [], uuid.uuid4()
+    monkeypatch.setattr(metered, "AsyncSessionLocal", Session)
+    monkeypatch.setattr(registry, "resolve", resolve)
+    monkeypatch.setattr(metered.billing, "remaining", balance)
+    monkeypatch.setattr(metered.billing, "charge", charge)
+    left = 1
+    assert await metered.image(tenant, "x") == "eA=="
+    assert [(c["feature"], ai_billing.cost(c["input_tokens"], c["output_tokens"], c["input_mult"], c["output_mult"])) for c in charged] == [("post_image", 14600)]
+    left = 0
+    with pytest.raises(metered.QuotaExceeded):
+        await metered.image(tenant, "x")
+    assert len(charged) == 1
 
 
 @pytest_asyncio.fixture
