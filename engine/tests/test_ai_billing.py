@@ -42,6 +42,15 @@ async def test_metered_chat_without_db_estimates_usage():
     assert res.input_tokens > 0 and res.output_tokens > 0
 
 
+async def test_a_provider_that_reports_no_usage_is_still_charged():
+    class Silent:
+        async def chat(self, system, user, history=None):
+            return llm.ChatResult(text="halo kak", input_tokens=0, output_tokens=0)
+
+    res = await llm.run_chat(Silent(), "sistem " * 40, "harga?")
+    assert res.text == "halo kak" and res.input_tokens > 0 and res.output_tokens > 0
+
+
 async def test_try_ai_hands_over_when_tokens_run_out(monkeypatch):
     async def empty(_session, _tenant):
         return False

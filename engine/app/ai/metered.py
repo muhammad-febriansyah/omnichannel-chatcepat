@@ -3,6 +3,10 @@
 Every tenant-facing AI call goes through here: pick the model for the feature
 (registry), refuse when the balance is used up, then charge the tokens spent.
 session=None (unit tests) skips billing.
+
+Balance and charges use their own short transactions, never the caller's: the provider
+bills us as soon as it answers, so an error later in the caller must not undo the charge,
+and the balance rows must not stay locked while the AI is thinking.
 """
 
 from __future__ import annotations
@@ -25,7 +29,25 @@ class QuotaExceeded(Exception):
 async def has_balance(session: AsyncSession | None, tenant_id: uuid.UUID) -> bool:
     if session is None:
         return True
-    return await billing.remaining(session, tenant_id) > 0
+    async with AsyncSessionLocal() as own, own.begin():
+        return await billing.remaining(own, tenant_id) > 0
+
+
+async def _charge(
+    tenant_id: uuid.UUID, model: registry.Resolved, feature: str, input_tokens: int, output_tokens: int, conversation_id: uuid.UUID | None = None
+) -> None:
+    async with AsyncSessionLocal() as own, own.begin():
+        await billing.charge(
+            own,
+            tenant_id,
+            feature=feature,
+            model=model.model,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            input_mult=model.input_mult,
+            output_mult=model.output_mult,
+            conversation_id=conversation_id,
+        )
 
 
 async def chat(
@@ -43,19 +65,23 @@ async def chat(
         return None
     if not await has_balance(session, tenant_id):
         raise QuotaExceeded
+    if session is None:
+        return await run_chat(model.provider, system, user, history)
+    return await run(model, tenant_id, feature, system, user, history, conversation_id)
+
+
+async def run(
+    model: registry.Resolved,
+    tenant_id: uuid.UUID,
+    feature: str,
+    system: str,
+    user: str,
+    history: list[Turn] | None = None,
+    conversation_id: uuid.UUID | None = None,
+) -> ChatResult:
+    """One charged chat call, for callers that already picked the model and checked the balance."""
     result = await run_chat(model.provider, system, user, history)
-    if session is not None:
-        await billing.charge(
-            session,
-            tenant_id,
-            feature=feature,
-            model=model.model,
-            input_tokens=result.input_tokens,
-            output_tokens=result.output_tokens,
-            input_mult=model.input_mult,
-            output_mult=model.output_mult,
-            conversation_id=conversation_id,
-        )
+    await _charge(tenant_id, model, feature, result.input_tokens, result.output_tokens, conversation_id)
     return result
 
 
@@ -71,16 +97,7 @@ async def embed(
     except NotImplementedError:
         return None
     if session is not None:
-        await billing.charge(
-            session,
-            tenant_id,
-            feature="embedding",
-            model=model.model,
-            input_tokens=tokens,
-            output_tokens=0,
-            input_mult=model.input_mult,
-            output_mult=model.output_mult,
-        )
+        await _charge(tenant_id, model, "embedding", tokens, 0)
     return vec
 
 
@@ -94,15 +111,5 @@ async def image(tenant_id: uuid.UUID, prompt: str, references: Sequence[bytes] =
         if not await has_balance(session, tenant_id):
             raise QuotaExceeded
     result = await model.provider.image(prompt, model.model, references)
-    async with AsyncSessionLocal() as session, session.begin():
-        await billing.charge(
-            session,
-            tenant_id,
-            feature="post_image",
-            model=model.model,
-            input_tokens=result.input_tokens,
-            output_tokens=result.output_tokens,
-            input_mult=model.input_mult,
-            output_mult=model.output_mult,
-        )
+    await _charge(tenant_id, model, "post_image", result.input_tokens, result.output_tokens)
     return result.b64

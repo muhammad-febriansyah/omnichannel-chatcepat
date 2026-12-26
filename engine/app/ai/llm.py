@@ -240,8 +240,12 @@ async def run_chat(
 ) -> ChatResult:
     chat = getattr(provider, "chat", None)
     if chat is not None:
-        return await chat(system, user, history)
-    text = await provider.complete(system, user, history)
+        result = await chat(system, user, history)
+        if result.input_tokens or result.output_tokens:
+            return result
+        text = result.text  # some OpenAI-compatible providers report no usage
+    else:
+        text = await provider.complete(system, user, history)
     prompt = system + user + "".join(t.get("content", "") for t in history or [])
     return ChatResult(text=text or "", input_tokens=estimate_tokens(prompt), output_tokens=estimate_tokens(text))
 

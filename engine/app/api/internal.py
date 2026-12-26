@@ -502,12 +502,10 @@ async def ai_preview(
     _require(x_actor_role, "knowledge.manage")
     from dataclasses import replace
 
-    from ..ai import registry
+    from ..ai import metered, registry
     from ..ai.agent import build_system_prompt
-    from ..ai.llm import run_chat
     from ..ai.styles import TONE_GUIDE, AgentSpec
     from ..db import AsyncSessionLocal
-    from ..repositories import ai_billing
 
     message = payload.message.strip()[:1000]
     if not message:
@@ -519,24 +517,13 @@ async def ai_preview(
         model = await registry.resolve(session, "simulator")
         if model is None:
             return {"data": {"enabled": False, "answer": None, "answers": []}}
-        if await ai_billing.remaining(session, payload.tenant_id) <= 0:
+        if not await metered.has_balance(session, payload.tenant_id):
             return {"data": {"enabled": True, "quota_exceeded": True, "answer": None, "answers": []}}
-        # Prompts need the DB (sequential); the LLM calls run in parallel; then charge.
+        # Prompts need the DB (sequential); the LLM calls run in parallel, each charged on its own.
         prompts = []
         for tone in tones:
             prompts.append(await build_system_prompt(session, payload.tenant_id, replace(spec, tone=tone), message))
-        results = await asyncio.gather(*(run_chat(model.provider, system, message) for system, _ in prompts))
-        for r in results:
-            await ai_billing.charge(
-                session,
-                payload.tenant_id,
-                feature="simulator",
-                model=model.model,
-                input_tokens=r.input_tokens,
-                output_tokens=r.output_tokens,
-                input_mult=model.input_mult,
-                output_mult=model.output_mult,
-            )
+        results = await asyncio.gather(*(metered.run(model, payload.tenant_id, "simulator", system, message) for system, _ in prompts))
     from ..ai.agent import strip_unknown_marker
 
     replies = [strip_unknown_marker(r.text or "")[0] for r in results]

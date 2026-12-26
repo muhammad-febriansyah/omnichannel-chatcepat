@@ -365,7 +365,7 @@ async def test_expiry_emails_are_sent_once_even_when_a_day_was_missed(service_db
 
 
 @pytest.mark.asyncio
-async def test_expired_plan_has_no_ai_tokens_until_renewed(service_db):
+async def test_expired_plan_has_no_ai_tokens_until_renewed(service_db, monkeypatch):
     from app.repositories import ai_billing
 
     factory, _ = service_db
@@ -412,6 +412,22 @@ async def test_expired_plan_has_no_ai_tokens_until_renewed(service_db):
         await session.execute(sa.text(expiry), {"d": 30, "t": tid})
         await session.execute(sa.text("UPDATE tenants SET plan = 'enterprise' WHERE id = :t"), {"t": tid})
         assert await ai_billing.remaining(session, tid) == 800 + 30
+
+    # The provider already billed us, so an error after the answer keeps the charge.
+    from app.ai import metered, registry
+    from app.ai.llm import EchoProvider
+
+    async def resolve(_session, _feature):
+        return registry.Resolved(EchoProvider(), "m", 1, 1)
+
+    monkeypatch.setattr(metered, "AsyncSessionLocal", factory)
+    monkeypatch.setattr(registry, "resolve", resolve)
+    with pytest.raises(RuntimeError):
+        async with factory() as session, session.begin():
+            assert await metered.chat(session, tid, "flow_reply", "s" * 40, "u" * 40)
+            raise RuntimeError("later step failed")
+    async with factory() as session, session.begin():
+        assert await ai_billing.remaining(session, tid) < 800 + 30
 
 
 async def test_reply_from_the_phone_app_is_recorded_and_silences_the_bot(service_db):
