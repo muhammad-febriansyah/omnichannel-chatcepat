@@ -40,29 +40,24 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "done", label: "Selesai" },
 ];
 
-// Filter akun: semua, per jenis channel (type:…), atau satu akun tertaut (acc:<id>).
-const CHANNEL_GROUP: Record<string, string> = {
+// One tab per platform; both WhatsApp types share a tab.
+type Group = "all" | "whatsapp" | "instagram" | "facebook" | "telegram";
+const CHANNEL_GROUP: Record<string, Group> = {
   wa_official: "whatsapp",
   wa_unofficial: "whatsapp",
   instagram: "instagram",
   facebook: "facebook",
   telegram: "telegram",
 };
-const TYPE_FILTERS: { key: string; label: string }[] = [
-  { key: "type:whatsapp", label: "Semua WhatsApp" },
-  { key: "type:instagram", label: "Semua Instagram" },
-  { key: "type:facebook", label: "Semua Messenger" },
-  { key: "type:telegram", label: "Semua Telegram" },
+const TABS: { key: Group; label: string; icon?: ChannelType }[] = [
+  { key: "all", label: "Semua" },
+  { key: "whatsapp", label: "WhatsApp", icon: "wa_official" },
+  { key: "instagram", label: "Instagram", icon: "instagram" },
+  { key: "facebook", label: "Facebook", icon: "facebook" },
+  { key: "telegram", label: "Telegram", icon: "telegram" },
 ];
 
 export type AccountOption = { id: string; name: string; type: string };
-
-const GROUP_ICON: Record<string, ChannelType> = {
-  whatsapp: "wa_official",
-  instagram: "instagram",
-  facebook: "facebook",
-  telegram: "telegram",
-};
 
 export function ConversationList({ items, accounts = [] }: { items: ConvItem[]; accounts?: AccountOption[] }) {
   const params = useParams<{ conversationId?: string }>();
@@ -71,13 +66,14 @@ export function ConversationList({ items, accounts = [] }: { items: ConvItem[]; 
   const active = params?.conversationId;
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-  const [channel, setChannel] = useState("all");
+  const [group, setGroup] = useState<Group>("all");
+  const [account, setAccount] = useState("all");
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return items.filter((c) => {
-      if (channel.startsWith("type:") && CHANNEL_GROUP[c.channelType] !== channel.slice(5)) return false;
-      if (channel.startsWith("acc:") && c.channelId !== channel.slice(4)) return false;
+      if (group !== "all" && CHANNEL_GROUP[c.channelType] !== group) return false;
+      if (account !== "all" && c.channelId !== account) return false;
       if (filter === "unread" && c.unread <= 0) return false;
       if (filter === "read" && c.unread > 0) return false;
       if (filter === "active" && !(c.status === "open" || c.status === "pending")) return false;
@@ -85,9 +81,11 @@ export function ConversationList({ items, accounts = [] }: { items: ConvItem[]; 
       if (q && !c.name.toLowerCase().includes(q) && !(c.preview ?? "").toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [items, query, filter, channel]);
+  }, [items, query, filter, group, account]);
 
-  const unreadTotal = items.reduce((n, c) => n + (c.unread > 0 ? 1 : 0), 0);
+  const unreadIn = (g: Group) => items.filter((c) => c.unread > 0 && (g === "all" || CHANNEL_GROUP[c.channelType] === g)).length;
+  const unreadTotal = unreadIn("all");
+  const groupAccounts = accounts.filter((a) => group === "all" || CHANNEL_GROUP[a.type] === group);
 
   return (
     <div className="flex h-full w-full flex-col border-r border-border bg-card">
@@ -109,27 +107,63 @@ export function ConversationList({ items, accounts = [] }: { items: ConvItem[]; 
 
       <p className="-mt-1 px-4 pb-2.5 text-xs text-muted-foreground">{t("Balas chat pelanggan dari semua channel di satu tempat.")}</p>
 
-      {/* Filter akun tertaut (multi akun WA/IG/FB/Telegram) */}
-      <div className="px-3 pb-2">
-        <SimpleSelect
-          value={channel}
-          onChange={(v) => setChannel(v || "all")}
-          className="h-9"
-          options={[
-            { value: "all", label: t("Semua akun ({n})", { n: accounts.length }) },
-            ...TYPE_FILTERS.filter((f) => accounts.some((a) => CHANNEL_GROUP[a.type] === f.key.slice(5))).map((f) => ({
-              value: f.key,
-              label: t(f.label),
-              icon: <ChannelBadge type={GROUP_ICON[f.key.slice(5)]} size="sm" />,
-            })),
-            ...accounts.map((a) => ({
-              value: `acc:${a.id}`,
-              label: `${a.name} · ${CHANNEL_META[a.type as ChannelType]?.label ?? a.type}`,
-              icon: <ChannelBadge type={a.type as ChannelType} size="sm" />,
-            })),
-          ]}
-        />
+      {/* Platform tabs */}
+      <div className="mb-2.5 grid grid-cols-5 border-b border-border px-2">
+        {TABS.map((tab) => {
+          const on = group === tab.key;
+          const unread = unreadIn(tab.key);
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              aria-pressed={on}
+              onClick={() => {
+                setGroup(tab.key);
+                setAccount("all");
+              }}
+              className={cn(
+                "-mb-px flex min-w-0 flex-col items-center gap-1 rounded-t-lg border-b-2 pb-2 pt-1.5 text-[11px] font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
+                on ? "border-brand-blue text-brand-blue dark:text-blue-300" : "border-transparent text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <span className="relative">
+                {tab.icon ? (
+                  <ChannelBadge type={tab.icon} size="lg" />
+                ) : (
+                  <span className="grid size-6 place-items-center rounded-full bg-muted text-foreground">
+                    <InboxIcon className="size-3.5" />
+                  </span>
+                )}
+                {unread > 0 && (
+                  <span className="absolute -right-2.5 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-brand-blue px-1 text-[10px] font-bold text-white ring-2 ring-card">
+                    {unread > 99 ? "99+" : unread}
+                  </span>
+                )}
+              </span>
+              <span className="max-w-full truncate">{t(tab.label)}</span>
+            </button>
+          );
+        })}
       </div>
+
+      {/* Account picker: only useful when this tab holds more than one account */}
+      {groupAccounts.length > 1 && (
+        <div className="px-3 pb-2">
+          <SimpleSelect
+            value={account}
+            onChange={(v) => setAccount(v || "all")}
+            className="h-9"
+            options={[
+              { value: "all", label: t("Semua akun ({n})", { n: groupAccounts.length }) },
+              ...groupAccounts.map((a) => ({
+                value: a.id,
+                label: `${a.name} · ${CHANNEL_META[a.type as ChannelType]?.label ?? a.type}`,
+                icon: <ChannelBadge type={a.type as ChannelType} size="sm" />,
+              })),
+            ]}
+          />
+        </div>
+      )}
 
       {/* Search */}
       <div className="px-3 pb-2">
