@@ -61,7 +61,7 @@ OPENAI_CHAT_MODEL = os.environ.get("OPENAI_CHAT_MODEL", "gpt-4o-mini")
 EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL", "text-embedding-3-small")
 # Poster backgrounds (Postingan). Used when the superadmin set no image model. A picture
 # costs far more per token than a chat reply, so tenants pay a multiple of its tokens.
-OPENAI_IMAGE_MODEL = os.environ.get("OPENAI_IMAGE_MODEL", "gpt-image-2")
+OPENAI_IMAGE_MODEL = os.environ.get("OPENAI_IMAGE_MODEL", "gpt-image-2.6-sunburst")
 IMAGE_TOKEN_MULTIPLIER = float(os.environ.get("IMAGE_TOKEN_MULTIPLIER", "10"))
 EMBEDDING_DIM = 1536
 RAG_TOP_K = 5

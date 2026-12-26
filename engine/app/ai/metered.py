@@ -8,6 +8,7 @@ session=None (unit tests) skips billing.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -83,7 +84,7 @@ async def embed(
     return vec
 
 
-async def image(tenant_id: uuid.UUID, prompt: str) -> str | None:
+async def image(tenant_id: uuid.UUID, prompt: str, references: Sequence[bytes] = ()) -> str | None:
     """Base64 picture, or None = no image model. Raises QuotaExceeded. Drawing takes up to
     a minute or two, so no database transaction stays open meanwhile."""
     async with AsyncSessionLocal() as session, session.begin():
@@ -92,7 +93,7 @@ async def image(tenant_id: uuid.UUID, prompt: str) -> str | None:
             return None
         if not await has_balance(session, tenant_id):
             raise QuotaExceeded
-    result = await model.provider.image(prompt, model.model)
+    result = await model.provider.image(prompt, model.model, references)
     async with AsyncSessionLocal() as session, session.begin():
         await billing.charge(
             session,

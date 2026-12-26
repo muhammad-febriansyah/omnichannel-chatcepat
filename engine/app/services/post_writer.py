@@ -8,7 +8,7 @@ import re
 import uuid
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator, ValidationError
+from pydantic import Base64Bytes, BaseModel, BeforeValidator, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -61,6 +61,7 @@ Aturan fakta (paling penting):
 - Jangan mengarang gaji, harga, diskon, syarat, tanggal, alamat, nomor telepon, email, atau link.
 - Fakta penting yang belum ada: jangan ditulis di poster atau caption, jangan diganti titik-titik
   atau kurung. Tulis pertanyaannya di "missing", mis. "Nomor WhatsApp untuk melamar?".
+- Jangan menulis janji umum yang tidak diminta, mis. "gaji kompetitif" atau "lingkungan dinamis".
 - Untuk lowongan kerja jangan menulis batasan gender, agama, suku, atau penampilan yang tidak diminta.
 
 Balas HANYA dengan satu objek JSON:
@@ -74,7 +75,7 @@ Balas HANYA dengan satu objek JSON:
   "caption": "caption siap posting, ramah, rapi, 2 sampai 5 paragraf pendek, tanpa hashtag",
   "hashtags": ["maksimal 5, relevan"],
   "time": "jam posting yang disarankan, HH:MM WIB",
-  "background": "in English: a photo or illustration that suits the poster background; no text, no logos, no recognizable people",
+  "background": "isi foto utama yang cocok dengan permintaan ini, konkret: siapa atau benda apa, sedang apa, di mana, suasananya, mis. pemuda berkemeja putih tersenyum sambil memegang map lamaran di lobi kantor yang terang",
   "missing": ["pertanyaan untuk fakta yang belum ada"]
 }}
 Teks poster tanpa emoji. Bahasa Indonesia, kecuali pengguna meminta bahasa lain.
@@ -111,3 +112,63 @@ BACKGROUND_STYLE = (
     "Clean and modern with soft light and calm empty space for text that is added later. "
     "Strictly no text, letters, numbers, logos or watermarks."
 )
+
+
+class PosterIn(BaseModel):
+    """What the finished picture must show. Texts are drawn word for word."""
+
+    business: str = Field("", max_length=200)
+    prompt: str = Field("", max_length=2000)
+    badge: str = Field("", max_length=30)
+    headline: str = Field("", max_length=60)
+    subtitle: str = Field("", max_length=90)
+    points: list[Annotated[str, Field(max_length=70)]] = Field([], max_length=5)
+    footer: str = Field("", max_length=90)
+    color: str = Field("#0f52ba", pattern=r"^#[0-9a-fA-F]{6}$")
+    show_brand: bool = True
+    product: Base64Bytes | None = None  # PNG of the real product
+    logo: Base64Bytes | None = None  # PNG
+
+
+def poster_prompt(p: PosterIn, idea: str) -> tuple[str, list[bytes]]:
+    """Prompt for a finished post picture, text included, and the pictures it refers to."""
+    references: list[bytes] = []
+    brand = ""
+    notes = []
+    if p.product:
+        references.append(p.product)
+        notes.append(f"Image {len(references)} is the real product. It is the main subject: keep its shape, colors and details exactly as they are.")
+    if p.show_brand and p.logo:
+        references.append(p.logo)
+        notes.append(f"Image {len(references)} is the logo of the business. Place it once, small, in a top corner, without changing it.")
+    elif p.show_brand:
+        brand = p.business
+    texts = [
+        ("Business name, small, at the top", brand),
+        ("Label", p.badge),
+        ("Headline, the largest text", p.headline),
+        ("Subheadline", p.subtitle),
+        *(("List item", x) for x in p.points),
+        ("Call to action, in a button or bar", p.footer),
+    ]
+    lines = [f'- {role}: "{text.strip()}"' for role, text in texts if text.strip()]
+    wording = (
+        "Text in the picture, verbatim, with correct spelling and no other words:\n" + "\n".join(lines)
+        if lines
+        else "The picture contains no text."
+    )
+    return "\n".join(
+        [
+            "Design one finished social media post picture, portrait 4:5, ready to publish on Instagram and Facebook "
+            "for a business in Indonesia. It must look like the work of a professional graphic designer.",
+            f"The owner asked for: {p.prompt.strip()}" if p.prompt.strip() else "",
+            f"Main visual: {idea.strip()}" if idea.strip() else "",
+            *notes,
+            "Style: one strong photorealistic subject that fits the request, bright and modern, with a clean area for "
+            "the text and a clear hierarchy. List items get neat icons or check marks. "
+            f"Main accent color {p.color}. All text is large enough to read on a phone and stays well inside the edges.",
+            wording,
+            "Leave signs, screens and papers in the scene blank. Beyond the text above, do not add prices, numbers, "
+            "dates, contact details, logos or watermarks. Do not depict a real, identifiable person.",
+        ]
+    ).replace("\n\n", "\n"), references

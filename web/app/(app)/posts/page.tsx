@@ -37,7 +37,7 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
         title={t("Postingan")}
         feature={t("Postingan")}
         needs={["posts"]}
-        description={t("Buat poster dan caption untuk Facebook dan Instagram dari satu permintaan.")}
+        description={t("Buat gambar dan caption untuk Facebook dan Instagram dari satu permintaan.")}
       />
     );
   }
@@ -60,7 +60,7 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
   return (
     <div className="p-6">
       {sending && <PostRefresher />}
-      <PageHeader title="Postingan" description={t("Buat poster dan caption untuk Facebook dan Instagram dari satu permintaan.")} actions={create} />
+      <PageHeader title="Postingan" description={t("Buat gambar dan caption untuk Facebook dan Instagram dari satu permintaan.")} actions={create} />
       <nav className="mb-4 flex flex-wrap gap-2" aria-label={t("Filter status")}>
         {FILTERS.map((f) => (
           <Link
@@ -80,7 +80,7 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
         <EmptyState
           icon={ImagePlus}
           title={t(status ? "Tidak ada postingan dengan status ini" : "Belum ada postingan")}
-          description={status ? undefined : t("Tulis satu permintaan, mis. “buatkan postingan lowongan kerja”, lalu AI menyiapkan poster dan captionnya.")}
+          description={status ? undefined : t("Tulis satu permintaan, mis. “buatkan postingan lowongan kerja”, lalu AI menyiapkan gambar dan captionnya.")}
           action={status ? undefined : create}
         />
       ) : (
@@ -91,7 +91,7 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
                 <PostThumb src={p.images[0] ?? null} className="aspect-[4/5] w-24" />
                 <div className="flex min-w-0 flex-1 flex-col">
                   <StatusPill tone={POST_STATE[p.state].tone} className="self-start">{t(POST_STATE[p.state].label)}</StatusPill>
-                  <p className="mt-1.5 truncate text-sm font-semibold">{(p.design as PosterDesign | null)?.headline || t("Tanpa poster")}</p>
+                  <p className="mt-1.5 truncate text-sm font-semibold">{(p.design as PosterDesign | null)?.headline || p.caption.split("\n")[0] || t("Tanpa judul")}</p>
                   <p className="mt-0.5 line-clamp-2 break-words text-xs text-muted-foreground">{p.caption || t("Belum ada caption")}</p>
                   <div className="mt-auto flex items-center gap-1.5 pt-2 text-[11px] text-muted-foreground">
                     {p.targets.map((x) => (

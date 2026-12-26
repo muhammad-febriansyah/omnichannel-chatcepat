@@ -9,7 +9,7 @@ import { channels, socialPosts, socialPostTargets } from "./db/schema";
 import { enginePost } from "./engine-call";
 import { ownUpload, renderPoster } from "./post-images";
 import { metaPostingEnabled } from "./post-server";
-import { MAX_CAPTION, MAX_HASHTAGS, MAX_IMAGES, POST_TEMPLATES, fullCaption, type AiDraft, type PostInput } from "./posting";
+import { MAX_CAPTION, MAX_HASHTAGS, MAX_IMAGES, POST_TEMPLATES, fullCaption, type AiDraft, type PostInput, type PosterDesign } from "./posting";
 import { allowAttempt } from "./rate-limit";
 import { requireFeature } from "./entitlements";
 import { requireAbility } from "./rbac";
@@ -26,9 +26,11 @@ const postSchema = z.object({
   hashtags: z.array(z.string().regex(/^#[\p{L}\p{N}_]{1,60}$/u, "Hashtag tidak valid")).max(MAX_HASHTAGS, `Maksimal ${MAX_HASHTAGS} hashtag`),
   design: z
     .object({
+      mode: z.enum(["ai", "template"]).default("template"),
+      image: z.string().max(300).default(""),
       template: z.enum(POST_TEMPLATES.map((t) => t.value)),
       badge: line(30, "Label"),
-      headline: line(60, "Judul poster").min(1, "Judul poster wajib diisi"),
+      headline: line(60, "Judul poster"),
       subtitle: line(90, "Subjudul"),
       points: z.array(line(70, "Poin")).max(5, "Maksimal 5 poin"),
       footer: line(90, "Ajakan / kontak"),
@@ -36,8 +38,9 @@ const postSchema = z.object({
       background: z.string().max(300),
       photo: z.string().max(300),
       logo: z.boolean(),
-      idea: line(400, "Ide latar"),
+      idea: line(400, "Deskripsi gambar"),
     })
+    .refine((d) => d.mode === "ai" || d.headline, "Judul poster wajib diisi")
     .nullable(),
   photos: z.array(z.string().max(300)).max(MAX_IMAGES),
   channelIds: z.array(z.uuid()).max(50),
@@ -65,7 +68,10 @@ export async function writePost(prompt: string): Promise<{ draft?: AiDraft; erro
   }
 }
 
-const postFiles = (p: { images: string[]; design: unknown }) => [...p.images, (p.design as { background?: string } | null)?.background].filter((u) => u !== undefined);
+const postFiles = (p: { images: string[]; design: unknown }) => {
+  const d = p.design as Partial<PosterDesign> | null;
+  return [...new Set([...p.images, d?.background, d?.image])].filter((u) => !!u) as string[];
+};
 
 // Posts that went out, or are going out, can't be changed any more. Locks the target
 // rows, so the worker can't pick one up in the middle of an edit.
@@ -86,9 +92,11 @@ export async function savePost(input: PostInput, mode: "draft" | "schedule" | "n
   const parsed = postSchema.safeParse(input);
   if (!parsed.success) throw userError(parsed.error.issues[0]?.message ?? "Data tidak valid");
   const v = parsed.data;
-  const urls = [...v.photos, ...(v.design ? [v.design.background, v.design.photo] : [])].filter(Boolean);
+  const urls = [...v.photos, ...(v.design ? [v.design.background, v.design.photo, v.design.image] : [])].filter(Boolean);
   if (!urls.every((u) => ownUpload(tenantId, u))) throw userError("Foto tidak valid. Unggah lagi.");
-  if (v.photos.length + (v.design ? 1 : 0) > MAX_IMAGES) throw userError(`Maksimal ${MAX_IMAGES} foto per postingan, termasuk poster`);
+  const ai = v.design?.mode === "ai";
+  const hasPoster = ai ? !!v.design?.image : !!v.design;
+  if (v.photos.length + (hasPoster ? 1 : 0) > MAX_IMAGES) throw userError(`Maksimal ${MAX_IMAGES} foto per postingan, termasuk poster`);
 
   const accounts = v.channelIds.length
     ? await db.query.channels.findMany({
@@ -102,7 +110,8 @@ export async function savePost(input: PostInput, mode: "draft" | "schedule" | "n
     if (accounts.length === 0) throw userError("Pilih minimal satu akun");
     const off = accounts.find((a) => a.status !== "connected");
     if (off) throw userError(`Akun ${off.name} terputus. Hubungkan ulang di menu Channel.`);
-    const pictures = v.photos.length + (v.design ? 1 : 0);
+    if (ai && !hasPoster) throw userError("Gambar AI belum dibuat. Buat dulu, atau matikan gambar poster.");
+    const pictures = v.photos.length + (hasPoster ? 1 : 0);
     if (pictures === 0 && accounts.some((a) => a.type === "instagram")) throw userError("Instagram butuh minimal 1 foto atau poster");
     const text = fullCaption(v.caption, v.hashtags);
     if (!text && pictures === 0) throw userError("Isi caption atau tambahkan foto");
@@ -111,8 +120,9 @@ export async function savePost(input: PostInput, mode: "draft" | "schedule" | "n
   }
 
   const ws = await getWebSettingsByTenant(tenantId);
-  const poster = v.design ? await renderPoster(tenantId, v.design, { name: ws.siteName, logoUrl: ws.logoUrl }) : null;
-  const images = poster ? [poster, ...v.photos] : v.photos;
+  const poster = v.design && !ai ? await renderPoster(tenantId, v.design, { name: ws.siteName, logoUrl: ws.logoUrl }) : null;
+  const first = ai ? v.design?.image : poster;
+  const images = first ? [first, ...v.photos] : v.photos;
   const row = {
     prompt: v.prompt,
     caption: v.caption,
@@ -145,7 +155,7 @@ export async function savePost(input: PostInput, mode: "draft" | "schedule" | "n
     throw e;
   }
   // The previous poster and background, and photos taken out of the post.
-  await Promise.all(old.filter((u) => !images.includes(u) && u !== v.design?.background).map((u) => deleteUpload(u, `${tenantId}/posts`)));
+  await Promise.all(old.filter((u) => !images.includes(u) && u !== v.design?.background && u !== v.design?.image).map((u) => deleteUpload(u, `${tenantId}/posts`)));
   revalidatePath("/posts", "layout");
   return { id };
 }

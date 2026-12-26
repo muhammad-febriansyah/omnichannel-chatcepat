@@ -16,7 +16,7 @@ export const AI_FEATURES: { value: AiFeatureKey; label: string; desc: string; pu
   { value: "simulator", label: "Uji AI (simulator)", desc: "Tab Uji AI di node & bandingkan gaya", purpose: "chat" },
   { value: "embedding", label: "Pencarian pengetahuan", desc: "Indeks dokumen & cari jawaban yang relevan (embedding)", purpose: "embedding" },
   { value: "post_writer", label: "Teks Postingan", desc: "Halaman Postingan: teks poster, caption, hashtag, dan saran jam", purpose: "chat" },
-  { value: "post_image", label: "Gambar Postingan", desc: "Halaman Postingan: latar poster (perlu provider OpenAI)", purpose: "image" },
+  { value: "post_image", label: "Gambar Postingan", desc: "Halaman Postingan: gambar postingan dan latar poster (perlu provider OpenAI)", purpose: "image" },
 ];
 
 export const PROVIDER_KINDS: { value: "anthropic" | "openai" | "openai_compatible"; label: string; hint: string }[] = [

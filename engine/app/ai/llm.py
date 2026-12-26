@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import math
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
@@ -178,11 +179,16 @@ class OpenAIProvider:
         tokens = int(getattr(usage, "total_tokens", 0) or 0) or estimate_tokens(text)
         return resp.data[0].embedding, tokens
 
-    async def image(self, prompt: str, model: str) -> ImageResult:
-        """One vertical picture (base64 JPEG)."""
-        resp = await self.client.images.generate(
-            model=model, prompt=prompt, size="1024x1536", quality="medium", output_format="jpeg", timeout=150
-        )
+    async def image(self, prompt: str, model: str, references: Sequence[bytes] = ()) -> ImageResult:
+        """One 4:5 picture (base64 JPEG). `references` = PNG pictures the prompt refers to."""
+        # No retries: a slow picture that is drawn again is paid twice.
+        images = self.client.with_options(max_retries=0).images
+        options = {"model": model, "prompt": prompt, "size": "1024x1280", "quality": "medium", "output_format": "jpeg", "timeout": 150}
+        if references:
+            files = [(f"image-{i}.png", data, "image/png") for i, data in enumerate(references, 1)]
+            resp = await images.edit(image=files, **options)
+        else:
+            resp = await images.generate(**options)
         usage = getattr(resp, "usage", None)
         return ImageResult(
             b64=resp.data[0].b64_json or "",

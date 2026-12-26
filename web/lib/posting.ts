@@ -11,6 +11,8 @@ export const POST_TEMPLATES = [
 export type PostTemplate = (typeof POST_TEMPLATES)[number]["value"];
 
 export type PosterDesign = {
+  mode?: "ai" | "template"; // ai = the AI draws the whole picture; older posts have none = template
+  image?: string; // finished AI picture (upload URL), "" = not made yet
   template: PostTemplate;
   badge: string;
   headline: string;
@@ -21,7 +23,7 @@ export type PosterDesign = {
   background: string; // upload URL, "" = plain color
   photo: string; // product photo (template "product"), "" = none
   logo: boolean;
-  idea: string; // what the AI background shows
+  idea: string; // what the AI picture shows
 };
 
 export type AiDraft = {

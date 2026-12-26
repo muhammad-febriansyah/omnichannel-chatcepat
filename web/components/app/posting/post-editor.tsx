@@ -14,6 +14,7 @@ import { gooeyToast } from "@/components/ui/goey-toaster";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { errorMessage } from "@/lib/action-error";
 import { formatWib, isoToWibInput, wibInputToIso } from "@/lib/broadcast-flow";
@@ -44,7 +45,7 @@ const EXAMPLES = [
 ];
 
 const emptyDesign = (color: string): PosterDesign => ({
-  template: "info", badge: "", headline: "", subtitle: "", points: [], footer: "", color, background: "", photo: "", logo: true, idea: "",
+  mode: "ai", image: "", template: "info", badge: "", headline: "", subtitle: "", points: [], footer: "", color, background: "", photo: "", logo: true, idea: "",
 });
 
 function Field({ label, htmlFor, count, max, children }: { label: string; htmlFor: string; count?: number; max?: number; children: React.ReactNode }) {
@@ -110,15 +111,20 @@ export function PostEditor({
   const hashtags = parseHashtags(tagText);
   const set = (patch: Partial<PosterDesign>) => setDesign((d) => ({ ...d, ...patch }));
   const busy = !!writing || drawing || uploading || saving;
+  const ai = design.mode === "ai";
   const room = MAX_IMAGES - photos.length - (poster ? 1 : 0);
   const [day = "", time = ""] = isoToWibInput(scheduledAt).split("T");
 
-  async function draw(idea: string) {
-    if (idea.trim().length < 3) return gooeyToast.error(t("Tulis ide latar dulu"));
+  async function draw(d: PosterDesign, request: string) {
+    const whole = d.mode === "ai";
+    if (`${d.idea}${whole ? request + d.headline : ""}`.trim().length < 3) return gooeyToast.error(t("Tulis dulu gambar apa yang mau dibuat"));
     setDrawing(true);
     try {
-      const url = await send("/api/posts/background", JSON.stringify({ idea }), true);
-      set({ background: url });
+      const { badge, headline, subtitle, footer, color, logo, photo } = d;
+      const points = d.points.map((p) => p.trim()).filter(Boolean);
+      const poster = whole ? { prompt: request, badge, headline, subtitle, points, footer, color, logo, photo } : undefined;
+      const url = await send("/api/posts/image", JSON.stringify({ idea: d.idea, poster }), true);
+      set(whole ? { image: url } : { background: url });
     } catch (e) {
       gooeyToast.error(t(errorMessage(e) ?? "Gambar gagal dibuat"));
     } finally {
@@ -150,10 +156,12 @@ export function PostEditor({
     setStarted(true);
     if (what === "caption") return;
     const { template, badge, headline, subtitle, points, footer } = draft;
-    set({ template, badge, headline, subtitle, points, footer, idea: draft.background });
+    const next = { ...design, template, badge, headline, subtitle, points, footer, idea: draft.background };
+    setDesign(next);
     if (!scheduledAt) setScheduledAt(nextSlot(draft.time));
-    // A background that is already there stays; it costs tokens to draw another.
-    if (poster && !design.background && draft.background) await draw(draft.background);
+    // The AI picture holds the text, so new text needs a new picture. A template background
+    // that is already there stays; it costs tokens to draw another.
+    if (poster && (ai || (!design.background && draft.background))) await draw(next, request);
   }
 
   async function upload(files: FileList | null, onDone: (urls: string[]) => void, limit: number, background = false) {
@@ -201,8 +209,65 @@ export function PostEditor({
     });
   }
 
+  // Parts of the poster form that the AI picture and the template share.
+  const badgeField = (
+    <Field label="Label" htmlFor="poster-badge" count={design.badge.length} max={30}>
+      <Input id="poster-badge" value={design.badge} maxLength={30} placeholder={t("mis. LOWONGAN KERJA")} onChange={(e) => set({ badge: e.target.value })} />
+    </Field>
+  );
+  const textFields = (
+    <>
+      <Field label="Judul poster" htmlFor="poster-headline" count={design.headline.length} max={60}>
+        <Input id="poster-headline" value={design.headline} maxLength={60} placeholder={t("mis. Dicari Admin Toko")} onChange={(e) => set({ headline: e.target.value })} />
+      </Field>
+      <Field label="Subjudul" htmlFor="poster-subtitle" count={design.subtitle.length} max={90}>
+        <Input id="poster-subtitle" value={design.subtitle} maxLength={90} placeholder={t("Satu kalimat pendek, boleh kosong")} onChange={(e) => set({ subtitle: e.target.value })} />
+      </Field>
+      {(ai || design.template !== "greeting") && (
+        <Field label="Poin (satu per baris, maksimal 5)" htmlFor="poster-points">
+          <Textarea id="poster-points" value={design.points.join("\n")} placeholder={t("mis. Minimal SMA sederajat")} onChange={(e) => set({ points: e.target.value.split("\n").slice(0, 5).map((p) => p.slice(0, 70)) })} />
+        </Field>
+      )}
+      <Field label="Ajakan / kontak" htmlFor="poster-footer" count={design.footer.length} max={90}>
+        <Input id="poster-footer" value={design.footer} maxLength={90} placeholder={t("mis. Kirim lamaran ke WhatsApp 0812…")} onChange={(e) => set({ footer: e.target.value })} />
+      </Field>
+    </>
+  );
+  const productField = (
+    <Field label="Foto produk" htmlFor="poster-product">
+      <SimpleSelect
+        id="poster-product"
+        value={design.photo || "none"}
+        onChange={(v) => set({ photo: v === "none" ? "" : v })}
+        options={[{ value: "none", label: t("Tanpa foto produk") }, ...products.map((p) => ({ value: p.photo, label: p.name }))]}
+      />
+    </Field>
+  );
+  const brandRow = (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("Warna poster")}>
+        {[...new Set([color, ...POSTER_COLORS])].map((c) => (
+          <button
+            key={c}
+            type="button"
+            aria-label={t("Warna {c}", { c })}
+            aria-pressed={design.color === c}
+            onClick={() => set({ color: c })}
+            style={{ backgroundColor: c }}
+            className="grid size-8 place-items-center rounded-full outline-none ring-offset-2 ring-offset-card focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {design.color === c && <Check className="size-4 text-white drop-shadow" />}
+          </button>
+        ))}
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        <Switch checked={design.logo} onCheckedChange={(logo) => set({ logo })} /> {t("Logo & nama usaha")}
+      </label>
+    </div>
+  );
+
   const askAi = (
-    <SectionCard title="Buat dengan AI" description="Tulis permintaan Anda. AI menyiapkan poster, caption, hashtag, dan saran jam posting. Semua bisa diubah.">
+    <SectionCard title="Buat dengan AI" description="Tulis permintaan Anda. AI menyiapkan gambar, caption, hashtag, dan saran jam posting. Semua bisa diubah.">
       <div className="space-y-3">
         <Label htmlFor="post-prompt" className="sr-only">{t("Permintaan")}</Label>
         <Textarea id="post-prompt" value={prompt} maxLength={2000} onChange={(e) => setPrompt(e.target.value)} placeholder={t("Contoh: buatkan saya postingan untuk pelamar kerja, posisi kasir, lokasi Surabaya")} className="min-h-24" />
@@ -229,10 +294,10 @@ export function PostEditor({
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" onClick={() => write("all")} disabled={busy || prompt.trim().length < 3}>
             {writing === "all" ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-            {t(writing === "all" ? "AI sedang menulis…" : !started ? "Buat postingan" : missing.length ? "Lengkapi dengan AI" : "Buat ulang teks")}
+            {t(writing === "all" ? "AI sedang menulis…" : !started ? "Buat postingan" : missing.length ? "Lengkapi dengan AI" : poster && ai ? "Buat ulang teks & gambar" : "Buat ulang teks")}
           </Button>
           {!started && (
-            <Button type="button" variant="ghost" onClick={() => setStarted(true)} disabled={busy}>
+            <Button type="button" variant="ghost" onClick={() => { set({ mode: "template" }); setStarted(true); }} disabled={busy}>
               {t("Isi sendiri tanpa AI")}
             </Button>
           )}
@@ -244,13 +309,13 @@ export function PostEditor({
   const nameOf = (type: ChannelType) => (accounts.find((a) => a.type === type && channelIds.includes(a.id)) ?? accounts.find((a) => a.type === type))?.name;
   const preview = (
     <PostPreview
-      design={started && poster ? design : null}
-      photos={photos}
+      design={started && poster && !ai ? design : null}
+      photos={poster && ai && design.image ? [design.image, ...photos] : photos}
       caption={caption}
       hashtags={hashtags}
       brand={brand}
       names={{ facebook: nameOf("facebook"), instagram: nameOf("instagram") }}
-      busy={writing === "all" ? "AI sedang menulis…" : drawing ? "Menggambar latar…" : undefined}
+      busy={writing === "all" ? "AI sedang menulis…" : drawing ? (ai ? "Menggambar, bisa sampai 2 menit…" : "Menggambar latar…") : undefined}
     />
   );
   // Same outer layout as below, so the preview keeps the chosen tab when the draft arrives.
@@ -269,86 +334,75 @@ export function PostEditor({
         {askAi}
 
         <SectionCard
-          title="Poster"
-          description="Tulisan dan logo ditempel sistem, jadi ejaannya selalu sama dengan yang Anda isi."
-          action={<Switch checked={poster} onCheckedChange={setPoster} aria-label={t("Pakai poster")} />}
+          title="Gambar postingan"
+          description={ai ? "AI membuat gambar jadi, lengkap dengan tulisannya. Cek ejaannya sebelum diposting." : "Tulisan dan logo ditempel sistem, jadi ejaannya selalu sama dengan yang Anda isi."}
+          action={<Switch checked={poster} onCheckedChange={setPoster} aria-label={t("Pakai gambar")} />}
         >
           {poster ? (
             <div className="space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Template" htmlFor="poster-template">
-                  <SimpleSelect id="poster-template" value={design.template} onChange={(v) => v && set({ template: v as PostTemplate })} options={POST_TEMPLATES.map((x) => ({ value: x.value, label: t(x.label) }))} />
-                </Field>
-                <Field label="Label" htmlFor="poster-badge" count={design.badge.length} max={30}>
-                  <Input id="poster-badge" value={design.badge} maxLength={30} placeholder={t("mis. LOWONGAN KERJA")} onChange={(e) => set({ badge: e.target.value })} />
-                </Field>
-              </div>
-              <Field label="Judul poster" htmlFor="poster-headline" count={design.headline.length} max={60}>
-                <Input id="poster-headline" value={design.headline} maxLength={60} placeholder={t("mis. Dicari Admin Toko")} onChange={(e) => set({ headline: e.target.value })} />
-              </Field>
-              <Field label="Subjudul" htmlFor="poster-subtitle" count={design.subtitle.length} max={90}>
-                <Input id="poster-subtitle" value={design.subtitle} maxLength={90} placeholder={t("Satu kalimat pendek, boleh kosong")} onChange={(e) => set({ subtitle: e.target.value })} />
-              </Field>
-              {design.template !== "greeting" && (
-                <Field label="Poin (satu per baris, maksimal 5)" htmlFor="poster-points">
-                  <Textarea id="poster-points" value={design.points.join("\n")} placeholder={t("mis. Minimal SMA sederajat")} onChange={(e) => set({ points: e.target.value.split("\n").slice(0, 5).map((p) => p.slice(0, 70)) })} />
-                </Field>
-              )}
-              <Field label="Ajakan / kontak" htmlFor="poster-footer" count={design.footer.length} max={90}>
-                <Input id="poster-footer" value={design.footer} maxLength={90} placeholder={t("mis. Kirim lamaran ke WhatsApp 0812…")} onChange={(e) => set({ footer: e.target.value })} />
-              </Field>
-              {design.template === "product" && (
-                <Field label="Foto produk" htmlFor="poster-product">
-                  <SimpleSelect
-                    id="poster-product"
-                    value={design.photo || "none"}
-                    onChange={(v) => set({ photo: v === "none" ? "" : v })}
-                    options={[{ value: "none", label: t("Tanpa foto produk") }, ...products.map((p) => ({ value: p.photo, label: p.name }))]}
-                  />
-                </Field>
-              )}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("Warna poster")}>
-                  {[...new Set([color, ...POSTER_COLORS])].map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      aria-label={t("Warna {c}", { c })}
-                      aria-pressed={design.color === c}
-                      onClick={() => set({ color: c })}
-                      style={{ backgroundColor: c }}
-                      className="grid size-8 place-items-center rounded-full outline-none ring-offset-2 ring-offset-card focus-visible:ring-3 focus-visible:ring-ring/50"
-                    >
-                      {design.color === c && <Check className="size-4 text-white drop-shadow" />}
-                    </button>
-                  ))}
-                </div>
-                <label className="flex items-center gap-2 text-sm">
-                  <Switch checked={design.logo} onCheckedChange={(logo) => set({ logo })} /> {t("Logo & nama usaha")}
-                </label>
-              </div>
-              <Field label="Latar gambar" htmlFor="poster-idea">
-                <Textarea id="poster-idea" value={design.idea} maxLength={400} placeholder={t("mis. suasana toko yang rapi dan terang")} onChange={(e) => set({ idea: e.target.value })} />
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => draw(design.idea)}>
-                    {drawing ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
-                    {t(drawing ? "Menggambar, bisa sampai 2 menit…" : design.background ? "Buat ulang latar" : "Buat latar AI")}
-                  </Button>
-                  <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => backgroundInput.current?.click()}>
-                    <ImagePlus className="size-3.5" /> {t("Unggah latar")}
-                  </Button>
-                  {design.background && (
-                    <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => set({ background: "" })}>
-                      <X className="size-3.5" /> {t("Hapus latar")}
+              <Tabs value={ai ? "ai" : "template"} onValueChange={(v) => set({ mode: v as PosterDesign["mode"] })}>
+                <TabsList aria-label={t("Cara membuat gambar")}>
+                  <TabsTrigger value="ai" disabled={busy}><Sparkles className="size-3.5" /> {t("Gambar AI")}</TabsTrigger>
+                  <TabsTrigger value="template" disabled={busy}>{t("Template")}</TabsTrigger>
+                </TabsList>
+              </Tabs>
+              {ai ? (
+                <>
+                  <Field label="Isi gambar" htmlFor="poster-idea" count={design.idea.length} max={400}>
+                    <Textarea id="poster-idea" value={design.idea} maxLength={400} placeholder={t("mis. pemuda berkemeja putih tersenyum sambil memegang map lamaran di kantor yang terang")} onChange={(e) => set({ idea: e.target.value })} />
+                  </Field>
+                  {products.length > 0 && productField}
+                  {brandRow}
+                  <details className="rounded-[16px] border border-border px-4 py-3">
+                    <summary className="cursor-pointer text-sm font-medium">{t("Ubah tulisan di gambar")}</summary>
+                    <div className="space-y-4 pt-4">
+                      {badgeField}
+                      {textFields}
+                    </div>
+                  </details>
+                  <div className="space-y-2">
+                    <Button type="button" variant="outline" disabled={busy} onClick={() => draw(design, prompt)}>
+                      {drawing ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+                      {t(drawing ? "Menggambar, bisa sampai 2 menit…" : design.image ? "Buat ulang gambar" : "Buat gambar")}
                     </Button>
-                  )}
-                </div>
-                <p className="text-xs text-muted-foreground">{t("Satu gambar AI memakai token jauh lebih banyak daripada teks.")}</p>
-                <input ref={backgroundInput} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { void upload(e.target.files, ([url]) => set({ background: url }), 1, true); e.target.value = ""; }} />
-              </Field>
+                    <p className="text-xs text-muted-foreground">{t("Perubahan di sini baru terlihat setelah gambar dibuat ulang. Satu gambar AI memakai token jauh lebih banyak daripada teks.")}</p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="Template" htmlFor="poster-template">
+                      <SimpleSelect id="poster-template" value={design.template} onChange={(v) => v && set({ template: v as PostTemplate })} options={POST_TEMPLATES.map((x) => ({ value: x.value, label: t(x.label) }))} />
+                    </Field>
+                    {badgeField}
+                  </div>
+                  {textFields}
+                  {design.template === "product" && productField}
+                  {brandRow}
+                  <Field label="Latar gambar" htmlFor="poster-idea">
+                    <Textarea id="poster-idea" value={design.idea} maxLength={400} placeholder={t("mis. suasana toko yang rapi dan terang")} onChange={(e) => set({ idea: e.target.value })} />
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => draw(design, prompt)}>
+                        {drawing ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
+                        {t(drawing ? "Menggambar, bisa sampai 2 menit…" : design.background ? "Buat ulang latar" : "Buat latar AI")}
+                      </Button>
+                      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => backgroundInput.current?.click()}>
+                        <ImagePlus className="size-3.5" /> {t("Unggah latar")}
+                      </Button>
+                      {design.background && (
+                        <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => set({ background: "" })}>
+                          <X className="size-3.5" /> {t("Hapus latar")}
+                        </Button>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground">{t("Satu gambar AI memakai token jauh lebih banyak daripada teks.")}</p>
+                    <input ref={backgroundInput} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { void upload(e.target.files, ([url]) => set({ background: url }), 1, true); e.target.value = ""; }} />
+                  </Field>
+                </>
+              )}
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">{t("Poster tidak dipakai. Postingan berisi caption dan foto Anda sendiri.")}</p>
+            <p className="text-sm text-muted-foreground">{t("Tanpa gambar buatan. Postingan berisi caption dan foto Anda sendiri.")}</p>
           )}
         </SectionCard>
 
@@ -372,7 +426,7 @@ export function PostEditor({
           </div>
         </SectionCard>
 
-        <SectionCard title="Foto tambahan" description="Tampil setelah poster. Maksimal 10 foto, termasuk poster. Foto yang terlalu lebar atau tinggi diberi pinggiran putih.">
+        <SectionCard title="Foto tambahan" description="Tampil setelah gambar postingan. Maksimal 10 foto, termasuk gambar itu. Foto yang terlalu lebar atau tinggi diberi pinggiran putih.">
           <div className="flex flex-wrap gap-3">
             {photos.map((url) => (
               <div key={url} className="relative size-24 overflow-hidden rounded-xl border border-border">

@@ -27,6 +27,7 @@ from ..services.conversation import (
     start_conversation,
 )
 from ..services.notifications import send_welcome_notification
+from ..services.post_writer import PosterIn
 
 log = logging.getLogger("engine.internal")
 router = APIRouter(prefix="/internal/v1")
@@ -569,9 +570,10 @@ class PostWriteIn(BaseModel):
     prompt: str = Field(min_length=3, max_length=2000)
 
 
-class PostBackgroundIn(BaseModel):
+class PostImageIn(BaseModel):
     tenant_id: uuid.UUID
-    idea: str = Field(min_length=3, max_length=400)
+    idea: str = Field("", max_length=400)
+    poster: PosterIn | None = None  # None = only a background, the text is added by the web
 
 
 _NO_TOKENS = "Token AI habis. Isi ulang di Tagihan & Paket."
@@ -604,24 +606,28 @@ async def posts_write(
     return {"data": draft.model_dump()}
 
 
-@router.post("/posts/background")
-async def posts_background(
-    payload: PostBackgroundIn,
+@router.post("/posts/image")
+async def posts_image(
+    payload: PostImageIn,
     x_service_token: str | None = Header(default=None),
     x_actor_role: str | None = Header(default=None),
 ) -> dict:
-    """Idea → background picture (base64 JPEG)."""
+    """Finished post picture, or a poster background (base64 JPEG)."""
     _auth(x_service_token)
     _require(x_actor_role, "broadcast.manage")
     from ..ai import metered
-    from ..services.post_writer import BACKGROUND_STYLE
+    from ..services.post_writer import BACKGROUND_STYLE, poster_prompt
 
+    if payload.poster:
+        prompt, references = poster_prompt(payload.poster, payload.idea)
+    else:
+        prompt, references = BACKGROUND_STYLE.format(idea=payload.idea.strip().rstrip(".")), []
     try:
-        b64 = await metered.image(payload.tenant_id, BACKGROUND_STYLE.format(idea=payload.idea.strip().rstrip(".")))
+        b64 = await metered.image(payload.tenant_id, prompt, references)
     except metered.QuotaExceeded as e:
         raise HTTPException(status_code=402, detail=_NO_TOKENS) from e
     except Exception as e:  # the provider refused the idea, or is unreachable
-        log.exception("poster background failed")
+        log.exception("post picture failed")
         raise HTTPException(status_code=502, detail="Gambar gagal dibuat. Ubah idenya atau coba lagi.") from e
     if not b64:
         raise HTTPException(status_code=503, detail="Model gambar AI belum diatur. Hubungi admin.")

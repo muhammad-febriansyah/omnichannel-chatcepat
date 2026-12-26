@@ -68,6 +68,11 @@ async function inline(tenantId: string, url: string, width: number, height: numb
   }
 }
 
+/** An upload as base64 PNG for the AI to work from, or null. */
+export async function referenceImage(tenantId: string, url: string, size: number): Promise<string | null> {
+  return url ? ((await inline(tenantId, url, size, size, true))?.split(",")[1] ?? null) : null;
+}
+
 export async function renderPoster(tenantId: string, design: PosterDesign, brand: { name: string; logoUrl: string }): Promise<string> {
   const [fontData, background, photo, logo] = await Promise.all([
     loadFonts(),

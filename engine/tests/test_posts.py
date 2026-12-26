@@ -1,5 +1,6 @@
 """Postingan: AI answer parsing and publishing exactly once."""
 
+import base64
 import json
 import os
 import uuid
@@ -11,10 +12,10 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.ai import registry
-from app.ai.llm import EchoProvider, set_provider, reset_provider
+from app.ai.llm import EchoProvider, OpenAIProvider, set_provider, reset_provider
 from app.models import Base, Channel, Plan, SocialPost, SocialPostTarget, Tenant
 from app.services import post_publisher
-from app.services.post_writer import WriterError, parse
+from app.services.post_writer import PosterIn, WriterError, parse, poster_prompt
 
 
 def test_parse_cleans_the_answer():
@@ -48,6 +49,34 @@ def test_no_image_model_without_a_provider_that_draws():
         assert registry._env_fallback("post_writer") is not None
     finally:
         reset_provider()
+
+
+def test_poster_prompt_quotes_the_text_and_numbers_the_pictures():
+    png = base64.b64encode(b"png").decode()
+    prompt, refs = poster_prompt(
+        PosterIn(business="Rona", prompt="promo tas", headline="Tas Baru", points=["Kulit asli", " "], product=png, logo=png), "tas di meja"
+    )
+    assert refs == [b"png", b"png"]
+    assert "Image 1 is the real product" in prompt and "Image 2 is the logo" in prompt
+    assert '"Tas Baru"' in prompt and '"Kulit asli"' in prompt and '" "' not in prompt
+    assert '"Rona"' not in prompt  # the logo stands for the name
+    assert '"Rona"' in poster_prompt(PosterIn(business="Rona"), "")[0]
+    assert poster_prompt(PosterIn(business="Rona", show_brand=False), "x")[0].count("contains no text") == 1
+
+
+@pytest.mark.asyncio
+async def test_pictures_to_work_from_use_the_edit_endpoint():
+    seen = []
+
+    def answer(request):
+        seen.append(request.url.path)
+        return httpx.Response(200, json={"created": 1, "data": [{"b64_json": "eA=="}]})
+
+    provider = OpenAIProvider("k", "chat", "embed", "http://ai.test/v1")
+    provider.client = provider.client.with_options(http_client=httpx.AsyncClient(transport=httpx.MockTransport(answer)))
+    assert (await provider.image("x", "m")).b64 == "eA=="
+    assert (await provider.image("x", "m", [b"png"])).b64 == "eA=="
+    assert seen == ["/v1/images/generations", "/v1/images/edits"]
 
 
 @pytest_asyncio.fixture
