@@ -127,7 +127,7 @@ function Picker({ kind, flowName, accounts, taken, onPick, pending = false, onCa
           {t("Batal")}
         </Button>
         {onSkip && (
-          <Button variant="outline" size="lg" onClick={onSkip}>
+          <Button variant={options.length > 0 ? "outline" : "default"} size="lg" onClick={onSkip}>
             {t("Lewati, simpan sebagai draft")}
           </Button>
         )}
