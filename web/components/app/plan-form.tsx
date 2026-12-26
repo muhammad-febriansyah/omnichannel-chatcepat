@@ -13,8 +13,10 @@ import { ArrowLeft, ArrowRight, Save, Plus, X, Check } from "lucide-react";
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Req } from "@/components/ui/label";
 import { ActionLink } from "@/components/app/action-link";
 import { createPlan, updatePlan, type PlanInput } from "@/lib/billing-actions";
+import { slugify } from "@/lib/slug";
 import { cn } from "@/lib/utils";
 import { EntitlementList } from "@/components/app/entitlement-list";
 import { PlanLimitsFields, PlanMenusFields, PlanSection } from "@/components/app/plan-entitlements-editor";
@@ -32,12 +34,6 @@ function onlyDigits(s: string): string {
 
 const schema = z.object({
   name: z.string().trim().min(1, "Nama paket wajib diisi").max(120, "Nama maksimal 120 karakter"),
-  slug: z
-    .string()
-    .trim()
-    .min(1, "Slug wajib diisi")
-    .max(80, "Slug maksimal 80 karakter")
-    .regex(/^[a-z0-9-]+$/i, "Slug hanya boleh huruf, angka, dan tanda hubung"),
   tier: z.enum(["basic", "pro", "business", "enterprise"]),
   priceIdr: z.coerce.number().int("Harga harus bilangan bulat").min(0, "Harga tidak boleh negatif"),
   period: z.enum(["month", "year"]),
@@ -106,10 +102,10 @@ export function PlanForm({
     trigger,
     formState: { errors },
   } = useForm<Values>({
+    mode: "onChange", // an error goes away as soon as the field is right
     resolver: zodResolver(schema),
     defaultValues: {
       name: initial?.name ?? "",
-      slug: initial?.slug ?? "",
       tier: initial?.tier ?? "pro",
       priceIdr: initial?.priceIdr ?? 0,
       period: initial?.period ?? "month",
@@ -133,7 +129,6 @@ export function PlanForm({
     const payload: PlanInput = {
       tier: v.tier as PlanInput["tier"],
       name: String(v.name).trim(),
-      slug: String(v.slug).trim(),
       priceIdr: Number(v.priceIdr) || 0,
       period: v.period,
       quota: quotaRaw === "" || quotaRaw == null ? null : Number(quotaRaw),
@@ -210,24 +205,17 @@ export function PlanForm({
 
           {step === 0 && (
             <div className="grid gap-4 sm:grid-cols-2">
-              <div>
+              <div className="sm:col-span-2">
                 <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">
-                  Nama Paket
+                  Nama Paket <Req />
                 </label>
                 <Input id="name" {...register("name")} placeholder="Business" className={inputCls} />
                 {errors.name && <p className="mt-1.5 text-xs font-medium text-danger">{errors.name.message}</p>}
-              </div>
-              <div>
-                <label htmlFor="slug" className="mb-1.5 block text-sm font-medium text-foreground">
-                  Slug
-                </label>
-                <Input id="slug" {...register("slug")} placeholder="business" className={inputCls} />
-                {errors.slug && <p className="mt-1.5 text-xs font-medium text-danger">{errors.slug.message}</p>}
-                <p className="mt-1.5 text-xs text-muted-foreground">Dipakai di URL & pemilihan paket.</p>
+                <SlugHint control={control} saved={initial?.slug} />
               </div>
               <div>
                 <label htmlFor="tier" className="mb-1.5 block text-sm font-medium text-foreground">
-                  Tier
+                  Tier <Req />
                 </label>
                 <Controller
                   control={control}
@@ -294,7 +282,7 @@ export function PlanForm({
               </div>
               <div>
                 <label htmlFor="period" className="mb-1.5 block text-sm font-medium text-foreground">
-                  Periode
+                  Periode <Req />
                 </label>
                 <Controller
                   control={control}
@@ -455,6 +443,17 @@ export function PlanForm({
         </CardFooter>
       </Card>
     </form>
+  );
+}
+
+// Made from the name; a saved plan keeps its slug when it is renamed.
+function SlugHint({ control, saved }: { control: ReturnType<typeof useForm<Values>>["control"]; saved?: string }) {
+  const name = useWatch({ control, name: "name" });
+  const slug = saved ?? slugify(String(name));
+  return (
+    <p className="mt-1.5 text-xs text-muted-foreground">
+      Slug: {slug ? <span className="font-medium text-foreground">{slug}</span> : "dibuat otomatis dari nama"}
+    </p>
   );
 }
 

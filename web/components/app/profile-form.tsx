@@ -10,6 +10,7 @@ import { Save, User, Mail, KeyRound, Camera, Trash2, Loader2, ShieldCheck } from
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Req } from "@/components/ui/label";
 import { updateProfile } from "@/lib/actions";
 import { initials, roleLabel } from "@/lib/format";
 import { useT } from "@/components/i18n-provider";
@@ -160,7 +161,7 @@ export function ProfileForm({ initial }: { initial: ProfileInitial }) {
         <CardContent className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">{t("Nama")}</label>
+              <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">{t("Nama")} <Req /></label>
               <div className="relative">
                 <User className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input id="name" {...register("name")} placeholder={t("Nama kamu")} className={inputCls} />

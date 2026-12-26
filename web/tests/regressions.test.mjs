@@ -1064,3 +1064,12 @@ test("the longest texts allowed still fit on the poster", () => {
   assert.equal(lightColor("#facc15"), true);
   assert.equal(lightColor("#0f52ba"), false);
 });
+
+test("a slug comes from the name and is never taken twice", async () => {
+  const { slugify, uniqueSlug } = loadTS("lib/slug.ts");
+  assert.equal(slugify("  Paket Basic+ 2026! "), "paket-basic-2026");
+  assert.equal(slugify("a".repeat(39) + " b"), "a".repeat(39), "no dash left at the cut");
+  const used = new Set(["basic", "basic-2", "paket"]);
+  assert.equal(await uniqueSlug("Basic", "paket", (s) => used.has(s)), "basic-3");
+  assert.equal(await uniqueSlug("基本", "paket", async (s) => used.has(s)), "paket-2", "no usable letter: the fallback");
+});

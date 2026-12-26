@@ -1,5 +1,6 @@
 "use server";
 
+import { uniqueSlug } from "@/lib/slug";
 import { userError } from "@/lib/action-error";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -18,7 +19,6 @@ export type Tier = "basic" | "pro" | "business" | "enterprise";
 export interface PlanInput {
   tier: Tier;
   name: string;
-  slug: string;
   priceIdr: number;
   period: string; // month | year
   quota: number | null;
@@ -39,7 +39,6 @@ function clean(input: PlanInput) {
   return {
     tier: input.tier,
     name: input.name.trim(),
-    slug: input.slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-"),
     priceIdr: Math.max(0, Math.round(input.priceIdr || 0)),
     period: input.period === "year" ? "year" : "month",
     quota: input.quota == null || Number.isNaN(input.quota) ? null : Math.max(0, Math.round(input.quota)),
@@ -67,8 +66,8 @@ export async function createPlan(input: PlanInput) {
   requireAbility(session, "tenant.manage");
   const v = clean(input);
   if (!v.name) throw userError("Nama paket wajib diisi");
-  if (!v.slug) throw userError("Slug wajib diisi");
-  await db.insert(plans).values(v);
+  const used = new Set((await db.select({ slug: plans.slug }).from(plans)).map((p) => p.slug));
+  await db.insert(plans).values({ ...v, slug: await uniqueSlug(v.name, "paket", (s) => used.has(s)) });
   await writeAudit(session, { action: "plan.create", targetType: "plan", targetLabel: v.name });
   revalidatePath("/admin/plans");
   revalidatePath("/");

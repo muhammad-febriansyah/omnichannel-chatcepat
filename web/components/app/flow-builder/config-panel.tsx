@@ -25,6 +25,7 @@ import { PostPicker } from "./post-picker";
 import type { BroadcastTemplateOpt } from "@/lib/broadcast-flow";
 import { AiConfigEditor, AiSimulator, type DocOption } from "@/components/app/ai-config/ai-config-editor";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Req } from "@/components/ui/label";
 import { normalizeAiConfig, type PromoItem } from "@/lib/ai-agent-options";
 import { useT } from "@/components/i18n-provider";
 import { T } from "@/components/t";
@@ -34,11 +35,11 @@ const inputCls =
 const labelCls = "mb-1.5 block text-xs font-semibold text-foreground";
 const hintCls = "mt-1.5 text-[11px] leading-snug text-muted-foreground";
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+function Field({ label, hint, required, children }: { label: string; hint?: string; required?: boolean; children: React.ReactNode }) {
   const t = useT();
   return (
     <div>
-      <label className={labelCls}>{t(label)}</label>
+      <label className={labelCls}>{t(label)} {required && <Req />}</label>
       {children}
       {hint && <p className={hintCls}>{t(hint)}</p>}
     </div>
@@ -364,12 +365,12 @@ export function ConfigPanel({
           </Field>
           )}
           {d.kind === "keyword" && (
-            <Field label="Keyword" hint="Tekan Enter atau koma untuk menambah. Tidak membedakan huruf besar/kecil.">
+            <Field required label="Keyword" hint="Tekan Enter atau koma untuk menambah. Tidak membedakan huruf besar/kecil.">
               <KeywordInput value={d.keywords} onChange={(keywords) => set<"trigger">({ keywords })} />
             </Field>
           )}
           {d.kind === "button" && (
-            <Field label="Label tombol" hint="Tulis persis seperti teks tombol di template, mis. Mau Daftar Offline. Huruf besar/kecil diabaikan.">
+            <Field required label="Label tombol" hint="Tulis persis seperti teks tombol di template, mis. Mau Daftar Offline. Huruf besar/kecil diabaikan.">
               <KeywordInput
                 value={d.keywords}
                 onChange={(keywords) => set<"trigger">({ keywords })}
@@ -390,7 +391,7 @@ export function ConfigPanel({
           <p className="rounded-lg bg-pink-50 p-3 text-xs leading-relaxed text-pink-900 dark:bg-pink-500/10 dark:text-pink-200">
             {t("Balasan ini tampil publik di bawah komentar. Jangan tulis harga khusus atau data pribadi — arahkan ke DM.")}
           </p>
-          <Field label={t("Variasi balasan ({n}/5)", { n: d.texts.length })} hint="Satu dipilih acak tiap komentar supaya tidak terlihat seperti spam.">
+          <Field required label={t("Variasi balasan ({n}/5)", { n: d.texts.length })} hint="Satu dipilih acak tiap komentar supaya tidak terlihat seperti spam.">
             <div className="space-y-2">
               {d.texts.map((txt, i) => (
                 <div key={i} className="flex items-start gap-1.5">
@@ -432,7 +433,7 @@ export function ConfigPanel({
           <p className="rounded-lg bg-blue-50 p-3 text-xs leading-relaxed text-blue-900 dark:bg-blue-500/10 dark:text-blue-200">
             {t("Meta hanya mengizinkan 1 DM per komentar (maks. 7 hari). Pesan teks lain di flow ini digabung ke DM yang sama. Setelah pelanggan membalas DM, flow lanjut seperti chat biasa (mis. Tunggu Balasan / Menu).")}
           </p>
-          <Field label="Isi DM" hint="Klik variabel untuk menyisipkan.">
+          <Field required label="Isi DM" hint="Klik variabel untuk menyisipkan.">
             <WaMessageEditor value={d.text} onChange={(text) => set<"private_reply">({ text })} variables={waVars} rows={6} placeholder="Halo {{nama}}, ini info yang kakak tanyakan…" />
           </Field>
           <VariantsField value={d.variants ?? []} onChange={(variants) => set<"private_reply">({ variants })} placeholder="Hai kak {{nama}} 👋 makasih sudah komen, ini infonya ya…" />
@@ -457,7 +458,7 @@ export function ConfigPanel({
       const d = node.data as NodeDataMap["send_text"];
       body = (
         <>
-          <Field label="Isi pesan" hint="Klik variabel untuk menyisipkan, mis. {{nama}}.">
+          <Field required label="Isi pesan" hint="Klik variabel untuk menyisipkan, mis. {{nama}}.">
             <WaMessageEditor value={d.text} onChange={(text) => set<"send_text">({ text })} variables={waVars} rows={6} placeholder="Halo {{nama}}, ada yang bisa kami bantu?" />
           </Field>
           <VariantsField value={d.variants ?? []} onChange={(variants) => set<"send_text">({ variants })} placeholder="Hai kak {{nama}} 👋 ada yang bisa dibantu?" />
@@ -470,7 +471,7 @@ export function ConfigPanel({
       const d = node.data as NodeDataMap["send_media"];
       body = (
         <>
-          <Field label="URL media" hint="Link publik gambar/dokumen (https://…).">
+          <Field required label="URL media" hint="Link publik gambar/dokumen (https://…).">
             <Input value={d.url} onChange={(e) => set<"send_media">({ url: e.target.value })} placeholder="https://…/brosur.jpg" className={inputCls} />
           </Field>
           <Field label="Caption (opsional)">
@@ -497,7 +498,7 @@ export function ConfigPanel({
     case "wait_reply": {
       const d = node.data as NodeDataMap["wait_reply"];
       body = (
-        <Field label="Simpan jawaban ke variabel" hint="Flow berhenti sampai pelanggan membalas, lalu lanjut ke langkah berikutnya.">
+        <Field required label="Simpan jawaban ke variabel" hint="Flow berhenti sampai pelanggan membalas, lalu lanjut ke langkah berikutnya.">
           <VarInput value={d.saveAs} onChange={(saveAs) => set<"wait_reply">({ saveAs })} placeholder="jawaban" />
         </Field>
       );
@@ -507,7 +508,7 @@ export function ConfigPanel({
       const d = node.data as NodeDataMap["set_var"];
       const update = (pairs: NodeDataMap["set_var"]["pairs"]) => set<"set_var">({ pairs });
       body = (
-        <Field label="Variabel">
+        <Field required label="Variabel">
           <div className="space-y-2">
             {d.pairs.map((p, i) => (
               <div key={p.id} className="flex items-center gap-2">
@@ -541,7 +542,7 @@ export function ConfigPanel({
       const update = (rules: NodeDataMap["condition"]["rules"]) => set<"condition">({ rules });
       body = (
         <>
-          <Field label="Variabel yang dicek" hint="{{pesan}} = isi pesan terakhir pelanggan.">
+          <Field required label="Variabel yang dicek" hint="{{pesan}} = isi pesan terakhir pelanggan.">
             <SimpleSelect
               value={d.variable}
               onChange={(v) => set<"condition">({ variable: v })}
@@ -549,7 +550,7 @@ export function ConfigPanel({
               className={inputCls}
             />
           </Field>
-          <Field label="Aturan" hint="Dicek berurutan dari atas. Yang pertama cocok dipakai; tidak ada yang cocok → cabang Lainnya.">
+          <Field required label="Aturan" hint="Dicek berurutan dari atas. Yang pertama cocok dipakai; tidak ada yang cocok → cabang Lainnya.">
             <div className="space-y-2">
               {d.rules.map((r, i) => {
                 const needsValue = CONDITION_OPS.find((o) => o.value === r.op)?.needsValue;
@@ -592,10 +593,10 @@ export function ConfigPanel({
       const update = (options: NodeDataMap["menu"]["options"]) => set<"menu">({ options });
       body = (
         <>
-          <Field label="Pesan menu">
+          <Field required label="Pesan menu">
             <WaMessageEditor value={d.prompt} placeholder="Halo {{nama}}, mau dibantu apa? Ketik angkanya ya." onChange={(prompt) => set<"menu">({ prompt })} variables={waVars} rows={5} />
           </Field>
-          <Field label="Pilihan" hint="Di WhatsApp Official tampil sebagai tombol (≤3) atau list (≤10), di Telegram sebagai tombol. Di channel lain, pelanggan membalas kode atau labelnya.">
+          <Field required label="Pilihan" hint="Di WhatsApp Official tampil sebagai tombol (≤3) atau list (≤10), di Telegram sebagai tombol. Di channel lain, pelanggan membalas kode atau labelnya.">
             <div className="space-y-2">
               {d.options.map((o, i) => (
                 <div key={o.id} className="flex items-center gap-2">
@@ -630,7 +631,7 @@ export function ConfigPanel({
               )}
             </div>
           </Field>
-          <Field label="Simpan pilihan ke variabel">
+          <Field required label="Simpan pilihan ke variabel">
             <VarInput value={d.saveAs} onChange={(saveAs) => set<"menu">({ saveAs })} placeholder="pilihan" />
           </Field>
           <Field label="Balasan jika tidak dikenali" hint="Dikirim lalu menu diulang, kecuali cabang “Tidak dikenali” disambungkan ke langkah lain.">
@@ -643,7 +644,7 @@ export function ConfigPanel({
     case "add_tag": {
       const d = node.data as NodeDataMap["add_tag"];
       body = (
-        <Field label="Tag" hint="Tag ditambahkan ke kontak. Pakai untuk filter broadcast lanjutan, mis. daftar-offline.">
+        <Field required label="Tag" hint="Tag ditambahkan ke kontak. Pakai untuk filter broadcast lanjutan, mis. daftar-offline.">
           <KeywordInput value={d.tags} onChange={(tags) => set<"add_tag">({ tags })} placeholder="mis. daftar-offline" />
         </Field>
       );

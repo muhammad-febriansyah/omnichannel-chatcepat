@@ -8,6 +8,7 @@ import { gooeyToast } from "@/components/ui/goey-toaster";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { Req } from "@/components/ui/label";
 import { ActionLink } from "@/components/app/action-link";
 import { AiConfigEditor, AiSimulator } from "@/components/app/ai-config/ai-config-editor";
 import { saveAgent } from "@/lib/ai-agent-actions";
@@ -71,7 +72,7 @@ export function AgentForm({
         <div className="space-y-4">
           <div className="space-y-3 rounded-[16px] bg-card p-4">
             <label className="block space-y-1.5">
-              <span className="block text-[13px] font-semibold">Nama di daftar</span>
+              <span className="block text-[13px] font-semibold">Nama di daftar <Req /></span>
               <Input
                 value={name}
                 maxLength={60}

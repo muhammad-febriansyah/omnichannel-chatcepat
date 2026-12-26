@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { gooeyToast } from "@/components/ui/goey-toaster";
+import { Req } from "@/components/ui/label";
 import { SOCIAL_ICONS } from "@/components/app/social-icons";
 import { savePlatformWebSettings } from "@/lib/actions";
 import { errorMessage } from "@/lib/action-error";
@@ -172,10 +173,12 @@ function Field({
   hint,
   error,
   count,
+  required,
   children,
 }: {
   id: string;
   label: string;
+  required?: boolean;
   hint?: React.ReactNode;
   error?: string;
   count?: { value: number; ideal: number };
@@ -185,7 +188,7 @@ function Field({
     <div className="min-w-0">
       <div className="mb-1.5 flex items-baseline justify-between gap-3">
         <label htmlFor={id} className="text-sm font-medium text-foreground">
-          {label}
+          {label} {required && <Req />}
         </label>
         {count && (
           <span
@@ -340,7 +343,7 @@ export function PlatformSettingsForm({
         {/* ---------- Identitas ---------- */}
         <Section id="identitas" icon={Building2} title="Identitas" description="Nama dan deskripsi yang mewakili situs di semua halaman publik.">
           <div className="grid gap-5 sm:grid-cols-2">
-            <Field id="siteName" label="Nama situs" error={errors.siteName?.message} count={{ value: v.siteName?.length ?? 0, ideal: 60 }}>
+            <Field required id="siteName" label="Nama situs" error={errors.siteName?.message} count={{ value: v.siteName?.length ?? 0, ideal: 60 }}>
               <Input id="siteName" placeholder="ChatCepat" {...register("siteName")} aria-invalid={!!errors.siteName} />
             </Field>
             <Field id="tagline" label="Tagline" error={errors.tagline?.message} hint="Kalimat pendek di bawah nama, mis. di halaman login.">

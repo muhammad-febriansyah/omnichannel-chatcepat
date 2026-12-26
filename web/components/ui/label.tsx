@@ -17,4 +17,9 @@ function Label({ className, ...props }: React.ComponentProps<"label">) {
   )
 }
 
-export { Label }
+// Marks a field that must be filled in.
+function Req() {
+  return <span className="text-danger">*</span>
+}
+
+export { Label, Req }

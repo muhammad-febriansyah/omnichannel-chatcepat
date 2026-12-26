@@ -12,7 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { DataTable } from "@/components/ui/data-table";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Label, Req } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { DeleteButton } from "@/components/app/delete-button";
 import { SimpleSelect } from "@/components/app/simple-select";
@@ -79,10 +79,10 @@ function useRun() {
   return { pending, run };
 }
 
-function Field({ label, hint, children, htmlFor }: { label: string; hint?: string; children: React.ReactNode; htmlFor?: string }) {
+function Field({ label, hint, required, children, htmlFor }: { label: string; hint?: string; required?: boolean; children: React.ReactNode; htmlFor?: string }) {
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={htmlFor}>{label}</Label>
+      <Label htmlFor={htmlFor}><span>{label} {required && <Req />}</span></Label>
       {children}
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
@@ -192,10 +192,10 @@ function ProvidersCard({ data }: { data: AiAdminData }) {
           </DialogHeader>
           {edit && (
             <div className="space-y-4">
-              <Field label="Nama" htmlFor="pv-name">
+              <Field required label="Nama" htmlFor="pv-name">
                 <Input id="pv-name" value={edit.v.name} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, name: e.target.value } })} placeholder="mis. Anthropic utama" className="h-10" />
               </Field>
-              <Field label="Jenis">
+              <Field required label="Jenis">
                 <SimpleSelect
                   value={edit.v.kind}
                   onChange={(k) => setEdit({ ...edit, v: { ...edit.v, kind: k as ProviderInput["kind"] } })}
@@ -203,11 +203,11 @@ function ProvidersCard({ data }: { data: AiAdminData }) {
                 />
               </Field>
               {edit.v.kind === "openai_compatible" && (
-                <Field label="Base URL" hint="mis. https://generativelanguage.googleapis.com/v1beta/openai" htmlFor="pv-url">
+                <Field required label="Base URL" hint="mis. https://generativelanguage.googleapis.com/v1beta/openai" htmlFor="pv-url">
                   <Input id="pv-url" placeholder="https://api.openai.com/v1" value={edit.v.baseUrl} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, baseUrl: e.target.value } })} className="h-10 font-mono text-xs" />
                 </Field>
               )}
-              <Field label="API key" hint={edit.id ? "Kosongkan untuk tetap memakai key lama." : undefined} htmlFor="pv-key">
+              <Field required={!edit.id} label="API key" hint={edit.id ? "Kosongkan untuk tetap memakai key lama." : undefined} htmlFor="pv-key">
                 <Input id="pv-key" type="password" autoComplete="off" value={edit.v.apiKey} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, apiKey: e.target.value } })} placeholder={edit.id ? "••••••••" : "sk-…"} className="h-10 font-mono" />
               </Field>
               <label className="flex items-center justify-between rounded-xl border border-border px-3.5 py-2.5 text-sm font-medium">
@@ -324,10 +324,10 @@ function ModelsCard({ data }: { data: AiAdminData }) {
           {edit && (
             <div className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Provider">
+                <Field required label="Provider">
                   <SimpleSelect value={edit.v.providerId} onChange={(x) => setEdit({ ...edit, v: { ...edit.v, providerId: x } })} options={data.providers.map((p) => ({ value: p.id, label: p.name }))} />
                 </Field>
-                <Field label="Jenis">
+                <Field required label="Jenis">
                   <SimpleSelect
                     value={edit.v.purpose}
                     onChange={(x) => {
@@ -340,17 +340,17 @@ function ModelsCard({ data }: { data: AiAdminData }) {
                   />
                 </Field>
               </div>
-              <Field label="ID model" hint="Persis seperti di dokumentasi provider, mis. claude-sonnet-5-5, gpt-4o-mini, text-embedding-3-small" htmlFor="md-id">
+              <Field required label="ID model" hint="Persis seperti di dokumentasi provider, mis. claude-sonnet-5-5, gpt-4o-mini, text-embedding-3-small" htmlFor="md-id">
                 <Input id="md-id" placeholder="gpt-4o-mini" value={edit.v.model} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, model: e.target.value } })} className="h-10 font-mono" />
               </Field>
-              <Field label="Nama tampilan" htmlFor="md-label">
+              <Field required label="Nama tampilan" htmlFor="md-label">
                 <Input id="md-label" value={edit.v.label} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, label: e.target.value } })} placeholder="mis. Claude Sonnet (premium)" className="h-10" />
               </Field>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Pengali input" htmlFor="md-in">
+                <Field required label="Pengali input" htmlFor="md-in">
                   <Input id="md-in" placeholder="1" inputMode="decimal" value={String(edit.v.inputMultiplier)} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, inputMultiplier: decOnly(e.target.value) } })} className="h-10 tabular-nums" />
                 </Field>
-                <Field label="Pengali output" htmlFor="md-out">
+                <Field required label="Pengali output" htmlFor="md-out">
                   <Input id="md-out" placeholder="1" inputMode="decimal" value={String(edit.v.outputMultiplier)} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, outputMultiplier: decOnly(e.target.value) } })} className="h-10 tabular-nums" />
                 </Field>
               </div>
@@ -487,17 +487,17 @@ function PacksCard({ data }: { data: AiAdminData }) {
           </DialogHeader>
           {edit && (
             <div className="space-y-4">
-              <Field label="Nama paket" htmlFor="pk-name">
+              <Field required label="Nama paket" htmlFor="pk-name">
                 <Input id="pk-name" value={edit.v.name} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, name: e.target.value } })} placeholder="mis. Hemat 300K" className="h-10" />
               </Field>
               <div className="grid gap-4 sm:grid-cols-3">
-                <Field label="Token" htmlFor="pk-tok">
+                <Field required label="Token" htmlFor="pk-tok">
                   <Input id="pk-tok" placeholder="1.000.000" inputMode="numeric" value={edit.v.tokens.toLocaleString("id-ID")} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, tokens: numOnly(e.target.value) } })} className="h-10 tabular-nums" />
                 </Field>
-                <Field label="Harga (Rp)" htmlFor="pk-price">
+                <Field required label="Harga (Rp)" htmlFor="pk-price">
                   <Input id="pk-price" placeholder="50.000" inputMode="numeric" value={edit.v.priceIdr.toLocaleString("id-ID")} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, priceIdr: numOnly(e.target.value) } })} className="h-10 tabular-nums" />
                 </Field>
-                <Field label="Berlaku (hari)" htmlFor="pk-days">
+                <Field required label="Berlaku (hari)" htmlFor="pk-days">
                   <Input id="pk-days" placeholder="30" inputMode="numeric" value={String(edit.v.validDays)} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, validDays: numOnly(e.target.value) } })} className="h-10 tabular-nums" />
                 </Field>
               </div>
@@ -578,14 +578,14 @@ function UsageView({ data }: { data: AiAdminData }) {
           </DialogHeader>
           {grant && (
             <div className="space-y-4">
-              <Field label="Tenant">
+              <Field required label="Tenant">
                 <SimpleSelect value={grant.tenantId} onChange={(x) => setGrant({ ...grant, tenantId: x })} options={data.tenants.map((t) => ({ value: t.id, label: t.name }))} />
               </Field>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Token" htmlFor="gr-tok">
+                <Field required label="Token" htmlFor="gr-tok">
                   <Input id="gr-tok" placeholder="100.000" inputMode="numeric" value={grant.tokens.toLocaleString("id-ID")} onChange={(e) => setGrant({ ...grant, tokens: numOnly(e.target.value) })} className="h-10 tabular-nums" />
                 </Field>
-                <Field label="Berlaku (hari)" htmlFor="gr-days">
+                <Field required label="Berlaku (hari)" htmlFor="gr-days">
                   <Input id="gr-days" placeholder="30" inputMode="numeric" value={String(grant.days)} onChange={(e) => setGrant({ ...grant, days: numOnly(e.target.value) })} className="h-10" />
                 </Field>
               </div>

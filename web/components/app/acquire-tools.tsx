@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { useEffect, useMemo, useState } from "react";
 import { Copy, ExternalLink, Link2, MessageCircle, Check } from "lucide-react";
 import { gooeyToast } from "@/components/ui/goey-toaster";
+import { Req } from "@/components/ui/label";
 import { SectionCard } from "@/components/app/section-card";
 import { useT } from "@/components/i18n-provider";
 
@@ -85,7 +86,7 @@ export function AcquireTools({ slug }: { slug: string }) {
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="wa" className="mb-1.5 block text-sm font-medium text-foreground">{t("Nomor WhatsApp bisnis")}</label>
+            <label htmlFor="wa" className="mb-1.5 block text-sm font-medium text-foreground">{t("Nomor WhatsApp bisnis")} <Req /></label>
             <Input id="wa" value={wa} onChange={(e) => setWa(e.target.value)} inputMode="tel" placeholder="6281234567890" className={inputCls} />
           </div>
           <div>

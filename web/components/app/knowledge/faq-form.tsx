@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { Req } from "@/components/ui/label";
 import { ActionLink } from "@/components/app/action-link";
 import { saveFaq } from "@/lib/knowledge-actions";
 import { useT } from "@/components/i18n-provider";
@@ -59,12 +60,12 @@ export function FaqForm({
       />
       <form onSubmit={submit} className="space-y-5 rounded-[16px] border border-border bg-card p-5 shadow-sm sm:p-6">
         <label className="block space-y-1.5">
-          <span className="block text-sm font-medium">{t("Pertanyaan pelanggan")}</span>
+          <span className="block text-sm font-medium">{t("Pertanyaan pelanggan")} <Req /></span>
           <Input value={question} maxLength={300} onChange={(e) => setQuestion(e.target.value)} placeholder={t("mis. Bisa bayar COD?")} className="h-10" autoFocus={!question} />
         </label>
 
         <label className="block space-y-1.5">
-          <span className="block text-sm font-medium">{t("Jawaban")}</span>
+          <span className="block text-sm font-medium">{t("Jawaban")} <Req /></span>
           <Textarea
             value={answer}
             maxLength={2000}

@@ -1,5 +1,6 @@
 "use client";
 
+import { Req } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/app/simple-select";
 import { errorMessage } from "@/lib/action-error";
@@ -132,7 +133,7 @@ export function ContactForm({
                   {errors.phone && <p className="mt-1.5 text-xs font-medium text-danger">{tr(errors.phone.message ?? "")}</p>}
                 </div>
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">{tr("Isi minimal salah satu: nama atau nomor telepon.")}</p>
+              <p className="mt-2 text-xs text-muted-foreground"><Req /> {tr("Isi minimal salah satu: nama atau nomor telepon.")}</p>
             </div>
 
             {/* Consent & segmentasi */}

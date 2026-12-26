@@ -126,6 +126,7 @@ export default function RegisterForm({
       <div className="grid gap-x-4 gap-y-[22px] sm:grid-cols-2">
         <AuthField
           id="business"
+          required
           label={t.business}
           lang={lang}
           autoComplete="organization"
@@ -139,6 +140,7 @@ export default function RegisterForm({
         />
         <AuthField
           id="name"
+          required
           label={t.name}
           lang={lang}
           autoComplete="name"
@@ -153,6 +155,7 @@ export default function RegisterForm({
       </div>
       <AuthField
         id="email"
+        required
         label={t.email}
         lang={lang}
         type="email"
@@ -167,6 +170,7 @@ export default function RegisterForm({
       />
       <AuthField
         id="password"
+        required
         label={t.password}
         lang={lang}
         type="password"

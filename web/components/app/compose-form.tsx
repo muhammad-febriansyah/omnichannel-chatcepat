@@ -10,6 +10,7 @@ import { Send, ArrowLeft, Phone, User, Radio, Info } from "lucide-react";
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Req } from "@/components/ui/label";
 import { WaMessageEditor } from "@/components/app/wa-message-editor";
 import { CHANNEL_META, type ChannelType } from "@/lib/format";
 import { startConversation } from "@/lib/actions";
@@ -109,7 +110,7 @@ export function ComposeForm({
               {/* Channel pengirim */}
               <div>
                 <label htmlFor="channel" className="mb-1.5 block text-sm font-medium text-foreground">
-                  {tr("Kirim dari Channel")}
+                  {tr("Kirim dari Channel")} <Req />
                 </label>
                 <div className="relative">
                   <Radio className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -127,7 +128,7 @@ export function ComposeForm({
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="phone" className="mb-1.5 block text-sm font-medium text-foreground">
-                    {tr("Nomor Tujuan")}
+                    {tr("Nomor Tujuan")} <Req />
                   </label>
                   <div className="relative">
                     <Phone className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -201,7 +202,7 @@ export function ComposeForm({
               {blockedNoTemplate ? null : msgType === "template" && showTemplateToggle ? (
                 <div>
                   <label htmlFor="template" className="mb-1.5 block text-sm font-medium text-foreground">
-                    Template
+                    Template <Req />
                   </label>
                   <SimpleSelect
                     id="template"
@@ -219,7 +220,7 @@ export function ComposeForm({
               ) : (
                 <div>
                   <label htmlFor="body" className="mb-1.5 block text-sm font-medium text-foreground">
-                    {tr("Pesan")}
+                    {tr("Pesan")} <Req />
                   </label>
                   <WaMessageEditor
                     id="body"

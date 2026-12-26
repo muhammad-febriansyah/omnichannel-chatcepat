@@ -8,6 +8,7 @@ import { ArrowLeft, Save, Tag as TagIcon, Check } from "lucide-react";
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Req } from "@/components/ui/label";
 import { ActionLink } from "@/components/app/action-link";
 import { cn } from "@/lib/utils";
 import { createTag, updateTag } from "@/lib/actions";
@@ -70,7 +71,7 @@ export function TagForm({
         <Card>
           <CardContent className="space-y-5">
             <div>
-              <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">{t("Nama Tag")}</label>
+              <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">{t("Nama Tag")} <Req /></label>
               <div className="relative">
                 <TagIcon className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input

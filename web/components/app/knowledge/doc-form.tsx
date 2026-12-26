@@ -7,6 +7,7 @@ import { errorMessage } from "@/lib/action-error";
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Req } from "@/components/ui/label";
 import { ActionLink } from "@/components/app/action-link";
 import { KbMarkdownEditor } from "@/components/app/kb-markdown-editor";
 import { addKnowledge } from "@/lib/actions";
@@ -105,7 +106,7 @@ export function DocForm() {
         <p className="-mt-2 text-xs text-muted-foreground">{t(MODES.find((m) => m.value === mode)?.hint ?? "")}</p>
 
         <label className="block space-y-1.5">
-          <span className="block text-sm font-medium">{t("Judul")} {mode !== "write" && <span className="font-normal text-muted-foreground">{t("(opsional)")}</span>}</span>
+          <span className="block text-sm font-medium">{t("Judul")} {mode === "write" ? <Req /> : <span className="font-normal text-muted-foreground">{t("(opsional)")}</span>}</span>
           <Input
             value={title}
             maxLength={120}
@@ -117,7 +118,7 @@ export function DocForm() {
 
         {mode === "write" && (
           <div className="space-y-1.5">
-            <span className="block text-sm font-medium">{t("Isi")}</span>
+            <span className="block text-sm font-medium">{t("Isi")} <Req /></span>
             <KbMarkdownEditor
               value={text}
               onChange={setText}
@@ -154,7 +155,7 @@ export function DocForm() {
               >
                 <FileUp className="size-7 text-brand-blue" />
                 <span>
-                  <b className="text-foreground">{t("Pilih file")}</b> {t("atau tarik ke sini")}
+                  <b className="text-foreground">{t("Pilih file")} <Req /></b> {t("atau tarik ke sini")}
                 </span>
                 <span className="text-xs">{t("PDF · Word (.docx) · TXT — maks {n} MB", { n: MAX_MB })}</span>
               </button>
@@ -165,7 +166,7 @@ export function DocForm() {
 
         {mode === "url" && (
           <label className="block space-y-1.5">
-            <span className="block text-sm font-medium">{t("Alamat halaman")}</span>
+            <span className="block text-sm font-medium">{t("Alamat halaman")} <Req /></span>
             <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://tokoanda.com/faq" className="h-10" inputMode="url" />
             <span className="block text-xs text-muted-foreground">{t("Hanya halaman publik website Anda sendiri. Teks halaman diambil sekali; ambil lagi bila isinya berubah.")}</span>
           </label>

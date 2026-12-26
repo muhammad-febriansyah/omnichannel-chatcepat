@@ -69,6 +69,7 @@ export default function ForgotPasswordForm({ initialLang, ...brand }: AuthBrand)
     <AuthShell {...brand} lang={lang} onLangChange={setLang} help={t.help} headline={t.headline} title={t.title} subtitle={t.subtitle} onSubmit={submit}>
       <AuthField
         id="email"
+        required
         label={t.email}
         lang={lang}
         type="email"

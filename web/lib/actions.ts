@@ -1,5 +1,6 @@
 "use server";
 
+import { uniqueSlug } from "@/lib/slug";
 import { errorMessage, userError } from "@/lib/action-error";
 import { revalidatePath, updateTag as refreshCacheTag } from "next/cache";
 import { redirect } from "next/navigation";
@@ -221,14 +222,7 @@ export async function register(input: { business: string; name: string; email: s
     throw e;
   }
 
-  // Slug unik dari nama bisnis (fallback "tenant"), tambah sufiks -2, -3, ... bila bentrok.
-  const base = business.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "tenant";
-  let slug = base;
-  for (let i = 2; ; i++) {
-    const taken = await db.query.tenants.findFirst({ where: eq(tenants.slug, slug) });
-    if (!taken) break;
-    slug = `${base}-${i}`;
-  }
+  const slug = await uniqueSlug(business, "tenant", async (s) => !!(await db.query.tenants.findFirst({ where: eq(tenants.slug, s), columns: { id: true } })));
 
   const passwordHash = await bcrypt.hash(input.password, 10);
 

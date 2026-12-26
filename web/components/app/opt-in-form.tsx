@@ -2,6 +2,7 @@
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Req } from "@/components/ui/label";
 import { errorMessage } from "@/lib/action-error";
 import { useState, useTransition } from "react";
 import { CheckCircle2, User, Phone, Send } from "lucide-react";
@@ -57,7 +58,7 @@ export function OptInForm({ slug, workspaceName }: { slug: string; workspaceName
         </div>
       </div>
       <div>
-        <label htmlFor="phone" className="mb-1.5 block text-sm font-medium text-brand-navy dark:text-foreground">Nomor WhatsApp</label>
+        <label htmlFor="phone" className="mb-1.5 block text-sm font-medium text-brand-navy dark:text-foreground">Nomor WhatsApp <Req /></label>
         <div className="relative">
           <Phone className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="0812xxxxxxx" className={inputCls} />

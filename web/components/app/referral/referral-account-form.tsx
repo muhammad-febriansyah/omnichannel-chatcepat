@@ -10,6 +10,7 @@ import { gooeyToast } from "@/components/ui/goey-toaster";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Req } from "@/components/ui/label";
 import { ActionLink } from "@/components/app/action-link";
 import { errorMessage } from "@/lib/action-error";
 import { saveReferralAccount, type ReferralAccountInput } from "@/lib/referral-actions";
@@ -78,7 +79,7 @@ export function ReferralAccountForm({ initial }: { initial: ReferralAccountInput
           <CardContent className="space-y-5">
             <div>
               <label htmlFor="code" className="mb-1.5 block text-sm font-medium text-foreground">
-                {t("Kode referral")}
+                {t("Kode referral")} <Req />
               </label>
               <div className="relative">
                 <Gift className={iconCls} />

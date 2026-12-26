@@ -20,6 +20,7 @@ import { createChannel } from "@/lib/actions";
 import { CHANNEL_META, ChannelType } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Req } from "@/components/ui/label";
 import { ChannelIcon } from "@/components/app/channel-icon";
 import { WaEmbeddedSignup } from "./wa-embedded-signup";
 import { useT } from "@/components/i18n-provider";
@@ -370,7 +371,7 @@ function ConnectChannel({ waUnofficialEnabled, usage }: Props) {
             <div className="space-y-4 p-5">
               <div>
                 <label className="mb-1.5 block text-sm font-medium">
-                  {tr("Nama Channel")}
+                  {tr("Nama Channel")} <Req />
                 </label>
                 <div className="relative">
                   <Plug className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -386,7 +387,7 @@ function ConnectChannel({ waUnofficialEnabled, usage }: Props) {
               {fields.map((f) => (
                   <div key={f.key}>
                     <label className="mb-1.5 block text-sm font-medium">
-                      {tr(f.label)}
+                      {tr(f.label)} {f.optional ? <span className="text-muted-foreground">{tr("(opsional)")}</span> : <Req />}
                     </label>
                     <div className="relative">
                       <KeyRound className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

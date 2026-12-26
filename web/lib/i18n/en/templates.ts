@@ -17,6 +17,7 @@ export const templates: Record<string, string> = {
   "Bahasa": "Language",
   "Tombol": "Buttons",
   "Isi": "Content",
+  "Teks header": "Header text",
   "Hapus template?": "Delete template?",
   "akan dihapus permanen.": "will be permanently deleted.",
   "Template dihapus": "Template deleted",

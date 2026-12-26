@@ -7,6 +7,7 @@ import { errorMessage } from "@/lib/action-error";
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Req } from "@/components/ui/label";
 import { ActionLink } from "@/components/app/action-link";
 import { CHANNEL_META, type ChannelType } from "@/lib/format";
 import { renameChannel } from "@/lib/actions";
@@ -45,7 +46,7 @@ export function RenameChannelForm({ id, name: initial, type }: { id: string; nam
       />
       <form onSubmit={submit} className="space-y-4 rounded-[16px] border border-border bg-card p-5 shadow-sm">
         <label className="block space-y-1.5">
-          <span className="block text-sm font-medium">{t("Nama")}</span>
+          <span className="block text-sm font-medium">{t("Nama")} <Req /></span>
           <Input value={name} placeholder={t("mis. WhatsApp Toko Utama")} maxLength={80} onChange={(e) => setName(e.target.value)} autoFocus className="h-10" />
         </label>
         <div className="flex justify-end gap-2">

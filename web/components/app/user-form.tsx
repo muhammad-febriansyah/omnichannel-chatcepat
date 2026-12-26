@@ -13,6 +13,7 @@ import { gooeyToast } from "@/components/ui/goey-toaster";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { ActionLink } from "@/components/app/action-link";
 import { Button } from "@/components/ui/button";
+import { Req } from "@/components/ui/label";
 import { createUser, updateUser } from "@/lib/actions";
 import { useT } from "@/components/i18n-provider";
 import { PageHeader } from "@/components/app/page-header";
@@ -114,7 +115,7 @@ export function UserForm({
               <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("Identitas")}</h3>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">{t("Nama")}</label>
+                  <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">{t("Nama")} <Req /></label>
                   <div className="relative">
                     <User className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                     <Input id="name" {...register("name")} placeholder="Budi Santoso" className={inputCls} />
@@ -122,7 +123,7 @@ export function UserForm({
                   {errors.name && <p className="mt-1.5 text-xs font-medium text-danger">{t(errors.name.message ?? "")}</p>}
                 </div>
                 <div>
-                  <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-foreground">Email</label>
+                  <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-foreground">Email <Req /></label>
                   <div className="relative">
                     <Mail className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                     <Input id="email" {...register("email")} disabled={isEdit} type="email" placeholder="budi@bisnis.com" className={inputCls} />
@@ -137,7 +138,7 @@ export function UserForm({
               <div className="border-t border-border pt-6">
                 <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("Akses")}</h3>
                 <div className="sm:max-w-sm">
-                  <label htmlFor="status" className="mb-1.5 block text-sm font-medium text-foreground">Status</label>
+                  <label htmlFor="status" className="mb-1.5 block text-sm font-medium text-foreground">Status <Req /></label>
                   <div className="relative">
                     <Activity className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                     <Controller
@@ -168,7 +169,7 @@ export function UserForm({
               </h3>
               <div className="sm:max-w-sm">
                 <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-foreground">
-                  {isEdit ? t("Password baru") : t("Password awal")}
+                  {isEdit ? t("Password baru") : <>{t("Password awal")} <Req /></>}
                 </label>
                 <div className="relative">
                   <KeyRound className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

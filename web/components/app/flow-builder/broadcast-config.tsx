@@ -6,6 +6,7 @@ import { AlertTriangle, CalendarClock, Loader2, MousePointerClick, ShieldCheck, 
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Req } from "@/components/ui/label";
 import { DatePicker } from "@/components/app/date-picker";
 import { SimpleSelect } from "@/components/app/simple-select";
 import { WaMessageEditor } from "@/components/app/wa-message-editor";
@@ -31,11 +32,11 @@ const hintCls = "mt-1.5 text-[11px] leading-snug text-muted-foreground";
 
 type ChannelOption = { id: string; name: string; type: string; autoReply?: boolean };
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+function Field({ label, hint, required, children }: { label: string; hint?: string; required?: boolean; children: React.ReactNode }) {
   const t = useT();
   return (
     <div>
-      <label className={labelCls}>{t(label)}</label>
+      <label className={labelCls}>{t(label)} {required && <Req />}</label>
       {children}
       {hint && <p className={hintCls}>{t(hint)}</p>}
     </div>
@@ -100,7 +101,7 @@ export function BroadcastTriggerFields({
 
   return (
     <>
-      <Field label="Akun WhatsApp pengirim" hint="Broadcast hanya untuk WhatsApp. Facebook/Instagram tidak mengizinkan pesan massal.">
+      <Field required label="Akun WhatsApp pengirim" hint="Broadcast hanya untuk WhatsApp. Facebook/Instagram tidak mengizinkan pesan massal.">
         {wa.length === 0 ? (
           <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
             <T>Belum ada akun WhatsApp.</T>{" "}
@@ -279,7 +280,7 @@ export function BroadcastMessageFields({
   if (!official) {
     return (
       <>
-        <Field label="Isi pesan" hint="Gunakan {{nama}} untuk menyapa dengan nama kontak. Langkah berikutnya jalan saat kontak membalas.">
+        <Field required label="Isi pesan" hint="Gunakan {{nama}} untuk menyapa dengan nama kontak. Langkah berikutnya jalan saat kontak membalas.">
           <WaMessageEditor value={d.text} onChange={(text) => set({ text })} rows={6} placeholder="Tulis pesan broadcast…" variables={waVars} />
         </Field>
         <Field label="Gambar (opsional)" hint="Dikirim sebagai foto dengan pesan di atas sebagai caption.">
@@ -315,7 +316,7 @@ export function BroadcastMessageFields({
 
   return (
     <>
-      <Field label="Template WhatsApp" hint="WA Official wajib memakai template yang sudah disetujui Meta.">
+      <Field required label="Template WhatsApp" hint="WA Official wajib memakai template yang sudah disetujui Meta.">
         <SimpleSelect
           value={tpl ? `${tpl.name}|${tpl.language}` : ""}
           onChange={pickTemplate}
@@ -336,10 +337,10 @@ export function BroadcastMessageFields({
         {d.template && !tpl && <p className={cn(hintCls, "font-medium text-red-600 dark:text-red-400")}><T vars={{ name: d.template }}>{"Template {name} tidak ditemukan / belum disetujui."}</T></p>}
       </Field>
 
-      {needsMedia && <Field label="Media header">{imageInput("headerUrl", "https://…/poster.jpg")}</Field>}
+      {needsMedia && <Field required label="Media header">{imageInput("headerUrl", "https://…/poster.jpg")}</Field>}
 
       {d.params.length > 0 && (
-        <Field label="Isi variabel">
+        <Field required label="Isi variabel">
           <div className="space-y-2">
             {d.params.map((p, i) => (
               <div key={p.id} className="space-y-1.5 rounded-lg border border-border bg-muted/30 p-2">

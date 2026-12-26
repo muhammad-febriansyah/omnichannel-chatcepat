@@ -107,6 +107,7 @@ export default function ResetPasswordForm({ token, initialLang, ...brand }: Auth
         <>
           <AuthField
             id="password"
+            required
             label={t.password}
             lang={lang}
             type="password"
@@ -121,6 +122,7 @@ export default function ResetPasswordForm({ token, initialLang, ...brand }: Auth
           />
           <AuthField
             id="confirmation"
+            required
             label={t.confirm}
             lang={lang}
             type="password"

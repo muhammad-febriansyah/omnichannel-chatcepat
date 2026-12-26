@@ -113,6 +113,7 @@ export default function LoginForm({
     >
       <AuthField
         id="email"
+        required
         label={t.email}
         lang={lang}
         type="email"
@@ -127,6 +128,7 @@ export default function LoginForm({
       />
       <AuthField
         id="password"
+        required
         label={t.password}
         labelEnd={
           <Link href="/forgot-password" className={authLink}>

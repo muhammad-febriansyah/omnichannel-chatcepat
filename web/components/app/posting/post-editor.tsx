@@ -12,7 +12,7 @@ import { useT } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Label, Req } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
@@ -54,12 +54,12 @@ const emptyDesign = (color: string): PosterDesign => ({
   mode: "ai", image: "", older: [], template: "info", badge: "", headline: "", subtitle: "", points: [], footer: "", color, background: "", photo: "", logo: true, idea: "",
 });
 
-function Field({ label, htmlFor, count, max, children }: { label: string; htmlFor: string; count?: number; max?: number; children: React.ReactNode }) {
+function Field({ label, htmlFor, count, max, required, children }: { label: string; htmlFor: string; count?: number; max?: number; required?: boolean; children: React.ReactNode }) {
   const t = useT();
   return (
     <div className="space-y-1.5">
       <div className="flex min-h-5 items-center justify-between gap-2">
-        <Label htmlFor={htmlFor}>{t(label)}</Label>
+        <Label htmlFor={htmlFor}><span>{t(label)} {required && <Req />}</span></Label>
         {max !== undefined && <span className={cn("text-[11px] tabular-nums text-muted-foreground", (count ?? 0) > max && "font-medium text-red-600 dark:text-red-400")}>{count}/{max}</span>}
       </div>
       {children}
@@ -290,7 +290,7 @@ export function PostEditor({
   );
   const textFields = (
     <>
-      <Field label="Judul poster" htmlFor="poster-headline" count={cur.headline.length} max={60}>
+      <Field required={!ai} label="Judul poster" htmlFor="poster-headline" count={cur.headline.length} max={60}>
         <Input id="poster-headline" value={cur.headline} maxLength={60} placeholder={t("mis. Dicari Admin Toko")} onChange={(e) => setCur({ headline: e.target.value })} />
       </Field>
       <Field label="Subjudul" htmlFor="poster-subtitle" count={cur.subtitle.length} max={90}>
@@ -485,7 +485,7 @@ export function PostEditor({
                       </button>
                     )}
                   </div>
-                  <Field label="Isi gambar" htmlFor="poster-idea" count={cur.idea.length} max={400}>
+                  <Field required label="Isi gambar" htmlFor="poster-idea" count={cur.idea.length} max={400}>
                     <Textarea id="poster-idea" value={cur.idea} maxLength={400} placeholder={t("mis. pemuda berkemeja putih tersenyum sambil memegang map lamaran di kantor yang terang")} onChange={(e) => setCur({ idea: e.target.value })} />
                   </Field>
                   {at === 0 && products.length > 0 && productField}

@@ -25,6 +25,7 @@ import {
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Req } from "@/components/ui/label";
 import { ActionLink } from "@/components/app/action-link";
 import { WaTemplatePreview } from "@/components/app/wa-template-preview";
 import { cn } from "@/lib/utils";
@@ -260,12 +261,12 @@ export function TemplateForm({
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Akun & identitas")}</h3>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
-                      <label htmlFor="waChannel" className="mb-1.5 block text-sm font-medium">{t("Channel WhatsApp Official")}</label>
+                      <label htmlFor="waChannel" className="mb-1.5 block text-sm font-medium">{t("Channel WhatsApp Official")} <Req /></label>
                       <SimpleSelect id="waChannel" value={waChannelId} onChange={setWaChannelId} options={waChannels.map((c) => ({ value: c.id, label: c.name }))} className={inputCls} />
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label htmlFor="category" className="mb-1.5 block text-sm font-medium">{t("Kategori")}</label>
+                        <label htmlFor="category" className="mb-1.5 block text-sm font-medium">{t("Kategori")} <Req /></label>
                         <SimpleSelect id="category" value={category} onChange={setCategory} options={HSM_CATEGORIES.map((c) => ({ value: c, label: c }))} className={inputCls} />
                       </div>
                       <div>
@@ -278,7 +279,7 @@ export function TemplateForm({
               )}
 
               <div>
-                <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">{t("Nama Template")}</label>
+                <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">{t("Nama Template")} <Req /></label>
                 <div className="relative">
                   <MessageSquareText className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
@@ -294,7 +295,7 @@ export function TemplateForm({
 
               {isHsm && (
                 <section className="space-y-3">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Header</h3>
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Header {headerFormat !== "NONE" && <Req />}</h3>
                   <div className="flex flex-wrap gap-1.5">
                     {HEADER_OPTS.map((o) => (
                       <button
@@ -317,7 +318,7 @@ export function TemplateForm({
                     ))}
                   </div>
                   {headerFormat === "TEXT" && (
-                    <Input value={headerText} maxLength={60} onChange={(e) => setHeaderText(e.target.value)} placeholder={t("Judul pesan (maks 60)")} className={inputCls} />
+                    <Input value={headerText} maxLength={60} onChange={(e) => setHeaderText(e.target.value)} placeholder={t("Judul pesan (maks 60)")} aria-label={t("Teks header")} aria-required className={inputCls} />
                   )}
                   {headerAccept && (
                     <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-border p-3">
@@ -339,7 +340,7 @@ export function TemplateForm({
               )}
 
               <div>
-                <label htmlFor="body" className="mb-1.5 block text-sm font-medium text-foreground">{t("Isi Pesan")}</label>
+                <label htmlFor="body" className="mb-1.5 block text-sm font-medium text-foreground">{t("Isi Pesan")} <Req /></label>
                 <Textarea
                   id="body"
                   value={body}
@@ -357,7 +358,7 @@ export function TemplateForm({
 
               {isHsm && placeholders.length > 0 && (
                 <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
-                  <p className="text-xs font-medium text-foreground">{t("Contoh nilai variabel (untuk review Meta)")}</p>
+                  <p className="text-xs font-medium text-foreground">{t("Contoh nilai variabel (untuk review Meta)")} <Req /></p>
                   {placeholders.map((n) => (
                     <div key={n} className="flex items-center gap-2">
                       <span className="w-10 shrink-0 text-xs font-semibold text-muted-foreground">{`{{${n}}}`}</span>

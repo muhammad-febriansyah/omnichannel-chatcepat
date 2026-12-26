@@ -23,6 +23,7 @@ import {
 import { gooeyToast } from "@/components/ui/goey-toaster";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Req } from "@/components/ui/label";
 import { saveWebSettings } from "@/lib/actions";
 import type { WebSettings } from "@/lib/web-settings";
 import { useT } from "@/components/i18n-provider";
@@ -30,11 +31,11 @@ import { useT } from "@/components/i18n-provider";
 const inputCls =
   "h-11 w-full text-sm";
 
-function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
+function Field({ label, children, hint, required }: { label: string; children: React.ReactNode; hint?: string; required?: boolean }) {
   const t = useT();
   return (
     <div>
-      <label className="mb-1.5 block text-sm font-medium text-foreground">{t(label)}</label>
+      <label className="mb-1.5 block text-sm font-medium text-foreground">{t(label)} {required && <Req />}</label>
       {children}
       {hint && <p className="mt-1.5 text-xs text-muted-foreground">{t(hint)}</p>}
     </div>
@@ -169,7 +170,7 @@ export function WebSettingsForm({
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Nama Situs"><Input value={v.siteName} placeholder={t("mis. Kopi Senja")} onChange={(e) => set({ siteName: e.target.value })} className={inputCls} /></Field>
+            <Field required label="Nama Situs"><Input value={v.siteName} placeholder={t("mis. Kopi Senja")} onChange={(e) => set({ siteName: e.target.value })} className={inputCls} /></Field>
             <Field label="Tagline"><Input value={v.tagline} placeholder={t("mis. Kopi enak, harga teman")} onChange={(e) => set({ tagline: e.target.value })} className={inputCls} /></Field>
           </div>
           <Field label="Deskripsi">

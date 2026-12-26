@@ -2,6 +2,7 @@
 
 /* Page frame and form parts shared by login, register, forgot and reset password. */
 import { useState } from "react";
+import { Req } from "@/components/ui/label";
 import Link from "next/link";
 import { AlertCircle, ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2 } from "lucide-react";
 import { BrandLogo } from "@/components/app/brand-logo";
@@ -121,6 +122,7 @@ export function AuthField({
   lang,
   type,
   className,
+  required,
   ...props
 }: Omit<React.ComponentProps<"input">, "id"> & {
   id: string;
@@ -136,7 +138,7 @@ export function AuthField({
     <div className="min-w-0">
       <div className="mb-2 flex items-baseline justify-between gap-3 text-sm font-medium">
         <label htmlFor={id} className="text-foreground">
-          {label}
+          {label} {required && <Req />}
         </label>
         {labelEnd}
       </div>
@@ -151,6 +153,7 @@ export function AuthField({
         <input
           id={id}
           type={isPassword && show ? "text" : type}
+          aria-required={required}
           aria-invalid={!!error}
           aria-describedby={error ? `${id}-error` : undefined}
           className={cn(

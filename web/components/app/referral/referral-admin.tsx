@@ -23,6 +23,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { Req } from "@/components/ui/label";
 import { StatusPill, type PillTone } from "@/components/app/status-pill";
 import { RupiahInput } from "@/components/app/rupiah-input";
 import { CopyButton, PAYOUT_STATUS, commissionState, fmtDate } from "@/components/app/referral/referral-client";
@@ -93,7 +94,7 @@ function ConfirmAction({
         {reasonLabel && (
           <div>
             <label htmlFor="reason" className="mb-1.5 block text-sm font-medium">
-              {reasonLabel}
+              {reasonLabel} <Req />
             </label>
             <Textarea id="reason" placeholder="mis. Nomor rekening tidak cocok dengan nama pemilik" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} className="w-full p-3 text-sm" />
           </div>
@@ -343,7 +344,7 @@ export function ReferralSettingsForm({ initial }: { initial: ReferralSettingsInp
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
               <label htmlFor="commissionPercent" className="mb-1.5 block text-sm font-medium">
-                Komisi (%)
+                Komisi (%) <Req />
               </label>
               <Input id="commissionPercent" placeholder="10" inputMode="numeric" {...register("commissionPercent")} className="h-11 tabular-nums" />
               <p className="mt-1.5 text-xs text-muted-foreground">Dari pembayaran paket pertama.</p>
@@ -351,7 +352,7 @@ export function ReferralSettingsForm({ initial }: { initial: ReferralSettingsInp
             </div>
             <div>
               <label htmlFor="holdDays" className="mb-1.5 block text-sm font-medium">
-                Masa tahan (hari)
+                Masa tahan (hari) <Req />
               </label>
               <Input id="holdDays" placeholder="14" inputMode="numeric" {...register("holdDays")} className="h-11 tabular-nums" />
               <p className="mt-1.5 text-xs text-muted-foreground">Jeda sebelum komisi bisa ditarik.</p>
@@ -359,7 +360,7 @@ export function ReferralSettingsForm({ initial }: { initial: ReferralSettingsInp
             </div>
             <div>
               <label htmlFor="minPayoutIdr" className="mb-1.5 block text-sm font-medium">
-                Minimal penarikan
+                Minimal penarikan <Req />
               </label>
               <Controller
                 control={control}

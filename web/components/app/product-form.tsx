@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { ActionLink } from "@/components/app/action-link";
 import { RupiahInput } from "@/components/app/rupiah-input";
 import { Switch } from "@/components/ui/switch";
+import { Req } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { createProduct, updateProduct, type ProductInput } from "@/lib/actions";
 import { useT } from "@/components/i18n-provider";
@@ -166,7 +167,7 @@ export function ProductForm({
 
             {/* Nama */}
             <div>
-              <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">{t("Nama Produk")}</label>
+              <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-foreground">{t("Nama Produk")} <Req /></label>
               <div className="relative">
                 <Package className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("mis. Kaos Polos Hitam")} className={cn(inputCls, "pl-11 pr-4")} />

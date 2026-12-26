@@ -21,6 +21,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Req } from "@/components/ui/label";
 import { KbMarkdownEditor } from "@/components/app/kb-markdown-editor";
 import { addKnowledge, deleteKnowledge } from "@/lib/actions";
 import { deletePromo, savePromo, type PromoInput } from "@/lib/ai-agent-actions";
@@ -180,7 +181,11 @@ export function KnowledgeDocs({
             <DialogTitle>{t("Tambah pengetahuan")}</DialogTitle>
             <DialogDescription>{t("FAQ, kebijakan, jam buka, cara order — mendukung Markdown. AI menjawab dari isi ini.")}</DialogDescription>
           </DialogHeader>
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Judul, mis. FAQ Pengiriman" className={inputCls} />
+          <label className="block space-y-1.5">
+            <span className="block text-sm font-medium">{t("Judul")} <Req /></span>
+            <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("mis. FAQ Pengiriman")} className={inputCls} />
+          </label>
+          <span className="-mb-2 block text-sm font-medium">{t("Isi")} <Req /></span>
           <KbMarkdownEditor value={text} onChange={setText} rows={10} placeholder={"Tanya: Berapa lama pengiriman?\nJawab: 2–3 hari kerja untuk Jawa…"} />
           <DialogFooter>
             <Button variant="outline" onClick={() => setAdding(false)} disabled={pending}>
@@ -312,7 +317,10 @@ export function PromoManager({ promos, enabled, onEnabledChange }: { promos: Pro
           </DialogHeader>
           {editing && (
             <div className="space-y-3">
-              <Input value={editing.v.title} maxLength={120} onChange={(e) => set("title", e.target.value)} placeholder={t("Judul, mis. Diskon 20% semua kaos")} className={inputCls} />
+              <label className="block space-y-1.5">
+                <span className="block text-sm font-medium">{t("Judul")} <Req /></span>
+                <Input value={editing.v.title} maxLength={120} onChange={(e) => set("title", e.target.value)} placeholder={t("mis. Diskon 20% semua kaos")} className={inputCls} />
+              </label>
               <Textarea
                 value={editing.v.description}
                 maxLength={500}
