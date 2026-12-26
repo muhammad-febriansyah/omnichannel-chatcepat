@@ -908,3 +908,21 @@ test("channel limits lock at the plan total and per type", () => {
   assert.equal(channelLimitHit(perType, { instagram: 1, telegram: 9 }, "telegram"), null);
   assert.equal(channelLimitHit(TIER_DEFAULTS.enterprise.limits, { telegram: 99 }, "telegram"), null);
 });
+
+test("linking an account updates the runtime trigger and the canvas, nothing else", () => {
+  const { withTriggerAccount, accountFits } = loadTS("lib/flow-conflicts.ts");
+  const def = {
+    nodes: [{ id: "start", type: "trigger", trigger: { kind: "keyword", match: ["info"], channels: ["old"] }, next: "a" }, { id: "a", type: "send_text", text: "Halo" }],
+    ui: { nodes: [{ id: "start", type: "trigger", data: { kind: "keyword", keywords: ["info"] } }, { id: "a", type: "send_text", data: { text: "Halo" } }], edges: [1] },
+  };
+  const out = withTriggerAccount(def, "wa1");
+  assert.deepEqual(out.nodes[0], { id: "start", type: "trigger", trigger: { kind: "keyword", match: ["info"], channels: ["wa1"] }, next: "a" });
+  assert.deepEqual(out.ui.nodes[0].data, { kind: "keyword", keywords: ["info"], channels: ["wa1"] });
+  assert.deepEqual([out.nodes[1], out.ui.nodes[1], out.ui.edges], [def.nodes[1], def.ui.nodes[1], [1]]);
+  assert.equal(withTriggerAccount({ nodes: [] }, "wa1"), null);
+  assert.equal(accountFits("comment", "telegram"), false);
+  assert.equal(accountFits("comment", "instagram"), true);
+  assert.equal(accountFits("broadcast", "facebook"), false);
+  assert.equal(accountFits("broadcast", "wa_official"), true);
+  assert.equal(accountFits("keyword", "telegram"), true);
+});

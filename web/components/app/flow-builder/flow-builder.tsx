@@ -42,7 +42,8 @@ import {
 } from "@/lib/flow-graph";
 import { FlowNode, type FlowRFNode } from "./flow-node";
 import { DeletableEdge } from "./deletable-edge";
-import type { FlowTriggerInfo } from "@/lib/flow-conflicts";
+import { accountFits, takenAccounts, type FlowTriggerInfo } from "@/lib/flow-conflicts";
+import { LinkAccountDialog } from "@/components/app/link-account-dialog";
 import { ConfigPanel, type AgentOption, type ChannelOption } from "./config-panel";
 import type { KnowledgeDoc, PromoItem } from "@/lib/ai-agent-options";
 import { COMING_SOON, DRAG_MIME, GROUP_FOR_TRIGGER, NODE_META, PALETTE_GROUPS, nodeMatches, type NodeGroup } from "./meta";
@@ -123,6 +124,7 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
   const [dirty, setDirty] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(true);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState("");
   const [collapsed, setCollapsed] = useState<Set<NodeGroup>>(new Set());
   // The dialog remembers the last choice (activate vs draft); first save defaults to activate.
@@ -305,8 +307,16 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
     requestAnimationFrame(() => rf.fitView({ padding: 0.2, duration: 300 }));
   }, [graph, setNodes, rf, markDirty]);
 
-  const save = useCallback(() => {
-    if (!name.trim()) return gooeyToast.error(tr("Nama flow wajib diisi"));
+  const triggerNode = nodes.find((n) => n.data.kind === "trigger");
+  const triggerData = triggerNode?.data.payload as NodeDataMap["trigger"] | undefined;
+  // One existing account of a type this trigger can use.
+  const linked =
+    triggerData?.channels?.length === 1 &&
+    channels.some((c) => c.id === triggerData.channels?.[0] && accountFits(triggerData.kind, c.type));
+
+  // Checks the steps, then opens the save dialog. `graph` is passed in because the link
+  // dialog continues here before React has the new account in state.
+  const checkAndConfirm = useCallback((graph: FlowGraph) => {
     const issues = validateGraph(graph);
     const byNode = new Map<string, string[]>();
     for (const i of issues) if (i.nodeId) byNode.set(i.nodeId, [...(byNode.get(i.nodeId) ?? []), i.message]);
@@ -326,7 +336,28 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
     }
     setSaveKey((k) => k + 1);
     setConfirmOpen(true);
-  }, [name, graph, nodes, rf, setNodes, tr]);
+  }, [nodes, rf, setNodes, tr]);
+
+  const save = useCallback(() => {
+    if (!name.trim()) return gooeyToast.error(tr("Nama flow wajib diisi"));
+    if (triggerNode && !linked) return setLinkOpen(true);
+    checkAndConfirm(graph);
+  }, [name, graph, triggerNode, linked, checkAndConfirm, tr]);
+
+  const linkAndSave = useCallback(
+    (accountId: string) => {
+      const next = nodes.map((n) =>
+        n.data.kind === "trigger"
+          ? { ...n, data: { ...n.data, payload: { ...(n.data.payload as NodeDataMap["trigger"]), channels: [accountId] } } }
+          : n,
+      );
+      setNodes(next);
+      markDirty();
+      setLinkOpen(false);
+      checkAndConfirm(fromRF(next, edges));
+    },
+    [nodes, edges, setNodes, markDirty, checkAndConfirm],
+  );
 
   // Runs inside the save dialog (it shows the loading steps and errors).
   const persist = useCallback(
@@ -347,7 +378,6 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
     [graph, id, name],
   );
 
-  const triggerData = nodes.find((n) => n.data.kind === "trigger")?.data.payload as NodeDataMap["trigger"] | undefined;
   const summary: SaveSummary = useMemo(
     () => ({
       id,
@@ -368,12 +398,12 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
     const h = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
-        if (!confirmOpen) save();
+        if (!confirmOpen && !linkOpen) save();
       }
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [save, confirmOpen]);
+  }, [save, confirmOpen, linkOpen]);
 
   const issueCount = nodes.reduce((acc, n) => acc + n.data.issues.length, 0);
   const q = paletteQuery.trim().toLowerCase();
@@ -670,6 +700,24 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
         )}
       </div>
 
+      <LinkAccountDialog
+        open={linkOpen}
+        onOpenChange={setLinkOpen}
+        kind={triggerData?.kind ?? "keyword"}
+        flowName={name.trim()}
+        accounts={channels}
+        taken={takenAccounts(otherFlows)}
+        onPick={linkAndSave}
+        // A broadcast can't be saved without its sender, not even as a draft.
+        onSkip={
+          triggerData?.kind === "broadcast"
+            ? undefined
+            : () => {
+                setLinkOpen(false);
+                checkAndConfirm(graph);
+              }
+        }
+      />
       <SaveFlowDialog
         key={saveKey}
         open={confirmOpen}
@@ -679,7 +727,7 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
           if (!o) setLastActivate(chosen.current);
         }}
         summary={summary}
-        initialActivate={lastActivate}
+        initialActivate={lastActivate && linked}
         onSave={persist}
         onReload={reloadKeepingDraft}
       />

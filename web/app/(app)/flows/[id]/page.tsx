@@ -45,7 +45,7 @@ export default async function FlowEditorPage({ params, searchParams }: { params:
     loadPromos(session.tenantId),
     db.query.channels.findMany({
       where: eq(channels.tenantId, session.tenantId),
-      columns: { id: true, name: true, type: true, autoReplyEnabled: true },
+      columns: { id: true, name: true, type: true, status: true, autoReplyEnabled: true },
     }),
     allowedFlowNodes(session),
     db.query.tags.findMany({ where: eq(tagsTable.tenantId, tenantId), columns: { name: true } }),
@@ -67,7 +67,7 @@ export default async function FlowEditorPage({ params, searchParams }: { params:
       docs={docs}
       promos={promos}
       allowedNodes={allowedNodes}
-      channels={accounts.map((c) => ({ id: c.id, name: c.name, type: c.type, autoReply: c.autoReplyEnabled }))}
+      channels={accounts.map((c) => ({ id: c.id, name: c.name, type: c.type, status: c.status, autoReply: c.autoReplyEnabled }))}
       agents={agents.map((a) => ({ id: a.id, name: a.name, isActive: a.isActive, isDefault: a.isDefault }))}
       otherFlows={otherFlows}
       tags={tagRows.map((t) => t.name)}

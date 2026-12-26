@@ -32,7 +32,7 @@ import { createWaTemplateOnMeta, listWaChannelCreds, uploadTemplateSample, type 
 import { getConversation } from "./queries";
 import { compileGraph, starterGraph, validateRuntimeNodes, type RuntimeNode } from "./flow-graph";
 import { applyFlowBroadcast, prepareFlowBroadcast, type FlowBroadcastInfo, type FlowBroadcastResult } from "./flow-broadcast";
-import { conflictMessage, findFlowConflicts, PICK_ACCOUNT, triggerInfo, type FlowTriggerInfo } from "./flow-conflicts";
+import { accountFits, conflictMessage, findFlowConflicts, PICK_ACCOUNT, triggerInfo, withTriggerAccount, type FlowTriggerInfo } from "./flow-conflicts";
 import { ACTING_TENANT_COOKIE, COOKIE_MAX_AGE, IMPERSONATE_COOKIE, SESSION_COOKIE, signSession, authCookieOptions, authCookieDelete } from "./auth";
 import { normalizeBusinessHours, type BusinessHours } from "./business-hours";
 import { prepareWebSettings, tenantWebDefaults, type WebSettings } from "./web-settings";
@@ -1142,6 +1142,42 @@ export async function setFlowActive(id: string, active: boolean): Promise<void> 
     trigger: flow.trigger as "keyword" | "button" | "welcome" | "fallback" | "comment" | "broadcast",
     definition: flow.definition,
   });
+}
+
+// --- Link an account to a flow from its card (Automation list). The status stays as it is. ---
+export async function linkFlowAccount(id: string, accountId: string): Promise<void> {
+  const session = await requireSession();
+  requireAbility(session, "flow.manage");
+  if (!session.tenantId) throw userError("Tenant tidak ditemukan");
+  const [flow, account] = await Promise.all([
+    db.query.flows.findFirst({
+      where: and(eq(flows.id, id), eq(flows.tenantId, session.tenantId)),
+      columns: { id: true, name: true, trigger: true, definition: true, status: true },
+    }),
+    db.query.channels.findFirst({
+      where: and(eq(channels.id, accountId), eq(channels.tenantId, session.tenantId)),
+      columns: { id: true, type: true },
+    }),
+  ]);
+  if (!flow) throw userError("Flow tidak ditemukan");
+  if (!account) throw userError("Akun tidak ditemukan");
+  const { kind } = triggerInfo(flow);
+  if (!accountFits(kind, account.type)) throw userError("Akun ini tidak cocok dengan pemicu flow");
+  const definition = withTriggerAccount(flow.definition, account.id);
+  if (!definition) throw userError("Buka editor flow ini untuk memilih akun");
+  if (flow.status === "active") {
+    // Saving an active broadcast would schedule it; that needs the editor's confirmation.
+    if (kind === "broadcast") throw userError("Pilih akun flow broadcast aktif dari editornya");
+    // Same checks as activating: one account, one flow.
+    await saveFlow(id, { name: flow.name, status: "active", trigger: kind, definition });
+    return;
+  }
+  await db
+    .update(flows)
+    .set({ definition, updatedAt: sql`now()` })
+    .where(and(eq(flows.id, id), eq(flows.tenantId, session.tenantId)));
+  revalidatePath(`/flows/${id}`);
+  revalidatePath("/flows");
 }
 
 // --- Hapus flow (daftar Automation). Broadcast terjadwal dari flow ini dibatalkan. ---

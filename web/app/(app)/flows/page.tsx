@@ -1,6 +1,6 @@
 import { desc, eq } from "drizzle-orm";
 import Link from "next/link";
-import { Plus, Workflow, Zap, ArrowRight, ListChecks, Clock, LayoutTemplate, ChevronLeft, ChevronRight, GraduationCap, Megaphone, ShieldCheck, Settings2, BookOpen, Unplug } from "lucide-react";
+import { Plus, Workflow, Zap, ArrowRight, ListChecks, Clock, LayoutTemplate, ChevronLeft, ChevronRight, GraduationCap, Megaphone, ShieldCheck, Settings2, BookOpen } from "lucide-react";
 import { loadBroadcastHistory, loadKnowledgeOverview } from "@/lib/automation-data";
 import { KnowledgeTab } from "@/components/app/knowledge/knowledge-tab";
 import { ReplySettings } from "@/components/app/reply-settings";
@@ -13,7 +13,8 @@ import { TEMPLATE_CATEGORIES, type TemplateCategory } from "@/lib/flow-templates
 import { cn } from "@/lib/utils";
 import { ActionLink } from "@/components/app/action-link";
 import { ChannelBadge } from "@/components/app/channel-icon";
-import { triggerInfo } from "@/lib/flow-conflicts";
+import { takenAccounts, triggerInfo } from "@/lib/flow-conflicts";
+import { LinkAccountStrip } from "@/components/app/link-account-dialog";
 import { statusLabel, timeAgo, type ChannelType } from "@/lib/format";
 import { db } from "@/lib/db";
 import { channels, flows } from "@/lib/db/schema";
@@ -117,7 +118,8 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
   ]);
 
   const accountById = new Map(accounts.map((a) => [a.id, a]));
-  const active = rows.filter((f) => f.status === "active").length;
+  const activeInfos = rows.filter((f) => f.status === "active").map(triggerInfo);
+  const active = activeInfos.length;
   const needle = q.toLowerCase();
   const found = needle
     ? rows.filter((f) => {
@@ -260,7 +262,7 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
                     key={f.id}
                     className="group relative flex flex-col gap-3 rounded-[16px] border border-border bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-brand-blue/40 hover:shadow-md"
                   >
-                    <Link href={`/flows/${f.id}${linked.length || everyAccount ? "" : "?pemicu=1"}`} className="flex flex-1 flex-col gap-3">
+                    <Link href={`/flows/${f.id}${linked.length || everyAccount ? "" : "?pemicu=1"}`} className="flex flex-col gap-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-brand-blue dark:bg-blue-500/10">
                         <Workflow className="size-5" />
@@ -287,6 +289,7 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
                         </p>
                       )}
                     </div>
+                    </Link>
                     {linked.length > 0 ? (
                       <div className="mt-auto flex items-center gap-2 rounded-xl bg-muted/50 px-3 py-2 text-xs">
                         <ChannelBadge type={linked[0].type as ChannelType} size="md" />
@@ -297,14 +300,14 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
                       </div>
                     ) : everyAccount ? (
                       <div className="mt-auto rounded-xl bg-muted/50 px-3 py-2 text-xs font-medium">{t("Semua akun")}</div>
+                    ) : isActive && info.kind === "broadcast" ? (
+                      // Saving a live broadcast reschedules it, so its account is picked in the editor.
+                      <Link href={`/flows/${f.id}?pemicu=1`} className="mt-auto rounded-xl border border-dashed border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300">
+                        {t("Belum ada akun tertaut")}
+                      </Link>
                     ) : (
-                      <div className="mt-auto flex items-center gap-2 rounded-xl border border-dashed border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300">
-                        <Unplug className="size-4 shrink-0" />
-                        <span className="min-w-0 flex-1 truncate">{t("Belum ada akun tertaut")}</span>
-                        <span className="shrink-0 font-semibold">{t("Pilih akun")}</span>
-                      </div>
+                      <LinkAccountStrip flowId={f.id} flowName={f.name} kind={info.kind} accounts={accounts} taken={takenAccounts(activeInfos.filter((o) => o.id !== f.id))} />
                     )}
-                    </Link>
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs">
                       <span className="inline-flex items-center gap-1 text-muted-foreground">
                         <Clock className="size-3" />{" "}

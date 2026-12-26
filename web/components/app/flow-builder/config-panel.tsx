@@ -19,7 +19,7 @@ import {
   type TriggerKind,
 } from "@/lib/flow-graph";
 import { NODE_META } from "./meta";
-import { takenAccounts, type FlowTriggerInfo } from "@/lib/flow-conflicts";
+import { accountFits, takenAccounts, type FlowTriggerInfo } from "@/lib/flow-conflicts";
 import { BroadcastMessageFields, BroadcastTriggerFields } from "./broadcast-config";
 import { PostPicker } from "./post-picker";
 import type { BroadcastTemplateOpt } from "@/lib/broadcast-flow";
@@ -113,7 +113,7 @@ function KeywordInput({
   );
 }
 
-export type ChannelOption = { id: string; name: string; type: string; autoReply?: boolean };
+export type ChannelOption = { id: string; name: string; type: string; status?: string; autoReply?: boolean };
 export type AgentOption = { id: string; name: string; isActive: boolean; isDefault: boolean };
 
 const IDLE_OPTIONS: { value: number; label: string }[] = [
@@ -359,7 +359,7 @@ export function ConfigPanel({
               value={d.channels ?? []}
               onChange={(ids) => set<"trigger">({ channels: ids })}
               taken={takenAccounts(otherFlows)}
-              options={d.kind === "comment" ? channels.filter((c) => c.type === "facebook" || c.type === "instagram") : channels}
+              options={channels.filter((c) => accountFits(d.kind, c.type))}
             />
           </Field>
           )}

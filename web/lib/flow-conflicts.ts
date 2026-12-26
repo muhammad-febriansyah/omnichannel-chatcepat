@@ -3,6 +3,8 @@
 // are exempt: they send, and one number may send many. Pure module — used by saveFlow
 // (server, blocking), the save dialog, the trigger's account picker, and by tests.
 
+import { BROADCAST_CHANNEL_TYPES } from "./broadcast-flow";
+
 export type TriggerKindLike = "keyword" | "button" | "welcome" | "fallback" | "comment" | "broadcast";
 
 export type FlowTriggerInfo = {
@@ -15,6 +17,27 @@ export type FlowTriggerInfo = {
 export type FlowConflict = { flowId: string; flowName: string; account: string };
 
 export const PICK_ACCOUNT = "Pilih satu akun di Pemicu sebelum mengaktifkan flow";
+
+/** Can a flow with this trigger run on this account type? */
+export function accountFits(kind: TriggerKindLike, accountType: string): boolean {
+  if (kind === "comment") return accountType === "facebook" || accountType === "instagram";
+  return kind !== "broadcast" || BROADCAST_CHANNEL_TYPES.includes(accountType);
+}
+
+/** The definition with its trigger on `accountId`, in the runtime nodes and on the canvas. Null = no trigger. */
+export function withTriggerAccount(definition: unknown, accountId: string): Record<string, unknown> | null {
+  type AnyNode = { type?: string; trigger?: object; data?: object };
+  const def = (definition ?? {}) as { nodes?: AnyNode[]; ui?: { nodes?: AnyNode[] } };
+  if (!def.nodes?.some((n) => n?.type === "trigger")) return null;
+  const channels = [accountId];
+  return {
+    ...def,
+    nodes: def.nodes.map((n) => (n?.type === "trigger" ? { ...n, trigger: { ...n.trigger, channels } } : n)),
+    ...(def.ui?.nodes && {
+      ui: { ...def.ui, nodes: def.ui.nodes.map((n) => (n?.type === "trigger" ? { ...n, data: { ...n.data, channels } } : n)) },
+    }),
+  };
+}
 
 /** Trigger info from a stored flow definition (runtime trigger node). */
 export function triggerInfo(flow: { id: string; name: string; trigger: string; definition: unknown }): FlowTriggerInfo {
