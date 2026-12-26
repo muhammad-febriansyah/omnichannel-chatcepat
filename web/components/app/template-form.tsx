@@ -385,7 +385,7 @@ export function TemplateForm({
               {isHsm && (
                 <section className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Tombol")}</h3>
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Tombol")} {buttons.length > 0 && <Req />}</h3>
                     <span className="text-[11px] text-muted-foreground">{buttons.length}/10</span>
                   </div>
                   {buttons.length === 0 && (

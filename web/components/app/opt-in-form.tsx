@@ -67,7 +67,7 @@ export function OptInForm({ slug, workspaceName }: { slug: string; workspaceName
 
       <label className="flex cursor-pointer items-start gap-2.5 text-sm text-muted-foreground">
         <Checkbox checked={consent} onCheckedChange={setConsent} className="mt-0.5 size-[18px]" />
-        <span>Saya setuju dihubungi oleh <b className="font-semibold text-brand-navy dark:text-foreground">{workspaceName}</b> via WhatsApp untuk update & promo.</span>
+        <span>Saya setuju dihubungi oleh <b className="font-semibold text-brand-navy dark:text-foreground">{workspaceName}</b> via WhatsApp untuk update & promo.&nbsp;<Req /></span>
       </label>
 
       {error && <p className="text-xs font-medium text-danger">{error}</p>}
