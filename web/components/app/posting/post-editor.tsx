@@ -240,7 +240,28 @@ export function PostEditor({
       </div>
     </SectionCard>
   );
-  if (!started) return <div className="max-w-3xl">{askAi}</div>;
+  // The account chosen for each network, else any connected one, else the shop's name.
+  const nameOf = (type: ChannelType) => (accounts.find((a) => a.type === type && channelIds.includes(a.id)) ?? accounts.find((a) => a.type === type))?.name;
+  const preview = (
+    <PostPreview
+      design={started && poster ? design : null}
+      photos={photos}
+      caption={caption}
+      hashtags={hashtags}
+      brand={brand}
+      names={{ facebook: nameOf("facebook"), instagram: nameOf("instagram") }}
+      busy={writing === "all" ? "AI sedang menulis…" : drawing ? "Menggambar latar…" : undefined}
+    />
+  );
+  // Same outer layout as below, so the preview keeps the chosen tab when the draft arrives.
+  if (!started) {
+    return (
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0 space-y-4">{askAi}</div>
+        <div className="space-y-3 lg:sticky lg:top-4">{preview}</div>
+      </div>
+    );
+  }
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -447,7 +468,7 @@ export function PostEditor({
       </div>
 
       <div className="space-y-3 lg:sticky lg:top-4">
-        <PostPreview design={poster ? design : null} photos={photos} caption={caption} hashtags={hashtags} brand={brand} />
+        {preview}
         {canPublish ? (
           <Button type="button" className="w-full" disabled={busy || channelIds.length === 0} onClick={() => save(later ? "schedule" : "now")}>
             {saving && mode !== "draft" ? <Loader2 className="size-4 animate-spin" /> : later ? <CalendarClock className="size-4" /> : <Send className="size-4" />}

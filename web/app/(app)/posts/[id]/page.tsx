@@ -88,6 +88,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   }
 
   const canFlow = can(session, "flow.manage") && (await hasFeature(session, "automation"));
+  const nameOf = (type: string) => post!.targets.find((x) => x.channelType === type)?.channelName;
   const waiting = state === "publishing" || post!.targets.some((x) => x.status === "pending");
   return (
     <div className="p-6">
@@ -138,7 +139,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
             })}
           </ul>
         </SectionCard>
-        <PostPreview design={null} photos={post!.images} caption={post!.caption} hashtags={post!.hashtags} brand={brand} />
+        <PostPreview design={null} photos={post!.images} caption={post!.caption} hashtags={post!.hashtags} brand={brand} names={{ facebook: nameOf("facebook"), instagram: nameOf("instagram") }} />
       </div>
     </div>
   );
