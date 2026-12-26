@@ -39,7 +39,7 @@ const NODE_DOCS: NodeDoc[] = [
   },
   {
     kind: "menu",
-    what: "Menampilkan pilihan bernomor dan membuat cabang per pilihan. Di WhatsApp Official tampil sebagai tombol/list asli.",
+    what: "Menampilkan pilihan bernomor dan membuat cabang per pilihan. Di WhatsApp Official dan Telegram tampil sebagai tombol asli.",
     when: "Menu utama, pilihan layanan, survei singkat.",
     tips: "Setiap pilihan harus disambungkan. Jawaban yang tidak dikenali keluar lewat “Tidak dikenali”.",
   },

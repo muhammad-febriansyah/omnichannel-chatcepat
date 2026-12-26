@@ -77,3 +77,36 @@ func TestTelegramPlaceholder(t *testing.T) {
 		}
 	}
 }
+
+// Group messages are acknowledged but never published (Bus is nil here, so publishing panics).
+func TestTelegramIgnoresGroups(t *testing.T) {
+	s := &Server{Resolver: fakeResolver{
+		"tg-1": {Type: contracts.ChannelTypeTelegram, Credentials: channels.Credentials{"tg_secret": "s3cret"}},
+	}}
+	body := `{"message":{"message_id":1,"from":{"id":5,"first_name":"x"},"chat":{"id":-100,"type":"supergroup"},"text":"hi"}}`
+	req := httptest.NewRequest(http.MethodPost, "/webhooks/telegram/tg-1", strings.NewReader(body))
+	req.Header.Set("X-Telegram-Bot-Api-Secret-Token", "s3cret")
+	rec := httptest.NewRecorder()
+	s.handleTelegram(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+}
+
+func TestTelegramFile(t *testing.T) {
+	for in, want := range map[string]channels.TelegramFile{
+		`{"photo":[{"file_id":"kecil"},{"file_id":"besar"}]}`:                            {FileID: "besar", MimeType: "image/jpeg"},
+		`{"document":{"file_id":"d","mime_type":"application/pdf","file_name":"a.pdf"}}`: {FileID: "d", MimeType: "application/pdf", FileName: "a.pdf"},
+		`{"sticker":{"file_id":"s"}}`:                                                    {FileID: "s", MimeType: "image/webp"},
+		`{"sticker":{"file_id":"s","is_animated":true}}`:                                 {},
+		`{"location":{"latitude":1,"longitude":2}}`:                                      {},
+	} {
+		var a telegramAttachment
+		if err := json.Unmarshal([]byte(in), &a); err != nil {
+			t.Fatal(err)
+		}
+		if got := a.file(); got != want {
+			t.Errorf("%s: %+v, want %+v", in, got, want)
+		}
+	}
+}

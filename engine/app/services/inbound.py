@@ -159,8 +159,8 @@ async def _publish_outbound(
     comment_id: str | None = None,
 ) -> None:
     is_media = bool(reply.media_url)
-    # Real WA buttons only exist on the Cloud API; elsewhere options go into the text.
-    interactive = bool(reply.buttons) and not is_media and channel.type == "wa_official"
+    # Real buttons exist on the WA Cloud API and Telegram; elsewhere options go into the text.
+    interactive = bool(reply.buttons) and not is_media and channel.type in ("wa_official", "telegram")
     body = reply.text
     if reply.buttons and not interactive:
         body = options_as_text(reply.text, reply.buttons)

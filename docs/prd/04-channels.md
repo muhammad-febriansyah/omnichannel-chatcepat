@@ -68,6 +68,9 @@ type ChannelAdapter interface {
 ## 4. Telegram
 - Bot via `getUpdates` (long-poll) atau webhook. Token bot di `channels.credentials`.
 - Paling sederhana; tanpa window/template.
+- Hanya chat pribadi yang diproses; pesan grup diabaikan.
+- Menu flow = reply keyboard: ketukan mengirim label sebagai pesan biasa, jadi webhook cukup `message`.
+- Dokumen diunggah gateway (kirim lewat URL hanya andal untuk PDF/ZIP). Lampiran masuk diambil via `getFile`, maks 16 MB.
 
 ## Normalisasi: InboundMessage (lihat schema lengkap di `09`)
 

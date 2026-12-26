@@ -11,7 +11,7 @@ class Reply:
     # media_url → kirim gambar dengan caption = text. text saja → pesan teks biasa.
     text: str | None = None
     media_url: str | None = None
-    # (id, title) pilihan. WA Official → tombol/list asli; channel lain → teks bernomor.
+    # (id, title) pilihan. WA Official & Telegram → tombol asli; channel lain → teks bernomor.
     buttons: list[tuple[str, str]] = field(default_factory=list)
     # Comment-triggered flows: "comment_reply" = public reply under the comment,
     # "private_reply" = one DM to the commenter. None = normal chat message.

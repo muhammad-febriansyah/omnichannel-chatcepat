@@ -30,7 +30,7 @@ type Server struct {
 	SocialAPI     *social.API
 	// Profiles fills in the sender name of Messenger/Instagram DMs (nil = skip).
 	Profiles *channels.ProfileFetcher
-	// Media stores attachments from Meta webhooks (nil = text placeholder only).
+	// Media stores attachments from Meta and Telegram webhooks (nil = text placeholder only).
 	Media *channels.MetaMedia
 	// ServiceToken protects the endpoints only our own web app calls (X-Service-Token).
 	ServiceToken string
@@ -215,16 +215,20 @@ func (s *Server) handleMessenger(w http.ResponseWriter, r *http.Request) {
 
 // --- Telegram (channel_id di path) ---
 
-// telegramAttachment: which attachment a message has. The file itself is not downloaded,
-// but the inbox must show that the customer sent something.
+// telegramAttachment: which attachment a message has.
 type telegramAttachment struct {
-	Caption  string          `json:"caption"`
-	Photo    json.RawMessage `json:"photo"`
-	Video    json.RawMessage `json:"video"`
-	Voice    json.RawMessage `json:"voice"`
-	Audio    json.RawMessage `json:"audio"`
-	Document json.RawMessage `json:"document"`
-	Sticker  json.RawMessage `json:"sticker"`
+	Caption   string                  `json:"caption"`
+	Photo     []channels.TelegramFile `json:"photo"` // same picture, smallest size first
+	Video     *channels.TelegramFile  `json:"video"`
+	VideoNote *channels.TelegramFile  `json:"video_note"`
+	Voice     *channels.TelegramFile  `json:"voice"`
+	Audio     *channels.TelegramFile  `json:"audio"`
+	Document  *channels.TelegramFile  `json:"document"`
+	Sticker   *struct {
+		channels.TelegramFile
+		IsAnimated bool `json:"is_animated"`
+		IsVideo    bool `json:"is_video"`
+	} `json:"sticker"`
 	Contact  json.RawMessage `json:"contact"`
 	Location *struct {
 		Latitude  float64 `json:"latitude"`
@@ -232,12 +236,38 @@ type telegramAttachment struct {
 	} `json:"location"`
 }
 
+// file returns the attachment to download; an empty FileID means there is none.
+func (a telegramAttachment) file() channels.TelegramFile {
+	var f channels.TelegramFile
+	mime := "" // used when Telegram does not say
+	switch {
+	case len(a.Photo) > 0:
+		f, mime = a.Photo[len(a.Photo)-1], "image/jpeg"
+	case a.Video != nil:
+		f, mime = *a.Video, "video/mp4"
+	case a.VideoNote != nil:
+		f, mime = *a.VideoNote, "video/mp4"
+	case a.Voice != nil:
+		f, mime = *a.Voice, "audio/ogg"
+	case a.Audio != nil:
+		f, mime = *a.Audio, "audio/mpeg"
+	case a.Document != nil:
+		f = *a.Document
+	case a.Sticker != nil && !a.Sticker.IsAnimated && !a.Sticker.IsVideo:
+		f, mime = a.Sticker.TelegramFile, "image/webp"
+	}
+	if f.MimeType == "" {
+		f.MimeType = mime
+	}
+	return f
+}
+
 func (a telegramAttachment) placeholder() string {
 	label := ""
 	switch {
-	case a.Photo != nil:
+	case len(a.Photo) > 0:
 		label = "📷 [Gambar]"
-	case a.Video != nil:
+	case a.Video != nil, a.VideoNote != nil:
 		label = "🎬 [Video]"
 	case a.Voice != nil, a.Audio != nil:
 		label = "🎤 [Pesan suara]"
@@ -292,13 +322,20 @@ func (s *Server) handleTelegram(w http.ResponseWriter, r *http.Request) {
 				FirstName string `json:"first_name"`
 			} `json:"from"`
 			Chat struct {
-				ID int64 `json:"id"`
+				ID   int64  `json:"id"`
+				Type string `json:"type"`
 			} `json:"chat"`
 			Text string `json:"text"`
 		} `json:"message"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&upd); err != nil {
 		http.Error(w, "bad json", http.StatusBadRequest)
+		return
+	}
+	// Only one-to-one chats are customers. In a group the bot would answer everyone,
+	// and the whole group would show up as one contact.
+	if upd.Message.Chat.Type != "private" {
+		w.WriteHeader(http.StatusOK)
 		return
 	}
 	if upd.Message.Text == "" {
@@ -310,7 +347,7 @@ func (s *Server) handleTelegram(w http.ResponseWriter, r *http.Request) {
 	}
 
 	chatID := fmt.Sprintf("%d", upd.Message.Chat.ID)
-	pmID := fmt.Sprintf("%d", upd.Message.MessageID)
+	pmID := fmt.Sprintf("%s:%d", chatID, upd.Message.MessageID) // message_id is only unique within a chat
 	name := optStr(upd.Message.From.FirstName)
 	body := upd.Message.Text
 	inb := contracts.InboundMessage{
@@ -324,6 +361,7 @@ func (s *Server) handleTelegram(w http.ResponseWriter, r *http.Request) {
 		Body:              &body,
 		Timestamp:         time.Now().UTC(),
 	}
+	s.Media.AttachTelegram(r.Context(), channelID, info.Credentials.String("bot_token"), upd.Message.Caption, upd.Message.file(), &inb)
 	if _, err := s.Bus.PublishInbound(r.Context(), &inb); err != nil {
 		log.Printf("publish inbound telegram gagal: %v", err)
 		http.Error(w, "coba lagi", http.StatusServiceUnavailable) // the platform sends it again; the engine drops repeats

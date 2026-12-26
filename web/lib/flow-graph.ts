@@ -393,7 +393,8 @@ export function compileGraph(graph: FlowGraph): { nodes: RuntimeNode[]; trigger:
         const branchId = `${node.id}__branch`;
         const invalidId = `${node.id}__invalid`;
         // Options travel as real WA buttons/list on the Cloud API (id = code, so a tap
-        // matches the code alias); other channels get them appended as numbered text.
+        // matches the code alias) and as Telegram buttons (a tap sends the label); other
+        // channels get them appended as numbered text.
         out.push({
           id: node.id,
           type: "send_text",

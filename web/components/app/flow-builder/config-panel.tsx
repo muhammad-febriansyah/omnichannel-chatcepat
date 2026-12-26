@@ -595,7 +595,7 @@ export function ConfigPanel({
           <Field label="Pesan menu">
             <WaMessageEditor value={d.prompt} placeholder="Halo {{nama}}, mau dibantu apa? Ketik angkanya ya." onChange={(prompt) => set<"menu">({ prompt })} variables={waVars} rows={5} />
           </Field>
-          <Field label="Pilihan" hint="Di WhatsApp Official tampil sebagai tombol (≤3) atau list (≤10). Di channel lain, pelanggan membalas kode atau labelnya.">
+          <Field label="Pilihan" hint="Di WhatsApp Official tampil sebagai tombol (≤3) atau list (≤10), di Telegram sebagai tombol. Di channel lain, pelanggan membalas kode atau labelnya.">
             <div className="space-y-2">
               {d.options.map((o, i) => (
                 <div key={o.id} className="flex items-center gap-2">
