@@ -524,9 +524,13 @@ async def ai_preview(
         for tone in tones:
             prompts.append(await build_system_prompt(session, payload.tenant_id, replace(spec, tone=tone), message))
         results = await asyncio.gather(*(metered.run(model, payload.tenant_id, "simulator", system, message) for system, _ in prompts))
-    from ..ai.agent import strip_unknown_marker
+    from ..ai.agent import guard_answer, strip_unknown_marker
 
-    replies = [strip_unknown_marker(r.text or "")[0] for r in results]
+    # Same check as live replies, so the owner sees what a customer would get.
+    replies = [
+        guard_answer(strip_unknown_marker(r.text or "")[0], system, spec, payload.tenant_id)
+        for r, (system, _) in zip(results, prompts)
+    ]
     sources = prompts[0][1] if prompts else []
     answers = [{"tone": t, "answer": (r or "").strip()} for t, r in zip(tones, replies)]
     return {
