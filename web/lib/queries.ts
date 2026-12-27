@@ -26,10 +26,10 @@ export async function getConversations(session: Session) {
   }
 }
 
-// Chats whose last customer message has no answer yet, for the menu badge and the dashboard
-// card (both show 99+ past 99, so counting stops at 100). Once a chat is handed to a person only a
-// person's reply counts; broadcasts (sender system) never do. Comments have their own badge.
-export async function countUnansweredChats(session: Session, channelType?: string | null): Promise<number> {
+// Chats nobody on the team opened yet, or whose last customer message has no answer yet, for the
+// menu badge and the dashboard card (both show 99+ past 99, so counting stops at 100). Once a chat
+// is handed to a person only a person's reply counts; broadcasts (sender system) never do.
+export async function countWaitingChats(session: Session, channelType?: string | null): Promise<number> {
   if (!session.tenantId) return 0;
   const mine = canViewAllConversations(session) ? sql`` : sql`AND cv.assigned_agent_id = ${session.id}`;
   const onType = channelType
@@ -39,18 +39,18 @@ export async function countUnansweredChats(session: Session, channelType?: strin
     SELECT count(*)::int AS n FROM (
       SELECT 1
       FROM conversations cv
-      JOIN LATERAL (
+      LEFT JOIN LATERAL (
         SELECT m.created_at FROM messages m
         WHERE m.conversation_id = cv.id AND m.direction = 'inbound' AND (m.media ? 'comment') IS NOT TRUE
         ORDER BY m.created_at DESC LIMIT 1
       ) asked ON true
       WHERE cv.tenant_id = ${session.tenantId} AND cv.status <> 'resolved' ${mine} ${onType}
-        AND NOT EXISTS (
+        AND (cv.unread_count > 0 OR asked.created_at IS NOT NULL AND NOT EXISTS (
           SELECT 1 FROM messages a
           WHERE a.conversation_id = cv.id AND a.created_at > asked.created_at
             AND a.direction = 'outbound' AND a.status <> 'failed' AND (a.media ? 'comment_reply') IS NOT TRUE
             AND (a.sender = 'agent' OR (a.sender = 'bot' AND cv.handler <> 'agent'))
-        )
+        ))
       LIMIT 100
     ) x`)) as unknown as { n: number }[];
   return row.n;
