@@ -9,7 +9,7 @@ import { loadAiBalance } from "@/lib/ai-balance";
 import { cleanIDR, timeAgo } from "@/lib/format";
 import { can } from "@/lib/rbac";
 import { cn } from "@/lib/utils";
-import { countUnansweredChats } from "@/lib/queries";
+import { countWaitingChats } from "@/lib/queries";
 import { CHANNEL_FILTERS, RANGES, loadTenantDashboard, parseFilters, type Delta } from "@/lib/tenant-dashboard";
 import { ChannelLogo, type ChannelKey } from "@/components/app/charts";
 import { DonutChart, GroupedBarChart, HeatmapChart, RadialGauge, RankingChart, TimeSeriesChart } from "@/components/app/apex-charts";
@@ -81,7 +81,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const [d, ai, waiting] = await Promise.all([
     loadTenantDashboard(session.tenantId, filters),
     loadAiBalance(session.tenantId, entitlements.aiTokensMonthly).catch(() => null),
-    countUnansweredChats(session, filters.channel),
+    countWaitingChats(session, filters.channel),
   ]);
 
   const now = new Date();

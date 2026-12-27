@@ -5,7 +5,7 @@ import { loadAiRemaining } from "./ai-balance";
 import { countPendingComments } from "./comments";
 import { channels, conversations } from "./db/schema";
 import { sessionEntitlements } from "./entitlements";
-import { countUnansweredChats } from "./queries";
+import { countWaitingChats } from "./queries";
 import { can, canViewAllConversations } from "./rbac";
 import type { Session } from "./session";
 
@@ -48,7 +48,7 @@ export async function getNotifications(session: Session): Promise<Notifications>
     can(session, "billing.tenant")
       ? sessionEntitlements(session).then((e) => loadAiRemaining(tenantId, e.aiTokensMonthly))
       : null,
-    countUnansweredChats(session),
+    countWaitingChats(session),
     countPendingComments(session),
   ]);
   return {

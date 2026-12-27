@@ -816,22 +816,22 @@ test("inbox thread loads the newest 200 messages, oldest first", async () => {
   assert.equal(thread.at(-1).createdAt, 249);
 });
 
-test("menu badges count only chats and comments nobody answered", { skip: !process.env.SOCIAL_TEST_DATABASE_URL }, async () => {
+test("menu badges count unread chats and what nobody answered", { skip: !process.env.SOCIAL_TEST_DATABASE_URL }, async () => {
   const schema = "badge_test_" + randomUUID().replaceAll("-", "");
   const admin = postgres(process.env.SOCIAL_TEST_DATABASE_URL, { max: 1, onnotice: () => {} });
   await admin.unsafe(`CREATE SCHEMA ${schema}`);
   const client = postgres(process.env.SOCIAL_TEST_DATABASE_URL, { connection: { search_path: schema }, max: 1 });
   const mocks = { "./db": { db: drizzle(client) }, "./db/schema": {} };
-  const { countUnansweredChats } = loadTS("lib/queries.ts", mocks);
+  const { countWaitingChats } = loadTS("lib/queries.ts", mocks);
   const { countPendingComments } = loadTS("lib/comments.ts", mocks);
   const tenantId = randomUUID();
   const agentId = randomUUID();
   const contactId = randomUUID();
   let clock = Date.parse("2026-01-01T00:00:00Z");
   // Each message: [sender, { status, media }]
-  const chat = async (msgs, { tenant = tenantId, status = "open", handler = "bot", agent = null, channel = null } = {}) => {
+  const chat = async (msgs, { tenant = tenantId, status = "open", handler = "bot", agent = null, channel = null, unread = 0 } = {}) => {
     const id = randomUUID();
-    await client`INSERT INTO conversations VALUES (${id}, ${tenant}, ${contactId}, ${status}, ${handler}, ${agent}, ${channel})`;
+    await client`INSERT INTO conversations VALUES (${id}, ${tenant}, ${contactId}, ${status}, ${handler}, ${agent}, ${channel}, ${unread})`;
     for (const [sender, m = {}] of msgs) {
       await client`INSERT INTO messages VALUES (${randomUUID()}, ${tenant}, ${id}, ${randomUUID()}, ${sender === "contact" ? "inbound" : "outbound"}, ${sender}, 'x', ${m.media ? JSON.stringify(m.media) : null}::text::jsonb, ${m.status ?? "sent"}, ${new Date((clock += 1000)).toISOString()})`;
     }
@@ -841,15 +841,16 @@ test("menu badges count only chats and comments nobody answered", { skip: !proce
   try {
     await client.unsafe(`
       CREATE TABLE contacts (id uuid, name text);
-      CREATE TABLE conversations (id uuid, tenant_id uuid, contact_id uuid, status text, handler text, assigned_agent_id uuid, channel_id uuid);
+      CREATE TABLE conversations (id uuid, tenant_id uuid, contact_id uuid, status text, handler text, assigned_agent_id uuid, channel_id uuid, unread_count int);
       CREATE TABLE channels (id uuid, tenant_id uuid, type text);
       CREATE TABLE messages (id uuid, tenant_id uuid, conversation_id uuid, channel_id uuid, direction text, sender text, body text, media jsonb, status text, created_at timestamptz)`);
     await client`INSERT INTO contacts VALUES (${contactId}, 'Rina')`;
     const owner = { tenantId, id: randomUUID(), role: "client" };
-    assert.equal(await countUnansweredChats(owner), 0);
+    assert.equal(await countWaitingChats(owner), 0);
     assert.equal(await countPendingComments(owner), 0);
 
-    // Waiting: 6 chats
+    // Waiting: 7 chats
+    await chat([["contact"], ["bot"]], { unread: 3 }); // the bot answered, but nobody opened it yet
     await chat([["contact"], ["contact"]], { agent: agentId }); // two messages, one chat
     await chat([["contact"], ["bot"], ["contact"]]);
     await chat([["contact"], ["agent", { status: "failed" }]]);
@@ -861,26 +862,26 @@ test("menu badges count only chats and comments nobody answered", { skip: !proce
     await chat([["contact"], ["agent"]], { handler: "agent" });
     await chat([["contact"], ["agent"], ["system"]], { handler: "agent" });
     await chat([["system"]]);
-    await chat([["contact"]], { status: "resolved" });
+    await chat([["contact"]], { status: "resolved", unread: 1 });
     await chat([["contact"], ["contact", comment("other")]], { tenant: randomUUID() });
     // Comments: c1 waiting, c2 answered, c3's answer was refused
     await chat([["contact", comment("c1")], ["contact", comment("c2")], ["bot", answer("c2", "sent")], ["contact", comment("c3")], ["agent", answer("c3", "failed")]]);
 
-    assert.equal(await countUnansweredChats(owner), 6);
+    assert.equal(await countWaitingChats(owner), 7);
     assert.equal(await countPendingComments(owner), 2);
     // The dashboard card can be narrowed to one channel type.
     const telegram = randomUUID();
     await client`INSERT INTO channels VALUES (${telegram}, ${tenantId}, 'telegram')`;
     await chat([["contact"]], { channel: telegram });
-    assert.equal(await countUnansweredChats(owner), 7);
-    assert.equal(await countUnansweredChats(owner, "telegram"), 1);
-    assert.equal(await countUnansweredChats(owner, "instagram"), 0);
+    assert.equal(await countWaitingChats(owner), 8);
+    assert.equal(await countWaitingChats(owner, "telegram"), 1);
+    assert.equal(await countWaitingChats(owner, "instagram"), 0);
     // An agent only sees what is assigned to them.
     const agent = { tenantId, id: agentId, role: "agent" };
-    assert.equal(await countUnansweredChats(agent), 1);
+    assert.equal(await countWaitingChats(agent), 1);
     assert.equal(await countPendingComments(agent), 0);
     for (let i = 0; i < 100; i++) await chat([["contact"]]);
-    assert.equal(await countUnansweredChats(owner), 100, "enough to show 99+");
+    assert.equal(await countWaitingChats(owner), 100, "enough to show 99+");
   } finally {
     await client.end();
     await admin.unsafe(`DROP SCHEMA ${schema} CASCADE`);
