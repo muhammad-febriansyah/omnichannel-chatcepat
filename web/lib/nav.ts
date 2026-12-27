@@ -100,16 +100,34 @@ export const TENANT_SECTIONS: NavSection[] = [
 // Platform console (super admin) — shown instead of tenant menus unless impersonating.
 export const PLATFORM_SECTIONS: NavSection[] = [
   {
-    id: "platform",
-    title: "Platform",
+    id: "platform-overview",
+    title: "Ringkasan",
     items: [
       { href: "/admin", label: "Ringkasan & Tenant", icon: ShieldCheck, keywords: "tenant" },
       { href: "/admin/analytics", label: "Analitik", icon: TrendingUp },
+    ],
+  },
+  {
+    id: "platform-finance",
+    title: "Keuangan",
+    items: [
       { href: "/admin/transactions", label: "Transaksi", icon: Receipt, keywords: "pembayaran order" },
+      { href: "/admin/plans", label: "Paket", icon: Tag, keywords: "harga langganan fitur node token" },
       { href: "/admin/referrals", label: "Referral", icon: Gift, keywords: "komisi affiliate pencairan penarikan payout" },
+    ],
+  },
+  {
+    id: "platform-users",
+    title: "Akun",
+    items: [
       { href: "/admin/users", label: "Pengguna", icon: Users2 },
       { href: "/admin/activity", label: "Aktivitas", icon: Activity, keywords: "audit log" },
-      { href: "/admin/plans", label: "Paket", icon: Tag, keywords: "harga langganan fitur node token" },
+    ],
+  },
+  {
+    id: "platform-system",
+    title: "Sistem",
+    items: [
       { href: "/admin/ai", label: "AI & Token", icon: Sparkles, keywords: "model provider api key openai anthropic claude top-up potongan" },
       { href: "/admin/settings", label: "Pengaturan", icon: Settings, keywords: "branding" },
     ],
