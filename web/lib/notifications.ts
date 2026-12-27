@@ -36,7 +36,7 @@ export async function getNotifications(session: Session): Promise<Notifications>
       columns: { id: true, unreadCount: true, lastMessagePreview: true, lastMessageAt: true },
       with: { contact: { columns: { name: true, phone: true } }, channel: { columns: { type: true } } },
       orderBy: [desc(conversations.lastMessageAt)],
-      limit: 20,
+      limit: 100, // the bell counts these rows and shows 99+ past 99
     }),
     can(session, "channel.view")
       ? db.query.channels.findMany({
