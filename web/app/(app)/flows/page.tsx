@@ -1,6 +1,6 @@
 import { desc, eq } from "drizzle-orm";
 import Link from "next/link";
-import { Plus, Workflow, Zap, ArrowRight, ListChecks, Clock, LayoutTemplate, ChevronLeft, ChevronRight, GraduationCap, Megaphone, ShieldCheck, Settings2, BookOpen } from "lucide-react";
+import { AlertTriangle, Plus, Workflow, Zap, ArrowRight, ListChecks, Clock, LayoutTemplate, ChevronLeft, ChevronRight, GraduationCap, Megaphone, ShieldCheck, Settings2, BookOpen } from "lucide-react";
 import { loadBroadcastHistory, loadKnowledgeOverview } from "@/lib/automation-data";
 import { KnowledgeTab } from "@/components/app/knowledge/knowledge-tab";
 import { ReplySettings } from "@/components/app/reply-settings";
@@ -189,6 +189,10 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
       {tab === "pengetahuan" && session.tenantId && <KnowledgeTab {...await loadKnowledgeOverview(session.tenantId)} catalog={await hasFeature(session, "catalog")} />}
       {tab === "broadcast" && (
         <div className="space-y-4">
+          <div role="note" className="flex items-start gap-3 rounded-[16px] border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            <p>{t("Kirim broadcast lewat WhatsApp Business API (akun WA Official) supaya nomor Anda tidak diblokir Meta. Nomor yang dihubungkan lewat QR berisiko diblokir.")}</p>
+          </div>
           <div className="flex items-start gap-3 rounded-[16px] bg-card p-4 text-sm">
             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
               <ShieldCheck className="size-[18px]" />

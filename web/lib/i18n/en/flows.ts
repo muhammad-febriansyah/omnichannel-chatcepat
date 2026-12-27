@@ -13,6 +13,7 @@ export const flows: Record<string, string> = {
   "Pengaturan Balasan": "Reply Settings",
   "Panduan": "Guide",
   "Broadcast dibuat sebagai flow dengan pemicu Broadcast terjadwal: pilih akun WhatsApp, penerima, dan jadwal, lalu atur langkah saat kontak membalas atau klik tombol. Hanya kontak opt-in yang dikirimi.": "Broadcasts are flows with a Scheduled broadcast trigger: choose a WhatsApp account, recipients, and schedule, then set the steps for when a contact replies or taps a button. Only opted-in contacts receive it.",
+  "Kirim broadcast lewat WhatsApp Business API (akun WA Official) supaya nomor Anda tidak diblokir Meta. Nomor yang dihubungkan lewat QR berisiko diblokir.": "Send broadcasts through the WhatsApp Business API (a WA Official account) so Meta does not block your number. Numbers connected by QR risk being blocked.",
   "Belum ada flow": "No flows yet",
   "Buat alur balas otomatis: pemicu (keyword, pesan masuk) → aksi. Hemat waktu tim CS.": "Create auto-reply flows: trigger (keyword, incoming message) → action. Save your support team time.",
   "Pilih template": "Choose a template",
