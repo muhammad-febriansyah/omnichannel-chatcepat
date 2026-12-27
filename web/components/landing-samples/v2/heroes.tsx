@@ -110,7 +110,7 @@ export function HeroInbox() {
                   <span className="block">dari satu tempat</span>
                 </span>
               </h1>
-              <p className="mt-6 max-w-[46ch] text-pretty text-lg leading-8 text-[#e4e9ff]">AI Agent menjawab pertanyaan harga dan stok dari data toko Anda. Kalau pelanggan butuh orang, tim ambil alih di inbox yang sama.</p>
+              <p className="mt-6 max-w-[46ch] text-pretty text-lg leading-8 text-[#e4e9ff]">AI Agent menjawab otomatis pesan WhatsApp, comment Instagram, DM Instagram, comment Facebook, Messenger, dan Telegram. Jika pelanggan butuh CS orang, tim ambil alih di inbox yang sama.</p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link href="/register" className={cn(white, "focus-visible:ring-offset-[#0f0d5a]")}>Coba gratis <ArrowRight className="size-5" /></Link>
                 <a href="#harga" className={cn(quiet, "bg-[#1a38d1] text-white hover:bg-[#162fb3] focus-visible:ring-white focus-visible:ring-offset-[#0f0d5a]")}><Tag className="size-4" /> Lihat harga</a>
