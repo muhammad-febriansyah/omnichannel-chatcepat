@@ -108,7 +108,6 @@ export type TenantDashboard = {
     firstResponseAgent: number; // seconds, agent only (current period)
     newContacts: Delta;
     optIns: number;
-    waiting: number;
   };
   series: { inbound: number[]; bot: number[]; agent: number[]; conversations: number[]; contacts: number[]; aiTokens: number[] };
   byChannel: { type: string; n: number }[];
@@ -131,7 +130,6 @@ export async function loadTenantDashboard(tenantId: string, f: DashboardFilters)
     msgAgg,
     convAgg,
     contactAgg,
-    waiting,
     firstResp,
     msgSeries,
     convSeries,
@@ -170,9 +168,6 @@ export async function loadTenantDashboard(tenantId: string, f: DashboardFilters)
         count(*) filter (where ct.opt_in_status = 'opted_in' and ct.opt_in_at >= ${from}) optins
       from contacts ct
       where ct.tenant_id = ${t} and ct.created_at >= ${prevFrom}`),
-    rows(sql`
-      select count(*) n from conversations c
-      where c.tenant_id = ${t} and c.status in ('open', 'pending') and c.unread_count > 0 ${chan("c", t, f)}`),
     rows(sql`
       with fr as (
         select m.conversation_id,
@@ -328,7 +323,6 @@ export async function loadTenantDashboard(tenantId: string, f: DashboardFilters)
       firstResponseAgent: num(fr.agent_cur),
       newContacts: { cur: num(contactAgg[0]?.cur), prev: num(contactAgg[0]?.prev) },
       optIns: num(contactAgg[0]?.optins),
-      waiting: num(waiting[0]?.n),
     },
     series: {
       inbound: fill(w, msgSeries.map((r) => ({ k: r.k, v: r.inb }))),

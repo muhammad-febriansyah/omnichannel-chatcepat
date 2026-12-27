@@ -123,7 +123,7 @@ export default function RegisterForm({
       shake={shake}
       onSubmit={submit}
     >
-      <div className="grid gap-x-4 gap-y-[22px] sm:grid-cols-2">
+      <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
         <AuthField
           id="business"
           required
@@ -201,7 +201,7 @@ export default function RegisterForm({
         {t.submit}
       </AuthSubmit>
 
-      <p className="text-[15px] text-muted-foreground">
+      <p className="text-center text-sm text-muted-foreground">
         {t.haveAccount}{" "}
         <Link href="/login" className={cn(authLink, "font-semibold")}>
           {t.signin}

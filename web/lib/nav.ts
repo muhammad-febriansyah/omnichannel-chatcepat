@@ -33,6 +33,7 @@ export type NavItem = {
   icon: React.ElementType;
   keywords?: string; // extra words for menu search
   dot?: boolean; // channel status dot
+  badge?: "inbox" | "comments"; // number still waiting for an answer
   ability?: Ability; // undefined = always visible
   features?: PlanFeature[]; // hidden unless the plan has one of these
   tenantOnly?: boolean; // hidden for the platform admin (e.g. subscription)
@@ -47,8 +48,8 @@ export const TENANT_SECTIONS: NavSection[] = [
     title: "Ringkasan",
     items: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, ability: "report.view", keywords: "beranda statistik" },
-      { href: "/inbox", label: "Inbox", icon: Inbox, ability: "conversation.view_assigned", keywords: "chat percakapan pesan" },
-      { href: "/comments", label: "Komentar", icon: MessageCircle, ability: "conversation.view_assigned", features: ["comments"], keywords: "postingan facebook instagram balas komentar post" },
+      { href: "/inbox", label: "Inbox", icon: Inbox, badge: "inbox", ability: "conversation.view_assigned", keywords: "chat percakapan pesan" },
+      { href: "/comments", label: "Komentar", icon: MessageCircle, badge: "comments", ability: "conversation.view_assigned", features: ["comments"], keywords: "postingan facebook instagram balas komentar post" },
       { href: "/posts", label: "Postingan", icon: ImagePlus, ability: "broadcast.manage", features: ["posts"], keywords: "buat posting facebook instagram poster caption jadwal konten lowongan promo" },
       { href: "/tutorial", label: "Tutorial", icon: CirclePlay, keywords: "video panduan bantuan cara pakai belajar" },
     ],
@@ -99,16 +100,34 @@ export const TENANT_SECTIONS: NavSection[] = [
 // Platform console (super admin) — shown instead of tenant menus unless impersonating.
 export const PLATFORM_SECTIONS: NavSection[] = [
   {
-    id: "platform",
-    title: "Platform",
+    id: "platform-overview",
+    title: "Ringkasan",
     items: [
       { href: "/admin", label: "Ringkasan & Tenant", icon: ShieldCheck, keywords: "tenant" },
       { href: "/admin/analytics", label: "Analitik", icon: TrendingUp },
+    ],
+  },
+  {
+    id: "platform-finance",
+    title: "Keuangan",
+    items: [
       { href: "/admin/transactions", label: "Transaksi", icon: Receipt, keywords: "pembayaran order" },
+      { href: "/admin/plans", label: "Paket", icon: Tag, keywords: "harga langganan fitur node token" },
       { href: "/admin/referrals", label: "Referral", icon: Gift, keywords: "komisi affiliate pencairan penarikan payout" },
+    ],
+  },
+  {
+    id: "platform-users",
+    title: "Akun",
+    items: [
       { href: "/admin/users", label: "Pengguna", icon: Users2 },
       { href: "/admin/activity", label: "Aktivitas", icon: Activity, keywords: "audit log" },
-      { href: "/admin/plans", label: "Paket", icon: Tag, keywords: "harga langganan fitur node token" },
+    ],
+  },
+  {
+    id: "platform-system",
+    title: "Sistem",
+    items: [
       { href: "/admin/ai", label: "AI & Token", icon: Sparkles, keywords: "model provider api key openai anthropic claude top-up potongan" },
       { href: "/admin/settings", label: "Pengaturan", icon: Settings, keywords: "branding" },
     ],

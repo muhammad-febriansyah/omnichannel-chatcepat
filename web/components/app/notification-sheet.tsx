@@ -16,11 +16,9 @@ const POLL_MS = 60_000;
 const row = "flex items-start gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none";
 const icon = "grid size-9 shrink-0 place-items-center rounded-full";
 
-export function NotificationSheet() {
-  const t = useT();
-  const lang = useLang();
+// One poll feeds both the bell and the menu badges.
+export function useNotifications() {
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
   const [data, setData] = useState<Notifications | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -47,6 +45,14 @@ export function NotificationSheet() {
       window.removeEventListener(NOTIFICATIONS_CHANGED, load);
     };
   }, [load, pathname]);
+
+  return { data, failed, load };
+}
+
+export function NotificationSheet({ data, failed, load }: ReturnType<typeof useNotifications>) {
+  const t = useT();
+  const lang = useLang();
+  const [open, setOpen] = useState(false);
 
   const total = data ? data.messages.length + data.channels.length + (data.plan ? 1 : 0) + (data.tokens ? 1 : 0) : 0;
   const close = () => setOpen(false);

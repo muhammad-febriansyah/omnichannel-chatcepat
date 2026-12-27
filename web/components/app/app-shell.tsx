@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Eye, LogOut } from "lucide-react";
 import { Sidebar } from "@/components/app/sidebar";
 import { Topbar } from "@/components/app/topbar";
+import { useNotifications } from "@/components/app/notification-sheet";
 import { Breadcrumbs, isWorkspace } from "@/components/app/breadcrumbs";
 import { navFor } from "@/lib/nav";
 import { stopImpersonation } from "@/lib/actions";
@@ -40,6 +41,7 @@ export function AppShell({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
+  const notifications = useNotifications();
   const t = useT();
   const sections = navFor({ role: session.role, features, impersonating: !!session.impersonating });
 
@@ -75,7 +77,7 @@ export function AppShell({
           mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
         )}
       >
-        <Sidebar workspaceName={workspaceName} collapsed={collapsed} role={session.role} sections={sections} stats={stats} supportHref={supportHref} logoUrl={logoUrl} siteName={siteName} impersonating={session.impersonating} />
+        <Sidebar workspaceName={workspaceName} collapsed={collapsed} role={session.role} sections={sections} stats={stats} unanswered={notifications.data?.unanswered} supportHref={supportHref} logoUrl={logoUrl} siteName={siteName} impersonating={session.impersonating} />
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -100,6 +102,7 @@ export function AppShell({
           onToggleSidebar={toggle}
           tenants={tenants}
           navSections={sections}
+          notifications={notifications}
         />
         <main className="flex flex-1 flex-col overflow-y-auto">
           {banner}
