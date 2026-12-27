@@ -148,7 +148,7 @@ export default function LoginForm({
       />
 
       <label className="flex min-h-7 cursor-pointer select-none items-center gap-2.5 text-sm text-muted-foreground">
-        <Checkbox checked={remember} onCheckedChange={setRemember} className="size-[18px]" />
+        <Checkbox checked={remember} onCheckedChange={setRemember} />
         {t.remember}
       </label>
 
@@ -156,7 +156,7 @@ export default function LoginForm({
         {t.submit}
       </AuthSubmit>
 
-      <p className="text-[15px] text-muted-foreground">
+      <p className="text-center text-sm text-muted-foreground">
         {t.noAccount}{" "}
         <Link href="/register" className={cn(authLink, "font-semibold")}>
           {t.signup}
