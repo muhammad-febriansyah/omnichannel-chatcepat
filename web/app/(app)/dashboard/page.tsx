@@ -9,6 +9,7 @@ import { loadAiBalance } from "@/lib/ai-balance";
 import { cleanIDR, timeAgo } from "@/lib/format";
 import { can } from "@/lib/rbac";
 import { cn } from "@/lib/utils";
+import { countUnansweredChats } from "@/lib/queries";
 import { CHANNEL_FILTERS, RANGES, loadTenantDashboard, parseFilters, type Delta } from "@/lib/tenant-dashboard";
 import { ChannelLogo, type ChannelKey } from "@/components/app/charts";
 import { DonutChart, GroupedBarChart, HeatmapChart, RadialGauge, RankingChart, TimeSeriesChart } from "@/components/app/apex-charts";
@@ -77,9 +78,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const t = makeT(lang);
 
   const entitlements = await sessionEntitlements(session);
-  const [d, ai] = await Promise.all([
+  const [d, ai, waiting] = await Promise.all([
     loadTenantDashboard(session.tenantId, filters),
     loadAiBalance(session.tenantId, entitlements.aiTokensMonthly).catch(() => null),
+    countUnansweredChats(session, filters.channel),
   ]);
 
   const now = new Date();
@@ -163,7 +165,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           hint={t("Agen saja: {d}", { d: duration(k.firstResponseAgent, t) })}
         />
         <StatCard icon={UserPlus} label={t("Kontak baru")} value={cleanIDR(k.newContacts.cur)} tone="#10B981" delta={delta(k.newContacts)} spark={trend(d.series.contacts)} hint={t("{n} opt-in baru", { n: cleanIDR(k.optIns) })} />
-        <StatCard icon={Inbox} label={t("Menunggu dibalas")} value={cleanIDR(k.waiting)} tone={k.waiting > 0 ? "#EF4444" : "#64748B"} hint={<Link href="/inbox" className="font-medium text-brand-blue hover:underline">{t("Buka inbox →")}</Link>} />
+        <StatCard icon={Inbox} label={t("Menunggu dibalas")} value={waiting > 99 ? "99+" : String(waiting)} tone={waiting > 0 ? "#EF4444" : "#64748B"} hint={<Link href="/inbox" className="font-medium text-brand-blue hover:underline">{t("Buka inbox →")}</Link>} />
       </div>
 
       {/* Trend + channel mix */}

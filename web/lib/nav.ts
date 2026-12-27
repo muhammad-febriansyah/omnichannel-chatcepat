@@ -33,6 +33,7 @@ export type NavItem = {
   icon: React.ElementType;
   keywords?: string; // extra words for menu search
   dot?: boolean; // channel status dot
+  badge?: "inbox" | "comments"; // number still waiting for an answer
   ability?: Ability; // undefined = always visible
   features?: PlanFeature[]; // hidden unless the plan has one of these
   tenantOnly?: boolean; // hidden for the platform admin (e.g. subscription)
@@ -47,8 +48,8 @@ export const TENANT_SECTIONS: NavSection[] = [
     title: "Ringkasan",
     items: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, ability: "report.view", keywords: "beranda statistik" },
-      { href: "/inbox", label: "Inbox", icon: Inbox, ability: "conversation.view_assigned", keywords: "chat percakapan pesan" },
-      { href: "/comments", label: "Komentar", icon: MessageCircle, ability: "conversation.view_assigned", features: ["comments"], keywords: "postingan facebook instagram balas komentar post" },
+      { href: "/inbox", label: "Inbox", icon: Inbox, badge: "inbox", ability: "conversation.view_assigned", keywords: "chat percakapan pesan" },
+      { href: "/comments", label: "Komentar", icon: MessageCircle, badge: "comments", ability: "conversation.view_assigned", features: ["comments"], keywords: "postingan facebook instagram balas komentar post" },
       { href: "/posts", label: "Postingan", icon: ImagePlus, ability: "broadcast.manage", features: ["posts"], keywords: "buat posting facebook instagram poster caption jadwal konten lowongan promo" },
       { href: "/tutorial", label: "Tutorial", icon: CirclePlay, keywords: "video panduan bantuan cara pakai belajar" },
     ],

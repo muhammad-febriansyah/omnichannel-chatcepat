@@ -84,6 +84,14 @@ export async function getCommentPosts(session: Session, f: CommentFilter, limit:
   return { posts: posts.slice(0, limit), more: posts.length > limit };
 }
 
+/** Comments nobody answered yet, for the menu badge (which shows 99+ past 99, so counting stops at 100). */
+export async function countPendingComments(session: Session): Promise<number> {
+  if (!session.tenantId) return 0;
+  const [row] = await rows<{ n: number }>(sql`${visible(session, { pending: true })}
+    SELECT count(*)::int AS n FROM (SELECT 1 FROM c LIMIT 100) x`);
+  return row.n;
+}
+
 /** Comments of one post with their answers, newest first. */
 export async function getPostComments(
   session: Session,

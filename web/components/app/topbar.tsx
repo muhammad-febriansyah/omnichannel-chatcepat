@@ -15,7 +15,7 @@ import {
 import type { Session } from "@/lib/session";
 import type { NavSection } from "@/lib/nav";
 import { MenuSearch } from "@/components/app/menu-search";
-import { NotificationSheet } from "@/components/app/notification-sheet";
+import { NOTIFICATIONS_CHANGED, NotificationSheet, type useNotifications } from "@/components/app/notification-sheet";
 import { LanguageSwitcher } from "@/components/app/language-switcher";
 import { useT } from "@/components/i18n-provider";
 
@@ -24,11 +24,13 @@ export function Topbar({
   onToggleSidebar,
   tenants = [],
   navSections = [],
+  notifications,
 }: {
   session: Session;
   onToggleSidebar?: () => void;
   tenants?: { id: string; name: string; slug: string }[];
   navSections?: NavSection[];
+  notifications: ReturnType<typeof useNotifications>;
 }) {
   const router = useRouter();
   const t = useT();
@@ -44,6 +46,7 @@ export function Topbar({
     startSwitch(async () => {
       await setActingTenant(id);
       router.refresh();
+      window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED)); // the badges belong to the previous tenant
     });
   }
 
@@ -94,7 +97,7 @@ export function Topbar({
       {/* right */}
       <div className="ml-auto flex items-center gap-2">
         <LanguageSwitcher />
-        <NotificationSheet />
+        <NotificationSheet {...notifications} />
 
         <DropdownMenu>
           <DropdownMenuTrigger className="ml-1 flex h-10 items-center gap-2 rounded-full border border-border bg-card py-1 pl-1 pr-2.5 outline-none transition-colors hover:border-muted-foreground/40 hover:bg-background focus-visible:border-brand-blue data-[popup-open]:border-brand-blue data-[popup-open]:bg-background">

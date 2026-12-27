@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "./db";
 import { conversations, messages } from "./db/schema";
 import { canViewAllConversations } from "./rbac";
@@ -24,6 +24,36 @@ export async function getConversations(session: Session) {
   } catch {
     return [];
   }
+}
+
+// Chats whose last customer message has no answer yet, for the menu badge and the dashboard
+// card (both show 99+ past 99, so counting stops at 100). Once a chat is handed to a person only a
+// person's reply counts; broadcasts (sender system) never do. Comments have their own badge.
+export async function countUnansweredChats(session: Session, channelType?: string | null): Promise<number> {
+  if (!session.tenantId) return 0;
+  const mine = canViewAllConversations(session) ? sql`` : sql`AND cv.assigned_agent_id = ${session.id}`;
+  const onType = channelType
+    ? sql`AND cv.channel_id IN (SELECT ch.id FROM channels ch WHERE ch.tenant_id = ${session.tenantId} AND ch.type::text = ${channelType})`
+    : sql``;
+  const [row] = (await db.execute(sql`
+    SELECT count(*)::int AS n FROM (
+      SELECT 1
+      FROM conversations cv
+      JOIN LATERAL (
+        SELECT m.created_at FROM messages m
+        WHERE m.conversation_id = cv.id AND m.direction = 'inbound' AND (m.media ? 'comment') IS NOT TRUE
+        ORDER BY m.created_at DESC LIMIT 1
+      ) asked ON true
+      WHERE cv.tenant_id = ${session.tenantId} AND cv.status <> 'resolved' ${mine} ${onType}
+        AND NOT EXISTS (
+          SELECT 1 FROM messages a
+          WHERE a.conversation_id = cv.id AND a.created_at > asked.created_at
+            AND a.direction = 'outbound' AND a.status <> 'failed' AND (a.media ? 'comment_reply') IS NOT TRUE
+            AND (a.sender = 'agent' OR (a.sender = 'bot' AND cv.handler <> 'agent'))
+        )
+      LIMIT 100
+    ) x`)) as unknown as { n: number }[];
+  return row.n;
 }
 
 export async function getConversation(session: Session, conversationId: string) {

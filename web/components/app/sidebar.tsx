@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { type Role } from "@/lib/rbac";
 import { PLAN_LABEL, type SidebarStats } from "@/lib/plan";
 import { activeHref as findActive, type NavSection } from "@/lib/nav";
+import type { Notifications } from "@/lib/notifications";
 import { BrandLogo } from "@/components/app/brand-logo";
 import { useT } from "@/components/i18n-provider";
 
@@ -29,6 +30,7 @@ export function Sidebar({
   role,
   sections,
   stats,
+  unanswered,
   supportHref,
   logoUrl,
   siteName,
@@ -39,6 +41,7 @@ export function Sidebar({
   role: Role;
   sections: NavSection[];
   stats: SidebarStats;
+  unanswered?: Notifications["unanswered"];
   supportHref: string | null;
   logoUrl?: string;
   siteName?: string;
@@ -140,6 +143,7 @@ export function Sidebar({
                   {sec.items.map((it) => {
                     const Icon = it.icon;
                     const isActive = it.href === active;
+                    const waiting = it.badge ? (unanswered?.[it.badge] ?? 0) : 0;
                     return (
                       <Link
                         key={it.href}
@@ -156,6 +160,18 @@ export function Sidebar({
                       >
                         <Icon className="size-[18px] shrink-0" strokeWidth={isActive ? 2 : 1.8} />
                         {!collapsed && <span className="flex-1 truncate">{t(it.label)}</span>}
+                        {waiting > 0 && (
+                          <span
+                            className={cn(
+                              "grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-bold tabular-nums",
+                              isActive ? "bg-white text-brand-blue" : "bg-danger text-white",
+                              collapsed && "absolute -right-1 -top-0.5 h-4 min-w-4 px-1 text-[10px] ring-2 ring-sidebar",
+                            )}
+                          >
+                            <span aria-hidden>{waiting > 99 ? "99+" : waiting}</span>
+                            <span className="sr-only">{t("{n} belum dibalas", { n: waiting > 99 ? "99+" : waiting })}</span>
+                          </span>
+                        )}
                         {it.dot ? (
                           <span
                             title={channelConnected ? t("{n} channel aktif", { n: stats.channelsConnected }) : t("Belum ada channel aktif")}

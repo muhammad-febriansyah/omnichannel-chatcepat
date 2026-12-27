@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { NOTIFICATIONS_CHANGED } from "@/components/app/notification-sheet";
 
 // Subscribe WS gateway (realtime.<tenant>), refresh data saat ada event.
 // Events: message.new, conversation.updated, conversation.assigned, channel.status (08).
@@ -28,12 +29,17 @@ export function RealtimeRefresher({ tenantId, token }: { tenantId: string; token
     let pollTimer: ReturnType<typeof setInterval> | null = null;
     let attempt = 0;
 
+    const refresh = () => {
+      router.refresh();
+      window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED)); // bell + menu badges
+    };
+
     // Coalesce burst event → satu refresh (hindari refresh storm).
     const scheduleRefresh = () => {
       if (refreshTimer) return;
       refreshTimer = setTimeout(() => {
         refreshTimer = null;
-        router.refresh();
+        refresh();
       }, 400);
     };
 
@@ -41,7 +47,7 @@ export function RealtimeRefresher({ tenantId, token }: { tenantId: string; token
     // refresh tiap 10 dtk supaya status/pesan tak harus di-refresh manual.
     const startPoll = () => {
       if (pollTimer) return;
-      pollTimer = setInterval(() => router.refresh(), 10_000);
+      pollTimer = setInterval(refresh, 10_000);
     };
     const stopPoll = () => {
       if (pollTimer) {
