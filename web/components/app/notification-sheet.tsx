@@ -55,6 +55,7 @@ export function NotificationSheet({ data, failed, load }: ReturnType<typeof useN
   const [open, setOpen] = useState(false);
 
   const total = data ? data.messages.length + data.channels.length + (data.plan ? 1 : 0) + (data.tokens ? 1 : 0) : 0;
+  const count = total > 99 ? "99+" : total;
   const close = () => setOpen(false);
 
   return (
@@ -67,10 +68,14 @@ export function NotificationSheet({ data, failed, load }: ReturnType<typeof useN
     >
       <SheetTrigger
         className="relative grid size-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-        aria-label={total ? t("Notifikasi, {n} perlu dilihat", { n: total }) : t("Notifikasi")}
+        aria-label={total ? t("Notifikasi, {n} perlu dilihat", { n: count }) : t("Notifikasi")}
       >
         <Bell className="size-[18px]" />
-        {total > 0 && <span className="absolute right-1.5 top-1.5 size-2 rounded-full border-2 border-card bg-danger" />}
+        {total > 0 && (
+          <span aria-hidden className="absolute left-1/2 top-0 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold tabular-nums text-white ring-2 ring-card">
+            {count}
+          </span>
+        )}
       </SheetTrigger>
       <SheetContent className="gap-0 data-[side=right]:w-full">
         <SheetHeader className="border-b border-border pr-12">
