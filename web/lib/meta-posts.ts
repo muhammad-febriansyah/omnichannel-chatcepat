@@ -6,6 +6,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "./db";
 import { channels } from "./db/schema";
 import { decryptCreds } from "./channel-crypto";
+import { userError } from "./action-error";
 import { GRAPH_VERSION } from "./facebook";
 
 export type SocialPost = {
@@ -93,6 +94,25 @@ export function getPost(tenantId: string, channelId: string, postId: string): Pr
     if (!p) entry.until = Date.now() + RETRY_MS;
   });
   return entry.post;
+}
+
+/** Change the text of a live Facebook Page post, or delete it (text = null). Instagram has no edit. */
+export async function changeFacebookPost(tenantId: string, channelId: string, postId: string, text: string | null): Promise<void> {
+  const acc = await metaAccount(tenantId, channelId);
+  if (acc?.type !== "facebook" || !acc.token || !/^[\w-]+$/.test(postId)) throw userError("Akun belum terhubung dengan benar. Hubungkan ulang akun di menu Channel.");
+  const res = await fetch(`${GRAPH}/${postId}`, {
+    method: text === null ? "DELETE" : "POST",
+    headers: { Authorization: `Bearer ${acc.token}`, "Content-Type": "application/json" },
+    body: text === null ? undefined : JSON.stringify({ message: text }),
+    signal: AbortSignal.timeout(20_000),
+  }).catch(() => null);
+  const json = (await res?.json().catch(() => null)) as { success?: boolean; error?: { code?: number; message?: string; error_user_msg?: string } } | null;
+  recent.delete(`${tenantId}:${channelId}:${postId}`);
+  if (res?.ok && json?.success) return;
+  const e = json?.error;
+  if (e?.code === 10 || e?.code === 200) throw userError("Akun ini belum memberi izin posting. Hubungkan ulang akun di menu Channel.");
+  if (e?.code === 190) throw userError("Login akun sudah tidak berlaku. Hubungkan ulang akun di menu Channel.");
+  throw userError(e?.error_user_msg || e?.message || "Facebook tidak menjawab. Cek postingannya di Facebook, lalu coba lagi.");
 }
 
 async function fetchPost(tenantId: string, channelId: string, postId: string): Promise<SocialPost | null> {

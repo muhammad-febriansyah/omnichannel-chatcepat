@@ -76,7 +76,7 @@ export function DeleteButton({
             className="flex h-10 items-center justify-center gap-2 rounded-full bg-danger px-5 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
           >
             {pending ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
-            {pending ? "Menghapus…" : "Ya, hapus"}
+            {pending ? t("Menghapus…") : t("Ya, hapus")}
           </button>
         </AlertDialogFooter>
       </AlertDialogContent>

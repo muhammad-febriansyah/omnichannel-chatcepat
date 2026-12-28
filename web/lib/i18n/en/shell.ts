@@ -93,6 +93,8 @@ export const shell: Record<string, string> = {
 Object.assign(shell, {
   Nama: "Name",
   Batal: "Cancel",
+  "Ya, hapus": "Yes, delete",
+  "Menghapus…": "Deleting…",
   Simpan: "Save",
   "Menyimpan…": "Saving…",
   Edit: "Edit",

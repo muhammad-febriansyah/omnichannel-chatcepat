@@ -5,10 +5,6 @@ import { aiFeatures, aiModels, aiProviders, channels, products, socialPosts, soc
 import { IMAGE_MULTIPLIER, imageCost } from "./ai-admin-options";
 import type { PostState } from "./posting";
 
-/** Publishing needs Meta's approval of pages_manage_posts and instagram_content_publish.
- *  Until then posts can be made and downloaded, not published (META_POSTING=1 turns it on). */
-export const metaPostingEnabled = () => process.env.META_POSTING === "1";
-
 // Same rules as postState (lib/posting.ts), as SQL.
 const target = (s: string) => sql`EXISTS (SELECT 1 FROM ${socialPostTargets} st WHERE st.post_id = ${socialPosts.id} AND st.status = ${s})`;
 const any = sql`EXISTS (SELECT 1 FROM ${socialPostTargets} st WHERE st.post_id = ${socialPosts.id})`;

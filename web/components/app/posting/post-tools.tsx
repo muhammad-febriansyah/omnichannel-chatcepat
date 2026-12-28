@@ -1,14 +1,18 @@
 "use client";
 
-import { useEffect, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Copy, Download, Loader2, RotateCcw, Undo2 } from "lucide-react";
+import { Check, Copy, Download, Loader2, Pencil, RotateCcw, Undo2 } from "lucide-react";
 import { DeleteButton } from "@/components/app/delete-button";
 import { useT } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { gooeyToast } from "@/components/ui/goey-toaster";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { errorMessage } from "@/lib/action-error";
-import { cancelPost, deletePost, resolveTarget } from "@/lib/post-actions";
+import { cancelPost, deleteLivePost, deletePost, editLivePost, resolveTarget } from "@/lib/post-actions";
+import { MAX_CAPTION } from "@/lib/posting";
 
 /** Follow a post that is being sent. */
 export function PostRefresher() {
@@ -50,6 +54,54 @@ export function TargetActions({ id, unknown }: { id: string; unknown: boolean })
         {pending ? <Loader2 className="size-3.5 animate-spin" /> : <RotateCcw className="size-3.5" />} {t(unknown ? "Belum terbit, kirim ulang" : "Coba lagi")}
       </Button>
     </div>
+  );
+}
+
+/** Edit or delete a post that is live on a Facebook Page. */
+export function LiveFacebookActions({ id, text }: { id: string; text: string }) {
+  const { t, pending, run } = useRun();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState(text);
+  const save = () =>
+    run(async () => {
+      await editLivePost(id, value);
+      setOpen(false);
+    }, "Postingan di Facebook diperbarui");
+  return (
+    <>
+      <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (next) setValue(text); }}>
+        <DialogTrigger render={<Button variant="outline" size="sm" />}>
+          <Pencil className="size-3.5" /> {t("Edit di Facebook")}
+        </DialogTrigger>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("Edit postingan di Facebook")}</DialogTitle>
+            <DialogDescription>{t("Teks di Facebook Page langsung berubah. Foto tidak bisa diganti.")}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor={`live-${id}`}>{t("Caption")} <span className="text-danger">*</span></Label>
+            <Textarea id={`live-${id}`} className="min-h-32" maxLength={MAX_CAPTION} placeholder={t("Tulis caption…")} value={value} onChange={(e) => setValue(e.target.value)} />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" disabled={pending} onClick={() => setOpen(false)}>{t("Batal")}</Button>
+            <Button disabled={pending || !value.trim() || value.trim() === text.trim()} onClick={save}>
+              {pending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} {t("Simpan ke Facebook")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <DeleteButton
+        triggerLabel={t("Hapus dari Facebook")}
+        title={t("Hapus postingan dari Facebook?")}
+        description={t("Postingan hilang dari Facebook Page beserta komentarnya. Ini tidak bisa dibatalkan.")}
+        successMessage={t("Postingan dihapus dari Facebook")}
+        onConfirm={async () => {
+          await deleteLivePost(id);
+          router.refresh();
+        }}
+      />
+    </>
   );
 }
 
