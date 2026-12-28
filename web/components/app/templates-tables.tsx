@@ -6,7 +6,14 @@ import { DeleteButton } from "@/components/app/delete-button";
 import { EditButton } from "@/components/app/action-button";
 import { StatusPill, type PillTone } from "@/components/app/status-pill";
 import { deleteTemplate } from "@/lib/actions";
-import { useMemo } from "react";
+import { useMemo, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { WaRejectionDialog } from "@/components/app/wa-rejection-dialog";
+import { WaTemplateDialog } from "@/components/app/wa-template-dialog";
+import type { PreviewButton } from "@/components/app/wa-template-preview";
+import { cn } from "@/lib/utils";
 import { useT } from "@/components/i18n-provider";
 import type { TFn } from "@/lib/i18n/core";
 
@@ -18,7 +25,12 @@ export interface WaTemplateRow {
   status: string;
   body: string;
   channelName: string;
-  buttons: number;
+  buttons: PreviewButton[];
+  rejectedReason: string;
+  headerFormat: string;
+  headerText: string;
+  headerExample: string;
+  footer: string;
 }
 
 export interface QuickReplyRow {
@@ -61,18 +73,32 @@ const buildWaColumns = (t: TFn): ColumnDef<WaTemplateRow>[] => [
   },
   { accessorKey: "language", header: t("Bahasa"), cell: ({ row }) => <span className="text-muted-foreground">{row.original.language}</span> },
   {
-    accessorKey: "buttons",
+    id: "buttons",
+    accessorFn: (r) => r.buttons.length,
     header: t("Tombol"),
-    cell: ({ row }) => <span className="tabular-nums text-muted-foreground">{row.original.buttons || "—"}</span>,
+    cell: ({ row }) => <span className="tabular-nums text-muted-foreground">{row.original.buttons.length || "—"}</span>,
   },
   { accessorKey: "channelName", header: t("Channel"), cell: ({ row }) => <span className="text-muted-foreground">{row.original.channelName}</span> },
   {
     accessorKey: "status",
     header: t("Status"),
     cell: ({ row }) => (
-      <StatusPill tone={WA_STATUS_TONE[row.original.status] ?? "slate"}>
-        {t(WA_STATUS_LABEL[row.original.status] ?? row.original.status)}
-      </StatusPill>
+      <div className="flex items-center gap-2">
+        <StatusPill tone={WA_STATUS_TONE[row.original.status] ?? "slate"}>
+          {t(WA_STATUS_LABEL[row.original.status] ?? row.original.status)}
+        </StatusPill>
+        {row.original.status === "REJECTED" && <WaRejectionDialog template={row.original} />}
+      </div>
+    ),
+  },
+  {
+    id: "actions",
+    header: () => <span className="sr-only">{t("Aksi")}</span>,
+    enableSorting: false,
+    cell: ({ row }) => (
+      <div className="flex justify-end">
+        <WaTemplateDialog template={row.original} />
+      </div>
     ),
   },
 ];
@@ -112,12 +138,19 @@ const buildQuickColumns = (t: TFn): ColumnDef<QuickReplyRow>[] => [
 
 export function WaTemplatesTable({ rows }: { rows: WaTemplateRow[] }) {
   const t = useT();
+  const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
   const waColumns = useMemo(() => buildWaColumns(t), [t]);
   return (
     <DataTable
       columns={waColumns}
       data={rows}
       searchPlaceholder={t("Cari template WhatsApp…")}
+      toolbar={
+        <Button type="button" size="sm" disabled={refreshing} onClick={() => startRefresh(() => router.refresh())}>
+          <RefreshCw className={cn(refreshing && "animate-spin")} /> {t(refreshing ? "Mengecek…" : "Refresh status")}
+        </Button>
+      }
       emptyMessage={t("Belum ada template WhatsApp. Buat lewat “Template Baru” → Template WhatsApp.")}
     />
   );

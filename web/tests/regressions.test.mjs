@@ -48,10 +48,12 @@ test("WA templates are read from each WABA via Graph and tagged per channel", as
     calls.push({ url: String(url), auth: init?.headers?.Authorization });
     return new Response(JSON.stringify({
       data: [
-        { id: "1", name: "hello", language: "id", status: "APPROVED", category: "UTILITY",
+        { id: "1", name: "hello", language: "id", status: "APPROVED", rejected_reason: "NONE", category: "UTILITY",
           components: [{ type: "BODY", text: "Halo {{1}}, pesanan {{2}} {{1}}" }] },
         { id: "2", name: "promo", language: "id", status: "PENDING", category: "MARKETING",
           components: [{ type: "BODY", text: "Promo" }] },
+        { id: "3", name: "ditolak", language: "id", status: "REJECTED", rejected_reason: "INVALID_FORMAT", category: "MARKETING",
+          components: [{ type: "BODY", text: "{{1}}{{2}}" }] },
       ],
     }), { status: 200 });
   };
@@ -71,10 +73,26 @@ test("WA templates are read from each WABA via Graph and tagged per channel", as
     assert.equal(res.templates[0].name, "hello");
     assert.equal(res.templates[0].channelId, "ch1");
     assert.equal(res.templates[0].variableCount, 2);
+    assert.equal(res.templates[0].rejectedReason, "");
     assert.equal(calls.length, 1, "channel without WABA credentials must be skipped");
     assert.match(calls[0].url, /\/W1\/message_templates/);
     assert.equal(calls[0].auth, "Bearer T1");
+    const rejected = await wa.listWaTemplates("tenant", { status: "REJECTED" });
+    assert.equal(rejected.templates[0].rejectedReason, "INVALID_FORMAT");
   } finally { globalThis.fetch = original; }
+});
+
+test("a rejected WA template explains Meta's reason, in both languages", () => {
+  const { waRejection } = loadTS("lib/wa-rejection.ts");
+  const { EN } = loadTS("lib/i18n/en.ts");
+  assert.equal(waRejection("TAG_CONTENT_MISMATCH"), waRejection("INCORRECT_CATEGORY"));
+  assert.notEqual(waRejection("INVALID_FORMAT"), waRejection("SCAM"));
+  // No code, or one Meta adds later, still gets general advice.
+  assert.equal(waRejection(""), waRejection("SOMETHING_NEW"));
+  for (const code of ["INCORRECT_CATEGORY", "INVALID_FORMAT", "SCAM", ""]) {
+    const { title, explanation, fixes } = waRejection(code);
+    for (const text of [title, explanation, ...fixes]) assert.ok(EN[text], `missing English: ${text}`);
+  }
 });
 
 test("session honors current user role, disabled users, and suspended tenants", async () => {
