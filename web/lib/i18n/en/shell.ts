@@ -73,6 +73,7 @@ export const shell: Record<string, string> = {
   // menu search
   "Cari menu…": "Search menu…",
   "Cari menu": "Search menu",
+  "Buka halaman": "Open page",
   "Menu tidak ditemukan": "No menu found",
   // status labels
   Terbuka: "Open",
