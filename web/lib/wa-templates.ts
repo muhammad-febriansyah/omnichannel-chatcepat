@@ -21,6 +21,7 @@ export type WaTemplate = {
   name: string; // template name used when sending
   language: string;
   status: string; // APPROVED | PENDING | REJECTED | PAUSED | DISABLED
+  rejectedReason: string; // Meta rejection code, "" when not rejected
   category: string;
   body: string; // BODY component text
   variableCount: number; // number of {{n}} placeholders in the body
@@ -48,6 +49,7 @@ type GraphTemplate = {
   name?: string;
   language?: string;
   status?: string;
+  rejected_reason?: string;
   category?: string;
   components?: GraphComponent[];
 };
@@ -83,7 +85,7 @@ async function fetchChannelTemplates(ch: WaChannelCreds): Promise<WaTemplate[]> 
   const out: WaTemplate[] = [];
   let next: string | null = (() => {
     const url = new URL(`${GRAPH}/${ch.wabaId}/message_templates`);
-    url.searchParams.set("fields", "id,name,language,status,category,components");
+    url.searchParams.set("fields", "id,name,language,status,rejected_reason,category,components");
     url.searchParams.set("limit", "100");
     return url.toString();
   })();
@@ -111,6 +113,7 @@ async function fetchChannelTemplates(ch: WaChannelCreds): Promise<WaTemplate[]> 
         name: t.name ?? "",
         language: t.language ?? "id",
         status: (t.status ?? "PENDING").toUpperCase(),
+        rejectedReason: t.rejected_reason && t.rejected_reason !== "NONE" ? t.rejected_reason : "",
         category: t.category ?? "",
         body,
         variableCount: countVariables(body),

@@ -89,7 +89,12 @@ export default async function TemplatesPage() {
                     status: w.status,
                     body: w.body,
                     channelName: w.channelName,
-                    buttons: w.buttons.length,
+                    buttons: w.buttons,
+                    rejectedReason: w.rejectedReason,
+                    headerFormat: w.headerFormat,
+                    headerText: w.headerText,
+                    headerExample: w.headerExample,
+                    footer: w.footer,
                   }))}
                 />
               </section>
