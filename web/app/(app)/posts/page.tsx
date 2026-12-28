@@ -11,7 +11,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { hasFeature } from "@/lib/entitlements";
 import { makeT } from "@/lib/i18n/core";
 import { getLang } from "@/lib/i18n/server";
-import { listPosts, metaPostingEnabled, type PostCursor } from "@/lib/post-server";
+import { metaPostingEnabled } from "@/lib/facebook";
+import { listPosts, type PostCursor } from "@/lib/post-server";
 import { postState, type PostState } from "@/lib/posting";
 import { requirePageAbility } from "@/lib/session";
 import { cn } from "@/lib/utils";
@@ -52,7 +53,7 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
     );
   }
   const sp = await searchParams;
-  const posting = metaPostingEnabled();
+  const posting = metaPostingEnabled(session.tenantId);
   const status = (posting && FILTERS.find((f) => f.value && f.value === sp.status)?.value) || "";
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 100) : "";
   const cursor = cursorOf(sp.setelah, false) ?? cursorOf(sp.sebelum, true);

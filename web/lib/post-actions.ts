@@ -8,7 +8,8 @@ import { db } from "./db";
 import { channels, socialPosts, socialPostTargets } from "./db/schema";
 import { enginePost } from "./engine-call";
 import { ownUpload, renderPoster } from "./post-images";
-import { metaPostingEnabled } from "./post-server";
+import { metaPostingEnabled } from "./facebook";
+import { changeFacebookPost } from "./meta-posts";
 import { MAX_CAPTION, MAX_HASHTAGS, MAX_IMAGES, MAX_OLDER, MAX_SLIDES, POST_TEMPLATES, aiPictures, fullCaption, type AiDraft, type PostInput, type PosterDesign } from "./posting";
 import { allowAttempt } from "./rate-limit";
 import { requireFeature } from "./entitlements";
@@ -126,7 +127,7 @@ export async function savePost(input: PostInput, mode: "draft" | "schedule" | "n
     : [];
   const publish = mode !== "draft";
   if (publish) {
-    if (!metaPostingEnabled()) throw userError("Posting langsung belum aktif. Simpan sebagai draft atau unduh gambarnya.");
+    if (!metaPostingEnabled(tenantId)) throw userError("Posting langsung belum aktif. Simpan sebagai draft atau unduh gambarnya.");
     if (accounts.length === 0) throw userError("Pilih minimal satu akun");
     const off = accounts.find((a) => a.status !== "connected");
     if (off) throw userError(`Akun ${off.name} terputus. Hubungkan ulang di menu Channel.`);
@@ -213,7 +214,7 @@ export async function deletePost(id: string): Promise<void> {
 export async function resolveTarget(targetId: string, how: "retry" | "live"): Promise<void> {
   const { tenantId } = await tenantSession();
   if (!z.uuid().safeParse(targetId).success) throw userError("Postingan tidak ditemukan");
-  if (how === "retry" && !metaPostingEnabled()) throw userError("Posting langsung belum aktif.");
+  if (how === "retry" && !metaPostingEnabled(tenantId)) throw userError("Posting langsung belum aktif.");
   const done = await db
     .update(socialPostTargets)
     .set({ status: how === "retry" ? "pending" : "published", error: null, updatedAt: sql`now()`, ...(how === "live" && { publishedAt: sql`now()` }) })
@@ -226,5 +227,49 @@ export async function resolveTarget(targetId: string, how: "retry" | "live"): Pr
     )
     .returning({ id: socialPostTargets.id });
   if (done.length === 0) throw userError("Status postingan sudah berubah. Muat ulang halaman.");
+  revalidatePath("/posts", "layout");
+}
+
+/** A post that is live on a Facebook Page, of this tenant. */
+async function liveFacebookTarget(targetId: string) {
+  const { tenantId } = await tenantSession();
+  if (!metaPostingEnabled(tenantId)) throw userError("Posting langsung belum aktif.");
+  const [target] = z.uuid().safeParse(targetId).success
+    ? await db
+        .select({ postId: socialPostTargets.postId, channelId: socialPostTargets.channelId, providerPostId: socialPostTargets.providerPostId })
+        .from(socialPostTargets)
+        .innerJoin(channels, eq(channels.id, socialPostTargets.channelId))
+        .where(and(eq(socialPostTargets.id, targetId), eq(socialPostTargets.tenantId, tenantId), eq(socialPostTargets.status, "published"), eq(channels.type, "facebook")))
+    : [];
+  if (!target?.providerPostId) throw userError("Postingan tidak ditemukan");
+  return { tenantId, ...target, providerPostId: target.providerPostId };
+}
+
+/** Change the text of a post on the Facebook Page itself. */
+export async function editLivePost(targetId: string, text: string): Promise<void> {
+  const caption = text.trim();
+  if (!caption) throw userError("Caption wajib diisi");
+  if (caption.length > MAX_CAPTION) throw userError(`Caption dan hashtag maksimal ${MAX_CAPTION} karakter`);
+  const x = await liveFacebookTarget(targetId);
+  await changeFacebookPost(x.tenantId, x.channelId, x.providerPostId, caption);
+  // Our copy follows only when this is its one account: the others still show the old text.
+  await db
+    .update(socialPosts)
+    .set({ caption, hashtags: [], updatedAt: sql`now()` })
+    .where(and(eq(socialPosts.id, x.postId), sql`(SELECT count(*) FROM ${socialPostTargets} st WHERE st.post_id = ${x.postId}) = 1`));
+  revalidatePath("/posts", "layout");
+}
+
+/** Delete a post from the Facebook Page itself; ours goes back to draft when no account is left. */
+export async function deleteLivePost(targetId: string): Promise<void> {
+  const x = await liveFacebookTarget(targetId);
+  await changeFacebookPost(x.tenantId, x.channelId, x.providerPostId, null);
+  await db.transaction(async (tx) => {
+    await tx.delete(socialPostTargets).where(eq(socialPostTargets.id, targetId));
+    await tx
+      .update(socialPosts)
+      .set({ status: "draft", updatedAt: sql`now()` })
+      .where(and(eq(socialPosts.id, x.postId), sql`NOT EXISTS (SELECT 1 FROM ${socialPostTargets} st WHERE st.post_id = ${x.postId})`));
+  });
   revalidatePath("/posts", "layout");
 }

@@ -10,7 +10,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
     : { title: "Kebijakan Privasi", description: "Data apa yang dikumpulkan ChatCepat, untuk apa, dengan siapa dibagikan, dan bagaimana menghapusnya." };
 }
 
-const UPDATED = { id: "10 November 2026", en: "November 10, 2026" };
+const UPDATED = { id: "28 Desember 2026", en: "December 28, 2026" };
 const link = "font-medium text-brand-blue hover:underline";
 
 export default async function PrivacyPage({ searchParams }: Props) {
@@ -60,7 +60,7 @@ function PrivacyId() {
               broadcast.
             </>,
             <>
-              <b>Konten yang diunggah workspace:</b> produk, dokumen pengetahuan untuk AI, template, dan pengaturan alur otomatis.
+              <b>Konten yang diunggah workspace:</b> produk, dokumen pengetahuan untuk AI, foto dan caption postingan, template, dan pengaturan alur otomatis.
             </>,
             <>
               <b>Data pembayaran:</b> paket yang dibeli dan status transaksi. Data kartu atau rekening diproses langsung oleh
@@ -75,13 +75,14 @@ function PrivacyId() {
 
       <Section id="meta" n={2} title="Data dari Facebook, Instagram & WhatsApp">
         <p>
-          Saat workspace menghubungkan akun lewat Login dengan Facebook, kami meminta izin yang diperlukan untuk fitur inbox saja:
+          Saat workspace menghubungkan akun lewat Login dengan Facebook, kami hanya meminta izin yang diperlukan untuk inbox dan fitur Postingan:
         </p>
         <Bullets
           items={[
             <>Melihat daftar Facebook Page yang dikelola dan akun Instagram Professional yang tertaut ke Page tersebut.</>,
             <>Menerima dan membalas pesan (DM) yang dikirim orang ke Page / akun Instagram tersebut.</>,
             <>Membaca dan membalas komentar pada postingan Page / akun Instagram tersebut, termasuk mengirim satu pesan pribadi ke pemberi komentar.</>,
+            <>Menerbitkan foto dan caption yang dibuat pengguna ke Page / akun Instagram tersebut, langsung atau pada jadwal yang dipilih pengguna, serta mengedit atau menghapus postingan di Page saat pengguna memintanya. Kami tidak menerbitkan apa pun tanpa tindakan pengguna.</>,
             <>Mendaftarkan Page ke webhook agar pesan baru masuk ke inbox secara real-time.</>,
           ]}
         />
@@ -98,7 +99,7 @@ function PrivacyId() {
         />
         <p>
           Kami <b>tidak</b> menjual data ini, tidak memakainya untuk iklan, dan tidak membagikannya ke workspace lain. Data hanya
-          dipakai untuk menampilkan dan membalas percakapan di workspace yang menghubungkan akun tersebut. Kami tidak menyimpan
+          dipakai untuk menampilkan dan membalas percakapan serta mengelola postingan di workspace yang menghubungkan akun tersebut. Kami tidak menyimpan
           profil Facebook pribadi orang yang login selain yang diperlukan untuk menghubungkan Page.
         </p>
       </Section>
@@ -221,7 +222,7 @@ function PrivacyEn() {
               broadcasts.
             </>,
             <>
-              <b>Content uploaded by the workspace:</b> products, knowledge documents for the AI, templates, and automation settings.
+              <b>Content uploaded by the workspace:</b> products, knowledge documents for the AI, post photos and captions, templates, and automation settings.
             </>,
             <>
               <b>Payment data:</b> the plan purchased and the transaction status. Card or bank details are processed directly by the
@@ -235,12 +236,13 @@ function PrivacyEn() {
       </Section>
 
       <Section id="meta" n={2} title="Data from Facebook, Instagram & WhatsApp">
-        <p>When a workspace connects an account with Facebook Login, we request only the permissions the inbox needs:</p>
+        <p>When a workspace connects an account with Facebook Login, we request only the permissions the inbox and the Posts feature need:</p>
         <Bullets
           items={[
             <>See the Facebook Pages the person manages and the Instagram Professional accounts linked to those Pages.</>,
             <>Receive and reply to messages (DMs) sent to that Page / Instagram account.</>,
             <>Read and reply to comments on that Page’s / Instagram account’s posts, including sending one private reply to the commenter.</>,
+            <>Publish photos and captions the user prepares to that Page / Instagram account, right away or at a time the user chooses, and edit or delete posts on the Page when the user asks. We never publish anything without the user’s action.</>,
             <>Subscribe the Page to webhooks so new messages arrive in the inbox in real time.</>,
           ]}
         />
@@ -257,7 +259,7 @@ function PrivacyEn() {
         />
         <p>
           We do <b>not</b> sell this data, use it for advertising, or share it with other workspaces. It is used only to show and
-          answer conversations in the workspace that connected the account. We do not store the personal Facebook profile of the
+          answer conversations and manage posts in the workspace that connected the account. We do not store the personal Facebook profile of the
           person who logs in beyond what is needed to connect the Page.
         </p>
       </Section>

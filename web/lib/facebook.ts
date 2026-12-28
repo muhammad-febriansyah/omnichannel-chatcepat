@@ -39,8 +39,16 @@ const SCOPES: Record<"facebook" | "instagram", string> = {
     "pages_show_list,pages_manage_metadata,pages_read_engagement,instagram_basic,instagram_manage_messages,instagram_manage_comments,pages_messaging",
 };
 
-// Publishing posts; asked for only once Meta approved them (META_POSTING=1).
+// Publishing posts; asked for only where posting is on.
 const POSTING_SCOPE = { facebook: ",pages_manage_posts", instagram: ",instagram_content_publish" };
+
+/** Publishing needs Meta's approval of pages_manage_posts and instagram_content_publish.
+ *  Until then posts can be made and downloaded, not published. META_POSTING=1 turns it on for
+ *  everyone; a comma-separated list of tenant ids only for those (Meta's App Review). */
+export function metaPostingEnabled(tenantId: string | null): boolean {
+  const on = (process.env.META_POSTING ?? "").split(",").map((x) => x.trim());
+  return on.includes("1") || (!!tenantId && on.includes(tenantId));
+}
 
 export type MetaPlatform = "facebook" | "instagram";
 
@@ -146,16 +154,19 @@ export function loginConfigId(platform: MetaPlatform): string | null {
   return v?.trim() || null;
 }
 
-export function authDialogUrl(state: string, platform: MetaPlatform): string {
+export function authDialogUrl(state: string, platform: MetaPlatform, tenantId: string): string {
   const u = new URL(`https://www.facebook.com/${GRAPH_VERSION}/dialog/oauth`);
   u.searchParams.set("client_id", appId());
   u.searchParams.set("redirect_uri", redirectUri());
   u.searchParams.set("state", state);
   // Facebook Login for Business takes its permissions from the configuration;
   // without one, fall back to the classic scope list.
-  const configId = loginConfigId(platform);
+  // A tenant on the review list also uses it: the configuration is shared with customers,
+  // so it can't hold permissions Meta hasn't approved yet.
+  const posting = metaPostingEnabled(tenantId);
+  const configId = posting && !metaPostingEnabled(null) ? null : loginConfigId(platform);
   if (configId) u.searchParams.set("config_id", configId);
-  else u.searchParams.set("scope", SCOPES[platform] + (process.env.META_POSTING === "1" ? POSTING_SCOPE[platform] : ""));
+  else u.searchParams.set("scope", SCOPES[platform] + (posting ? POSTING_SCOPE[platform] : ""));
   u.searchParams.set("response_type", "code");
   return u.toString();
 }

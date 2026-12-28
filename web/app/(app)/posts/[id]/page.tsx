@@ -5,7 +5,7 @@ import { ChannelBadge } from "@/components/app/channel-icon";
 import { PageHeader } from "@/components/app/page-header";
 import { PostEditor } from "@/components/app/posting/post-editor";
 import { PostCard } from "@/components/app/posting/post-card";
-import { CancelPost, CopyCaption, DeletePost, DownloadPictures, PostRefresher, TargetActions } from "@/components/app/posting/post-tools";
+import { CancelPost, CopyCaption, DeletePost, DownloadPictures, LiveFacebookActions, PostRefresher, TargetActions } from "@/components/app/posting/post-tools";
 import { PostPreview } from "@/components/app/posting/post-preview";
 import { SectionCard } from "@/components/app/section-card";
 import { StatusPill } from "@/components/app/status-pill";
@@ -13,9 +13,11 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { createFlowForPost } from "@/lib/actions";
 import { formatWib } from "@/lib/broadcast-flow";
 import { hasFeature, requirePageFeature } from "@/lib/entitlements";
+import { metaPostingEnabled } from "@/lib/facebook";
 import { makeT } from "@/lib/i18n/core";
 import { getLang } from "@/lib/i18n/server";
-import { getPostRow, listPosts, metaPostingEnabled, pictureTokens, postAccounts, productPhotos } from "@/lib/post-server";
+import { getPost } from "@/lib/meta-posts";
+import { getPostRow, listPosts, pictureTokens, postAccounts, productPhotos } from "@/lib/post-server";
 import { POST_STATE, fullCaption, postState, type PosterDesign, type PostState } from "@/lib/posting";
 import { can } from "@/lib/rbac";
 import { requirePageAbility } from "@/lib/session";
@@ -39,7 +41,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
     pictureTokens(),
   ]);
   if (id !== "new" && !post) notFound();
-  const posting = metaPostingEnabled();
+  const posting = metaPostingEnabled(tenantId);
   const brand = { name: ws.siteName, logoUrl: ws.logoUrl };
   const state = post ? postState(post.status, post.targets) : "draft";
   const due = !!post?.scheduledAt && new Date(post.scheduledAt) <= new Date();
@@ -107,6 +109,9 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
 
   const canFlow = can(session, "flow.manage") && (await hasFeature(session, "automation"));
   const nameOf = (type: string) => post!.targets.find((x) => x.channelType === type)?.channelName;
+  // Facebook's own text: an edit there may differ from what was sent.
+  const onFacebook = posting ? post!.targets.filter((x) => x.channelType === "facebook" && x.status === "published" && x.providerPostId) : [];
+  const liveText = new Map(await Promise.all(onFacebook.map(async (x) => [x.id, (await getPost(tenantId, x.channelId, x.providerPostId!))?.caption ?? caption] as const)));
   const waiting = state === "publishing" || post!.targets.some((x) => x.status === "pending");
   return (
     <div className="p-6">
@@ -150,6 +155,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                           )}
                         </>
                       )}
+                      {liveText.has(x.id) && <LiveFacebookActions id={x.id} text={liveText.get(x.id)!} />}
                     </div>
                   )}
                 </li>

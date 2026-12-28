@@ -1146,3 +1146,62 @@ test("a slug comes from the name and is never taken twice", async () => {
   assert.equal(await uniqueSlug("Basic", "paket", (s) => used.has(s)), "basic-3");
   assert.equal(await uniqueSlug("基本", "paket", async (s) => used.has(s)), "paket-2", "no usable letter: the fallback");
 });
+
+test("posting can be on for the review tenant only, without touching the shared login", () => {
+  const { metaPostingEnabled, authDialogUrl } = loadTS("lib/facebook.ts");
+  const keep = { ...process.env };
+  Object.assign(process.env, { FB_APP_ID: "app", FB_LOGIN_CONFIG_ID: "cfg" });
+  const login = (tenant) => new URL(authDialogUrl("s", "facebook", tenant)).searchParams;
+  try {
+    process.env.META_POSTING = "";
+    assert.equal(metaPostingEnabled("t1"), false);
+    assert.equal(metaPostingEnabled(null), false);
+    process.env.META_POSTING = "t0, t1";
+    assert.equal(metaPostingEnabled("t1"), true);
+    assert.equal(metaPostingEnabled("t2"), false);
+    assert.match(login("t1").get("scope"), /pages_manage_posts/);
+    assert.equal(login("t2").get("config_id"), "cfg");
+    process.env.META_POSTING = "1";
+    assert.equal(metaPostingEnabled("t2"), true);
+    assert.equal(login("t1").get("config_id"), "cfg");
+  } finally {
+    process.env = keep;
+  }
+});
+
+test("a live Facebook post is edited and deleted on Facebook; Instagram and refusals are not", async () => {
+  const calls = [];
+  const real = globalThis.fetch;
+  let type = "facebook";
+  let answer = () => Response.json({ success: true });
+  globalThis.fetch = async (url, init) => {
+    calls.push([init.method, String(url), init.body]);
+    return answer();
+  };
+  try {
+    const { changeFacebookPost } = loadTS("lib/meta-posts.ts", {
+      react: { cache: (fn) => fn },
+      "./db": { db: { select: () => ({ from: () => ({ where: async () => [{ type, externalId: "p", credentials: {} }] }) }) } },
+      "./db/schema": { channels: {} },
+      "./channel-crypto": { decryptCreds: () => ({ access_token: "secret" }) },
+      "./facebook": { GRAPH_VERSION: "v1" },
+      "drizzle-orm": { and: () => null, eq: () => null },
+    });
+    await changeFacebookPost("t", "c", "p_1", "baru");
+    await changeFacebookPost("t", "c", "p_1", null);
+    assert.deepEqual(calls, [
+      ["POST", "https://graph.facebook.com/v1/p_1", '{"message":"baru"}'],
+      ["DELETE", "https://graph.facebook.com/v1/p_1", undefined],
+    ]);
+    answer = () => Response.json({ error: { code: 200, message: "no" } }, { status: 403 });
+    await assert.rejects(changeFacebookPost("t", "c", "p_1", null), /izin posting/);
+    answer = () => { throw new Error("offline"); };
+    await assert.rejects(changeFacebookPost("t", "c", "p_1", null), /Facebook tidak menjawab/);
+    await assert.rejects(changeFacebookPost("t", "c", "../me", null), /belum terhubung/);
+    type = "instagram";
+    await assert.rejects(changeFacebookPost("t", "c", "p_1", null), /belum terhubung/);
+    assert.equal(calls.length, 4, "a bad id or an Instagram account never reaches Meta");
+  } finally {
+    globalThis.fetch = real;
+  }
+});

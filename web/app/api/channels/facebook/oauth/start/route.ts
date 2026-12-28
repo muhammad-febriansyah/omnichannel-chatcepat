@@ -19,7 +19,7 @@ export async function GET(request: Request) {
   let url: string;
   try {
     const state = await signState({ tenantId: session.tenantId, userId: session.id, platform });
-    url = authDialogUrl(state, platform);
+    url = authDialogUrl(state, platform, session.tenantId);
   } catch (e) {
     const msg = errorMessage(e) ?? "config";
     return NextResponse.redirect(appUrl(`/channels/connect?error=${encodeURIComponent(msg)}`));
