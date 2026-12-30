@@ -37,7 +37,7 @@ export async function searchBroadcastContacts(query: string): Promise<ContactOpt
     ),
     columns: { id: true, name: true, phone: true, optInStatus: true },
     orderBy: [sql`${contacts.optInStatus} <> 'opted_in'`, asc(contacts.name)],
-    limit: 20,
+    limit: MAX_PICKED, // "Pilih semua" must cover everyone the search found
   });
   return rows.map((c) => ({ id: c.id, name: c.name, phone: c.phone!, optedIn: c.optInStatus === "opted_in" }));
 }

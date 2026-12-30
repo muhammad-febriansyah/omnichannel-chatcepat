@@ -45,6 +45,16 @@ export function broadcastBadge(status: string, c: BroadcastCounts): { label: str
 export const MAX_PICKED = 500;
 export const MAX_TYPED = 50;
 
+/** "Pilih semua": adds every listed person who may be sent to, or removes them when all are already picked. */
+export function toggleAll<T extends { id: string; optedIn: boolean }>(picked: T[], listed: T[]): T[] {
+  const allowed = listed.filter((c) => c.optedIn);
+  const have = new Set(picked.map((c) => c.id));
+  const add = allowed.filter((c) => !have.has(c.id));
+  if (add.length) return [...picked, ...add].slice(0, MAX_PICKED);
+  const drop = new Set(allowed.map((c) => c.id));
+  return picked.filter((c) => !drop.has(c.id));
+}
+
 export const BROADCAST_CHANNEL_TYPES = ["wa_official", "wa_unofficial"];
 
 // <input type="datetime-local"> works in the browser's zone; schedules are WIB.

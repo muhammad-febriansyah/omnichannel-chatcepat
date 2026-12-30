@@ -1,15 +1,25 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Loader2, Plus, Search, X } from "lucide-react";
+import { Check, Loader2, Minus, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusPill } from "@/components/app/status-pill";
 import { searchBroadcastContacts, type ContactOption } from "@/lib/broadcast-actions";
-import { MAX_PICKED, MAX_TYPED } from "@/lib/broadcast-flow";
+import { MAX_PICKED, MAX_TYPED, toggleAll } from "@/lib/broadcast-flow";
 import { parsePhones } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import { useT } from "@/components/i18n-provider";
+
+const MAX_CHIPS = 10;
+
+function Tick({ on }: { on: boolean | "mixed" }) {
+  return (
+    <span className={cn("grid size-4 shrink-0 place-items-center rounded-[5px] border", on ? "border-brand-blue bg-brand-blue text-white" : "border-muted-foreground/40")}>
+      {on === "mixed" ? <Minus className="size-3" /> : on && <Check className="size-3" />}
+    </span>
+  );
+}
 
 // Search the tenant's contacts and tick several of them.
 export function BroadcastContactPicker({ value, onChange }: { value: ContactOption[]; onChange: (v: ContactOption[]) => void }) {
@@ -41,12 +51,16 @@ export function BroadcastContactPicker({ value, onChange }: { value: ContactOpti
 
   const picked = new Set(value.map((c) => c.id));
   const toggle = (c: ContactOption) => onChange(picked.has(c.id) ? value.filter((x) => x.id !== c.id) : [...value, c]);
+  const full = value.length >= MAX_PICKED;
+  const allowed = found?.filter((c) => c.optedIn) ?? [];
+  const ticked = allowed.filter((c) => picked.has(c.id)).length;
+  const all = ticked === 0 ? false : ticked === allowed.length ? true : ("mixed" as const);
 
   return (
     <div className="space-y-2">
       {value.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
-          {value.map((c) => (
+          {value.slice(0, MAX_CHIPS).map((c) => (
             <li key={c.id} className="inline-flex items-center gap-1 rounded-full bg-blue-50 py-1 pl-3 pr-1 text-xs font-medium text-brand-blue dark:bg-blue-500/10">
               {c.name || c.phone}
               <button type="button" onClick={() => toggle(c)} aria-label={t("Hapus {name}", { name: c.name || c.phone })} className="grid size-5 place-items-center rounded-full hover:bg-blue-100 dark:hover:bg-blue-500/20">
@@ -54,6 +68,7 @@ export function BroadcastContactPicker({ value, onChange }: { value: ContactOpti
               </button>
             </li>
           ))}
+          {value.length > MAX_CHIPS && <li className="py-1 text-xs font-medium text-muted-foreground">{t("+{n} lainnya", { n: value.length - MAX_CHIPS })}</li>}
         </ul>
       )}
       <div className="relative">
@@ -69,42 +84,69 @@ export function BroadcastContactPicker({ value, onChange }: { value: ContactOpti
           className="h-10 pl-11 text-sm"
         />
       </div>
-      <div className="max-h-60 overflow-y-auto rounded-xl border border-border">
-        {found === null ? (
-          <p className="flex items-center gap-2 p-3 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" /> {t("Mencari…")}
-          </p>
-        ) : found.length === 0 ? (
-          <p className="p-3 text-sm text-muted-foreground">{failed ? t("Gagal memuat kontak. Coba lagi.") : t("Kontak tidak ditemukan.")}</p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {found.map((c) => {
-              const on = picked.has(c.id);
-              return (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={on}
-                    disabled={!c.optedIn || (!on && value.length >= MAX_PICKED)}
-                    onClick={() => toggle(c)}
-                    className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent"
-                  >
-                    <span className={cn("grid size-4 shrink-0 place-items-center rounded-[5px] border", on ? "border-brand-blue bg-brand-blue text-white" : "border-muted-foreground/40")}>
-                      {on && <Check className="size-3" />}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{c.name || t("Tanpa nama")}</span>
-                      <span className="block text-xs text-muted-foreground">{c.phone}</span>
-                    </span>
-                    {!c.optedIn && <StatusPill>{t("Belum opt-in")}</StatusPill>}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+      <div className="overflow-hidden rounded-xl border border-border">
+        {(allowed.length > 0 || value.length > 0) && (
+          <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/40 pr-3 text-sm">
+            {allowed.length > 0 ? (
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={all}
+                disabled={full && all !== true}
+                onClick={() => onChange(toggleAll(value, allowed))}
+                className="flex items-center gap-3 px-3 py-2.5 text-left font-medium disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Tick on={all} />
+                {query.trim() ? t("Pilih semua hasil ({n})", { n: allowed.length }) : t("Pilih semua ({n})", { n: allowed.length })}
+              </button>
+            ) : (
+              <span className="px-3 py-2.5 text-muted-foreground">{t("{n} dipilih", { n: value.length })}</span>
+            )}
+            {value.length > 0 && (
+              <button type="button" onClick={() => onChange([])} className="shrink-0 text-xs font-medium text-brand-blue hover:underline">
+                {t("Kosongkan pilihan")}
+              </button>
+            )}
+          </div>
         )}
+        <div className="max-h-60 overflow-y-auto">
+          {found === null ? (
+            <p className="flex items-center gap-2 p-3 text-sm text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" /> {t("Mencari…")}
+            </p>
+          ) : found.length === 0 ? (
+            <p className="p-3 text-sm text-muted-foreground">{failed ? t("Gagal memuat kontak. Coba lagi.") : t("Kontak tidak ditemukan.")}</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {found.map((c) => {
+                const on = picked.has(c.id);
+                return (
+                  <li key={c.id}>
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={on}
+                      disabled={!c.optedIn || (!on && full)}
+                      onClick={() => toggle(c)}
+                      className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent"
+                    >
+                      <Tick on={on} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{c.name || t("Tanpa nama")}</span>
+                        <span className="block text-xs text-muted-foreground">{c.phone}</span>
+                      </span>
+                      {!c.optedIn && <StatusPill>{t("Belum opt-in")}</StatusPill>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
       </div>
+      {((found?.length ?? 0) >= MAX_PICKED || full) && (
+        <p className="text-xs text-muted-foreground">{t("Maksimal {n} kontak di sini. Untuk lebih banyak, pakai Per tag atau Semua kontak opt-in.", { n: MAX_PICKED })}</p>
+      )}
     </div>
   );
 }

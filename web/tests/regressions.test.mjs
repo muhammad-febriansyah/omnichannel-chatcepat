@@ -1338,3 +1338,13 @@ test("a finished broadcast shows whether its messages really arrived", () => {
   assert.equal(label({ skipped: 2 }), "Tidak ada penerima");
   assert.equal(label({ sent: 1, pending: 2 }, "running"), "Mengirim");
 });
+
+test("select all picks only people who opted in, keeps earlier picks, and can be undone", () => {
+  const { toggleAll, MAX_PICKED } = loadTS("lib/broadcast-flow.ts");
+  const c = (id, optedIn = true) => ({ id, optedIn });
+  const ids = (list) => list.map((x) => x.id);
+  const listed = [c("a"), c("b"), c("no", false)];
+  assert.deepEqual(ids(toggleAll([c("z"), c("a")], listed)), ["z", "a", "b"]);
+  assert.deepEqual(ids(toggleAll([c("z"), c("a"), c("b")], listed)), ["z"]);
+  assert.equal(toggleAll([c("z")], Array.from({ length: MAX_PICKED }, (_, i) => c(`n${i}`))).length, MAX_PICKED);
+});
