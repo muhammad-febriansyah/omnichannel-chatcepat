@@ -1223,3 +1223,24 @@ test("a live Facebook post is edited and deleted on Facebook; Instagram and refu
     globalThis.fetch = real;
   }
 });
+
+test("the WhatsApp display name is read live from Meta, with any change under review", async () => {
+  const real = globalThis.fetch;
+  let answer = { verified_name: "legalpartner_id", name_status: "APPROVED", new_display_name: "ChatCepat", new_name_status: "PENDING_REVIEW" };
+  let asked;
+  globalThis.fetch = async (url, init) => {
+    asked = { fields: new URL(url).searchParams.get("fields"), auth: init.headers.Authorization, cache: init.cache };
+    return Response.json(answer);
+  };
+  try {
+    const { getWaDisplayName } = loadTS("lib/whatsapp.ts");
+    assert.deepEqual(await getWaDisplayName("123", "tok"), {
+      name: "legalpartner_id", status: "APPROVED", newName: "ChatCepat", newStatus: "PENDING_REVIEW",
+    });
+    assert.deepEqual(asked, { fields: "verified_name,name_status,new_display_name,new_name_status", auth: "Bearer tok", cache: "no-store" });
+    answer = { verified_name: "ChatCepat" };
+    assert.deepEqual(await getWaDisplayName("123", "tok"), { name: "ChatCepat", status: "", newName: "", newStatus: "" });
+  } finally {
+    globalThis.fetch = real;
+  }
+});

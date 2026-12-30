@@ -90,6 +90,28 @@ export async function getWaPhoneInfo(phoneNumberId: string, token: string): Prom
   };
 }
 
+// The name customers see, and the change waiting for Meta's review (if any).
+export async function getWaDisplayName(
+  phoneNumberId: string,
+  token: string,
+): Promise<{ name: string; status: string; newName: string; newStatus: string }> {
+  const url = new URL(`${GRAPH}/${phoneNumberId}`);
+  url.searchParams.set("fields", "verified_name,name_status,new_display_name,new_name_status");
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) await graphError(res);
+  const j = (await res.json()) as Record<string, string | undefined>;
+  return {
+    name: j.verified_name ?? "",
+    status: j.name_status ?? "",
+    newName: j.new_display_name ?? "",
+    newStatus: j.new_name_status ?? "",
+  };
+}
+
 // Coexistence: Embedded Signup only returns the WABA id, so look up its number.
 export async function findBizAppPhone(wabaId: string, token: string): Promise<string> {
   const url = new URL(`${GRAPH}/${wabaId}/phone_numbers`);

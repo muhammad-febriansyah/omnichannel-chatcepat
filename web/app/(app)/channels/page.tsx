@@ -3,12 +3,14 @@ import { Lock, Plus, Plug, QrCode, RefreshCw } from "lucide-react";
 import { db } from "@/lib/db";
 import { channels } from "@/lib/db/schema";
 import { channelUsage } from "@/lib/entitlements";
+import { can } from "@/lib/rbac";
 import { requirePageAbility } from "@/lib/session";
 import { CHANNEL_META, ChannelType, statusLabel, timeAgo } from "@/lib/format";
 import { PageHeader } from "@/components/app/page-header";
 import { EmptyState } from "@/components/app/empty-state";
 import { ActionLink } from "@/components/app/action-link";
 import { ChannelIcon } from "@/components/app/channel-icon";
+import { WaDisplayName } from "@/components/app/wa-display-name";
 import { StatusPill, type PillTone } from "@/components/app/status-pill";
 import { Card, CardContent } from "@/components/ui/card";
 import { DeleteButton } from "@/components/app/delete-button";
@@ -140,6 +142,13 @@ export default async function ChannelsPage() {
                     {t(statusLabel(c.status))}
                   </StatusPill>
                 </div>
+                {c.type === "wa_official" && c.status === "connected" && (
+                  <div className="px-4 pb-4">
+                    <Suspense fallback={<div className="h-5 w-48 animate-pulse rounded bg-muted" />}>
+                      <WaDisplayName channel={c} canRename={can(session, "channel.connect")} />
+                    </Suspense>
+                  </div>
+                )}
 
                 {/* Actions. Auto-reply & flows are set in Automation, not per card. */}
                 <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/40 px-4 py-2.5">
