@@ -55,7 +55,7 @@ const buildColumns = (t: TFn, lang: Lang): ColumnDef<RecipientRow>[] => [
   {
     accessorKey: "at",
     header: t("Diperbarui"),
-    cell: ({ row }) => <span className="whitespace-nowrap text-xs text-muted-foreground">{timeAgo(row.original.at, lang)}</span>,
+    cell: ({ row }) => <span suppressHydrationWarning className="whitespace-nowrap text-xs text-muted-foreground">{timeAgo(row.original.at, lang)}</span>,
   },
 ];
 

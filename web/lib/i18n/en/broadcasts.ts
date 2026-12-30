@@ -67,6 +67,9 @@ export const broadcasts: Record<string, string> = {
   "Pilih akun WhatsApp pengirim": "Choose the sending WhatsApp account",
   "Pilih template WhatsApp": "Choose a WhatsApp template",
   "Isi media header template": "Add the template's header media",
+  "Pilih template lain": "Choose another template",
+  "Template ini belum bisa dipakai: ada variabel di header, di link tombol, atau variabel bernama. Yang didukung hanya {{1}}, {{2}}, dan seterusnya di isi pesan.":
+    "This template cannot be used yet: it has a variable in the header, in a link button, or a named variable. Only {{1}}, {{2}} and so on in the message body are supported.",
   "Lengkapi bagian kosong di isi pesan": "Complete the blank parts of the message",
   "Tulis isi pesan": "Write the message",
   "Perbaiki nomor yang tidak valid": "Fix the invalid numbers",

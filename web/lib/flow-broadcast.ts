@@ -8,13 +8,14 @@
 // - Once it started, saving never sends again.
 // - Saving as draft / switching trigger cancels a broadcast that has not started.
 
-import { and, arrayOverlaps, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, arrayOverlaps, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { userError } from "./action-error";
 import { db } from "./db";
 import { broadcasts, channels, contacts } from "./db/schema";
 import { assertBroadcastQuota, requireFeature } from "./entitlements";
 import type { RuntimeNode } from "./flow-graph";
 import type { Session } from "./session";
+import { hasUnfillableVars, UNFILLABLE_TEMPLATE } from "./broadcast-flow";
 import { listWaTemplates } from "./wa-templates";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -103,6 +104,7 @@ export async function buildBroadcast(
   const { templates: approved } = await listWaTemplates(tenantId, { status: "APPROVED", channelId });
   const tpl = approved.find((x) => x.name === tplIn.name && (!tplIn.lang || x.language === tplIn.lang));
   if (!tpl) throw userError(`Template ${tplIn.name} belum disetujui Meta atau bukan milik akun ini`);
+  if (hasUnfillableVars(tpl)) throw userError(UNFILLABLE_TEMPLATE);
   const params = Array.isArray(tplIn.params) ? tplIn.params : [];
   if (params.length !== tpl.variableCount) throw userError(`Template butuh ${tpl.variableCount} nilai variabel`);
   for (const [i, p] of params.entries()) {
@@ -128,7 +130,7 @@ export async function buildBroadcast(
 // Opt-in contacts the broadcast will reach (same filter the engine applies).
 export async function audienceSize(tx: Pick<Tx, "select">, tenantId: string, filter: Record<string, unknown>): Promise<number> {
   const tags = Array.isArray(filter.tags) ? filter.tags.map(String) : [];
-  const conds = [eq(contacts.tenantId, tenantId), eq(contacts.optInStatus, "opted_in")];
+  const conds = [eq(contacts.tenantId, tenantId), eq(contacts.optInStatus, "opted_in"), isNotNull(contacts.phone)];
   if (tags.length) conds.push(arrayOverlaps(contacts.tags, tags));
   const [row] = await tx.select({ n: sql<number>`count(*)::int` }).from(contacts).where(and(...conds));
   return Number(row?.n ?? 0);

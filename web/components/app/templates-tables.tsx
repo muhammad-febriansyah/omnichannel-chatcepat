@@ -50,7 +50,7 @@ const buildWaColumns = (t: TFn): ColumnDef<WaTemplateRow>[] => [
     accessorKey: "name",
     header: t("Template"),
     cell: ({ row }) => (
-      <div className="min-w-0 max-w-[420px]">
+      <div className="min-w-0 max-w-[240px]">
         <div className="truncate font-medium text-foreground">{row.original.name}</div>
         <div className="truncate text-xs text-muted-foreground">{row.original.body}</div>
       </div>

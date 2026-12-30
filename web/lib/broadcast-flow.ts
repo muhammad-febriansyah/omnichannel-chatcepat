@@ -16,6 +16,7 @@ export type BroadcastTemplateOpt = {
   headerText: string;
   footer: string;
   buttons: PreviewButton[];
+  unsupported: boolean; // needs values we cannot fill, see hasUnfillableVars
 };
 
 /** Approved templates, plus why an account may have none: still in review at Meta, or Meta could not be read. */
@@ -86,6 +87,13 @@ export function formatWib(iso: string): string {
     minute: "2-digit",
   })} WIB`;
 }
+
+/** Only {{1}}, {{2}} in the body can be filled. Variables in the header or a link button, or named
+ *  ones like {{nama}} (all possible in Meta's own editor), would make Meta reject every message. */
+export function hasUnfillableVars(t: { body: string; headerText: string; buttons: { text: string; url?: string }[] }): boolean {
+  return t.headerText.includes("{{") || t.buttons.some((b) => b.url?.includes("{{")) || /\{\{\s*[^\d\s}]/.test(t.body);
+}
+export const UNFILLABLE_TEMPLATE = "Template ini belum bisa dipakai: ada variabel di header, di link tombol, atau variabel bernama. Yang didukung hanya {{1}}, {{2}}, dan seterusnya di isi pesan.";
 
 // Template body with {{n}} shown the way a recipient would roughly see it.
 export function previewTemplateBody(body: string, params: TemplateParam[]): string {

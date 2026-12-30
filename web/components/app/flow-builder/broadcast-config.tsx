@@ -19,6 +19,7 @@ import {
   formatWib,
   isoToWibInput,
   previewTemplateBody,
+  UNFILLABLE_TEMPLATE,
   variableContext,
   wibInputToIso,
   type BroadcastTemplateOpt,
@@ -338,6 +339,7 @@ export function BroadcastMessageFields({
             </Link>
           </p>
         )}
+        {tpl?.unsupported && <p role="alert" className={cn(hintCls, "font-medium text-red-600 dark:text-red-400")}>{t(UNFILLABLE_TEMPLATE)}</p>}
         {d.template && !tpl && <p className={cn(hintCls, "font-medium text-red-600 dark:text-red-400")}><T vars={{ name: d.template }}>{"Template {name} tidak ditemukan / belum disetujui."}</T></p>}
       </Field>
 

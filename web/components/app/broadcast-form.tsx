@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CalendarClock, FileText, Loader2, Plus, Send, Tags, UserCheck, Users, Zap } from "lucide-react";
@@ -56,6 +56,7 @@ export function BroadcastForm({
   const [estimate, setEstimate] = useState<{ key: string; n: number } | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [pending, start] = useTransition();
+  const sent = useRef(false); // blocks a second click before the button turns off, and while the next page loads
 
   const channel = channels.find((c) => c.id === channelId) ?? null;
   const noTemplate = channel?.type === "wa_official" && !templates.some((x) => x.channelId === channel.id);
@@ -84,6 +85,7 @@ export function BroadcastForm({
     if (channel.type === "wa_official") {
       if (noTemplate) return t("Butuh template yang sudah disetujui Meta");
       if (!msg.template) return t("Pilih template WhatsApp");
+      if (templates.some((x) => x.channelId === channel.id && x.name === msg.template && x.language === msg.language && x.unsupported)) return t("Pilih template lain");
       if (["IMAGE", "VIDEO", "DOCUMENT"].includes(msg.headerFormat) && !msg.headerUrl) return t("Isi media header template");
       if (msg.params.some((p) => p.source === "static" && !p.value.trim())) return t("Lengkapi bagian kosong di isi pesan");
     } else if (!msg.text.trim()) return t("Tulis isi pesan");
@@ -100,6 +102,8 @@ export function BroadcastForm({
   })();
 
   function submit() {
+    if (sent.current) return;
+    sent.current = true;
     start(async () => {
       try {
         const { id } = await createBroadcast({
@@ -114,8 +118,9 @@ export function BroadcastForm({
           audience: mode === "all" ? { mode } : mode === "tags" ? { mode, tags: selTags } : { mode, contactIds: contacts.map((c) => c.id), numbers: numbers.join("\n"), consent },
         });
         gooeyToast.success(scheduled ? t("Broadcast dijadwalkan") : t("Broadcast mulai dikirim"));
-        router.push(`/broadcasts/${id}`);
+        start(() => router.push(`/broadcasts/${id}`));
       } catch (err) {
+        sent.current = false;
         setConfirming(false);
         gooeyToast.error(t(errorMessage(err) ?? "Gagal membuat broadcast"));
       }

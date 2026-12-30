@@ -634,6 +634,12 @@ test("broadcast schedule input is WIB", () => {
     ]),
     "Hai [Nama kontak], promo 20%",
   );
+  // Templates with variables we cannot fill are blocked before Meta rejects every message.
+  const unfillable = (x) => bf.hasUnfillableVars({ body: "Halo {{1}}", headerText: "", buttons: [], ...x });
+  assert.equal(unfillable({}), false);
+  assert.equal(unfillable({ headerText: "Promo {{1}}" }), true);
+  assert.equal(unfillable({ buttons: [{ url: "https://toko.id/{{1}}" }] }), true);
+  assert.equal(unfillable({ body: "Halo {{nama}}" }), true);
   // The broadcast page shows what was sent, not the raw template.
   assert.equal(
     bf.broadcastText("Halo {{1}}, diskon {{2}}", { body: [{ source: "contact_name", value: "", fallback: "Kak" }, { source: "static", value: "20%", fallback: "Kak" }] }),

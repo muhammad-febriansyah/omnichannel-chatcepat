@@ -746,7 +746,7 @@ export function ConfigPanel({
       </div>
 
       {node.type !== "trigger" && (
-        <div className="flex gap-2 border-t border-border p-3">
+        <div className="flex gap-1.5 border-t border-border p-3 [&>button]:px-2">
           {onToggleDisabled && (
             <Button type="button" variant="outline" size="sm" className="flex-1" onClick={onToggleDisabled} aria-pressed={disabled}>
               <Power className="size-3.5" /> {disabled ? t("Aktifkan") : t("Nonaktifkan")}

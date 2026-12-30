@@ -24,7 +24,8 @@ async def match_contacts(
     """Kontak yang cocok filter (contact_ids pilihan, tags overlap, attributes contains). TANPA filter opt_in
     di sini — partisi opt_in dilakukan di service supaya opted_out tercatat skipped.
     """
-    stmt = select(Contact).where(Contact.tenant_id == tenant_id)
+    # Broadcasts are WhatsApp only: Instagram, Facebook and Telegram contacts have no number to send to.
+    stmt = select(Contact).where(Contact.tenant_id == tenant_id, Contact.phone.is_not(None))
     # Present but empty = nobody, never everybody.
     if "contact_ids" in (audience_filter or {}):
         stmt = stmt.where(Contact.id.in_([uuid.UUID(str(i)) for i in audience_filter["contact_ids"]]))

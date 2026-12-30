@@ -6,7 +6,7 @@ import { revalidatePath, updateTag as refreshCacheTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { createHash, randomBytes } from "node:crypto";
-import { and, arrayOverlaps, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { db } from "./db";
 import { broadcasts, channels, contacts, flows, passwordResetTokens, platformSettings, products, referrals, tags, tenants, users } from "./db/schema";
@@ -32,7 +32,7 @@ import { encryptCreds, decryptCreds } from "./channel-crypto";
 import { createWaTemplateOnMeta, listWaChannelCreds, uploadTemplateSample, type CreateWaTemplateInput } from "./wa-templates";
 import { getConversation } from "./queries";
 import { compileGraph, starterGraph, validateRuntimeNodes, type FlowGraph, type RuntimeNode } from "./flow-graph";
-import { applyFlowBroadcast, prepareFlowBroadcast, type FlowBroadcastInfo, type FlowBroadcastResult } from "./flow-broadcast";
+import { applyFlowBroadcast, audienceSize, prepareFlowBroadcast, type FlowBroadcastInfo, type FlowBroadcastResult } from "./flow-broadcast";
 import { accountFits, conflictMessage, findFlowConflicts, PICK_ACCOUNT, triggerInfo, withTriggerAccount, type FlowTriggerInfo } from "./flow-conflicts";
 import { ACTING_TENANT_COOKIE, COOKIE_MAX_AGE, IMPERSONATE_COOKIE, SESSION_COOKIE, signSession, authCookieOptions, authCookieDelete } from "./auth";
 import { normalizeBusinessHours, type BusinessHours } from "./business-hours";
@@ -841,16 +841,7 @@ export async function previewAudience(tags: string[]): Promise<number> {
   requireAbility(session, "broadcast.manage");
   if (!session.tenantId) return 0;
   try {
-    const conds = [
-      eq(contacts.tenantId, session.tenantId),
-      eq(contacts.optInStatus, "opted_in"),
-    ];
-    if (tags.length) conds.push(arrayOverlaps(contacts.tags, tags));
-    const r = await db
-      .select({ n: sql<number>`count(*)::int` })
-      .from(contacts)
-      .where(and(...conds));
-    return Number(r[0]?.n ?? 0);
+    return await audienceSize(db, session.tenantId, { tags });
   } catch {
     return 0;
   }
@@ -1322,10 +1313,8 @@ export async function flowBroadcastInfo(flowId: string, tags: string[]): Promise
   requireAbility(session, "flow.manage");
   const empty: FlowBroadcastInfo = { recipients: 0, pending: null, sent: null };
   if (!session.tenantId) return empty;
-  const conds = [eq(contacts.tenantId, session.tenantId), eq(contacts.optInStatus, "opted_in")];
-  if (tags.length) conds.push(arrayOverlaps(contacts.tags, tags));
-  const [count, rows] = await Promise.all([
-    db.select({ n: sql<number>`count(*)::int` }).from(contacts).where(and(...conds)),
+  const [recipients, rows] = await Promise.all([
+    audienceSize(db, session.tenantId, { tags }),
     db.query.broadcasts.findMany({
       where: and(eq(broadcasts.tenantId, session.tenantId), eq(broadcasts.flowId, flowId)),
       columns: { status: true, scheduledAt: true, stats: true, updatedAt: true },
@@ -1337,7 +1326,7 @@ export async function flowBroadcastInfo(flowId: string, tags: string[]): Promise
   const sent = rows.find((b) => b.status === "running" || b.status === "done");
   const stats = (sent?.stats ?? {}) as Record<string, number>;
   return {
-    recipients: Number(count[0]?.n ?? 0),
+    recipients,
     pending: pending ? { scheduledAt: pending.scheduledAt } : null,
     sent: sent ? { at: sent.updatedAt, sent: stats.sent ?? 0, total: stats.total ?? 0 } : null,
   };

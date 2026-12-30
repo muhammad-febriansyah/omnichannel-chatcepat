@@ -75,6 +75,7 @@ export function TemplateForm({
   const [uploading, setUploading] = useState(false);
   const [buttons, setButtons] = useState<Btn[]>([]);
   const [pending, start] = useTransition();
+  const sent = useRef(false); // a second click would show "already exists" on top of the success message
   const fileRef = useRef<HTMLInputElement>(null);
 
   // Jumlah placeholder {{n}} di body → minta contoh nilai (syarat review Meta).
@@ -140,6 +141,8 @@ export function TemplateForm({
     if (["IMAGE", "VIDEO", "DOCUMENT"].includes(headerFormat) && !headerHandle)
       return gooeyToast.error(t("Unggah contoh media header dulu"));
     if (buttons.some((b) => !b.text.trim())) return gooeyToast.error(t("Setiap tombol wajib punya teks"));
+    if (sent.current) return;
+    sent.current = true;
     const variables = placeholders.map((n) => vars[n].trim());
     start(async () => {
       try {
@@ -164,8 +167,9 @@ export function TemplateForm({
           ),
         });
         gooeyToast.success(t("Template disubmit ke Meta — status {s}. Tunggu approval.", { s: res.status }));
-        router.push("/templates");
+        start(() => router.push("/templates"));
       } catch (err) {
+        sent.current = false;
         gooeyToast.error(errorMessage(err) ?? t("Gagal membuat template"));
       }
     });

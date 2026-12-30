@@ -4,7 +4,7 @@ import { db } from "./db";
 import { aiAgentKnowledge, aiAgents, aiUnanswered, broadcastRecipients, broadcasts, contacts, knowledgeDocuments, knowledgeFaqs, products, promos } from "./db/schema";
 import type { RecipientRow } from "@/components/app/broadcast-recipients-table";
 import type { BroadcastRow } from "@/components/app/broadcasts-table";
-import type { BroadcastTemplates } from "./broadcast-flow";
+import { hasUnfillableVars, type BroadcastTemplates } from "./broadcast-flow";
 import { listWaTemplates } from "./wa-templates";
 import {
   businessFromEngine,
@@ -138,6 +138,7 @@ export async function loadBroadcastTemplates(tenantId: string): Promise<Broadcas
       headerText: r.headerText,
       footer: r.footer,
       buttons: r.buttons.map((b) => ({ type: b.type, text: b.text })),
+      unsupported: hasUnfillableVars(r),
     }));
     return { templates, waiting: all.filter((r) => r.status === "PENDING").map((r) => r.channelId), failed: errors.length > 0 };
   } catch {

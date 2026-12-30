@@ -173,16 +173,19 @@ async def test_broadcast_to_chosen_contacts_reports_real_delivery(service_db):
             Contact(tenant_id=tid, name="Budi", phone="628111111112", opt_in_status="opted_in"),
             Contact(tenant_id=tid, name="Cici", phone="628111111113", opt_in_status="unknown"),
             Contact(tenant_id=tid, name="Tidak dipilih", phone="628111111114", opt_in_status="opted_in"),
+            Contact(tenant_id=tid, name="Dari Instagram", external_id="ig-1", opt_in_status="opted_in", tags=["promo"]),
         ]
         session.add_all(people)
         await session.flush()
         chosen = [str(c.id) for c in people[:3]]
         campaign = Broadcast(tenant_id=tid, channel_id=cid, name="Pilihan", body_snapshot="Halo {{nama}}", audience_filter={"contact_ids": chosen})
         nobody = Broadcast(tenant_id=tid, channel_id=cid, name="Kosong", body_snapshot="Halo", audience_filter={"contact_ids": []})
-        session.add_all([campaign, nobody])
+        no_number = Broadcast(tenant_id=tid, channel_id=cid, name="Instagram", body_snapshot="Halo", audience_filter={"tags": ["promo"]})
+        session.add_all([campaign, nobody, no_number])
         await session.flush()
-        bid, empty_id, ani, budi = campaign.id, nobody.id, people[0].id, people[1].id
+        bid, empty_id, no_number_id, ani, budi = campaign.id, nobody.id, no_number.id, people[0].id, people[1].id
     assert (await broadcast.run_broadcast(empty_id, tid))["pending"] == 0
+    assert (await broadcast.run_broadcast(no_number_id, tid))["pending"] == 0  # WhatsApp cannot reach it
     assert (await broadcast.run_broadcast(bid, tid))["pending"] == 2  # not Cici (no consent), not the fourth
     await broadcast.dispatch(bid, throttle_s=0)
     assert "Halo Ani" in "".join(c.args[0] for c in sent.await_args_list)
