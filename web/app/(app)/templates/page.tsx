@@ -1,29 +1,13 @@
 import { errorMessage } from "@/lib/action-error";
-import { and, desc, eq } from "drizzle-orm";
 import { Plus, FileText, FileStack } from "lucide-react";
-import { db } from "@/lib/db";
-import { templates } from "@/lib/db/schema";
 import { requirePageAbility } from "@/lib/session";
 import { listWaTemplates, type WaTemplatesResult } from "@/lib/wa-templates";
 import { PageHeader } from "@/components/app/page-header";
-import { WaTemplatesTable, QuickRepliesTable } from "@/components/app/templates-tables";
+import { WaTemplatesTable } from "@/components/app/templates-tables";
 import { EmptyState } from "@/components/app/empty-state";
 import { ActionLink } from "@/components/app/action-link";
 import { Card, CardContent } from "@/components/ui/card";
 import { getT } from "@/lib/i18n/server";
-
-async function loadQuickReplies(tenantId: string | null) {
-  if (!tenantId) return [];
-  try {
-    return await db.query.templates.findMany({
-      where: and(eq(templates.tenantId, tenantId), eq(templates.kind, "quick_reply")),
-      orderBy: [desc(templates.createdAt)],
-      limit: 200,
-    });
-  } catch {
-    return [];
-  }
-}
 
 async function loadWaTemplates(tenantId: string | null): Promise<WaTemplatesResult> {
   if (!tenantId) return { templates: [], errors: [] };
@@ -36,12 +20,7 @@ async function loadWaTemplates(tenantId: string | null): Promise<WaTemplatesResu
 
 export default async function TemplatesPage() {
   const session = await requirePageAbility("broadcast.manage");
-  const [{ templates: waTemplates, errors: waErrors }, quickReplies] = await Promise.all([
-    loadWaTemplates(session.tenantId),
-    loadQuickReplies(session.tenantId),
-  ]);
-
-  const total = waTemplates.length + quickReplies.length;
+  const { templates: waTemplates, errors: waErrors } = await loadWaTemplates(session.tenantId);
   const t = await getT();
 
   return (
@@ -49,7 +28,7 @@ export default async function TemplatesPage() {
       <PageHeader
         icon={FileText}
         title={t("Template Pesan")}
-        description={t("{a} template WhatsApp · {b} balasan cepat", { a: waTemplates.length, b: quickReplies.length })}
+        description={t("{a} template WhatsApp. Pesan pertama dan broadcast WA Official wajib memakai template yang disetujui Meta.", { a: waTemplates.length })}
         actions={
           <ActionLink href="/templates/new">
             <Plus className="size-4" /> {t("Template Baru")}
@@ -59,11 +38,11 @@ export default async function TemplatesPage() {
 
       <Card>
         <CardContent className="pt-6">
-          {total === 0 && waErrors.length === 0 ? (
+          {waTemplates.length === 0 && waErrors.length === 0 ? (
             <EmptyState
               icon={FileStack}
               title={t("Belum ada template")}
-              description={t("Buat balasan cepat untuk membantu agen menjawab pelanggan.")}
+              description={t("Buat template, tunggu disetujui Meta, lalu pakai untuk broadcast.")}
               action={
                 <ActionLink href="/templates/new">
                   <Plus className="size-4" /> {t("Buat template pertama")}
@@ -98,14 +77,6 @@ export default async function TemplatesPage() {
                   }))}
                 />
               </section>
-
-              {/* Balasan cepat — lokal */}
-              {quickReplies.length > 0 && (
-                <section>
-                  <h2 className="mb-3 text-sm font-semibold text-foreground">{t("Balasan Cepat")}</h2>
-                  <QuickRepliesTable rows={quickReplies.map((q) => ({ id: q.id, name: q.name, body: q.body }))} />
-                </section>
-              )}
             </div>
           )}
         </CardContent>

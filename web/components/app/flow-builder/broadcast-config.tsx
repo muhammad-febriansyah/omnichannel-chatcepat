@@ -32,7 +32,7 @@ const hintCls = "mt-1.5 text-[11px] leading-snug text-muted-foreground";
 
 type ChannelOption = { id: string; name: string; type: string; autoReply?: boolean };
 
-function Field({ label, hint, required, children }: { label: string; hint?: string; required?: boolean; children: React.ReactNode }) {
+export function Field({ label, hint, required, children }: { label: string; hint?: string; required?: boolean; children: React.ReactNode }) {
   const t = useT();
   return (
     <div>
@@ -43,7 +43,7 @@ function Field({ label, hint, required, children }: { label: string; hint?: stri
   );
 }
 
-function Choice({ active, onClick, icon: Icon, title, desc }: { active: boolean; onClick: () => void; icon: typeof Zap; title: string; desc: string }) {
+export function Choice({ active, onClick, icon: Icon, title, desc }: { active: boolean; onClick: () => void; icon: typeof Zap; title: string; desc: string }) {
   return (
     <button
       type="button"
@@ -219,12 +219,15 @@ export function BroadcastMessageFields({
   channel,
   templates,
   waVars,
+  standalone = false,
 }: {
   d: NodeDataMap["broadcast_message"];
   set: (patch: Partial<NodeDataMap["broadcast_message"]>) => void;
   channel: ChannelOption | null;
   templates: BroadcastTemplateOpt[];
   waVars: { label: string; token: string }[];
+  /** Used in the broadcast form: no next steps to talk about. */
+  standalone?: boolean;
 }) {
   const t = useT();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -280,13 +283,13 @@ export function BroadcastMessageFields({
   if (!official) {
     return (
       <>
-        <Field required label="Isi pesan" hint="Gunakan {{nama}} untuk menyapa dengan nama kontak. Langkah berikutnya jalan saat kontak membalas.">
+        <Field required label="Isi pesan" hint={standalone ? "Gunakan {{nama}} untuk menyapa dengan nama kontak." : "Gunakan {{nama}} untuk menyapa dengan nama kontak. Langkah berikutnya jalan saat kontak membalas."}>
           <WaMessageEditor value={d.text} onChange={(text) => set({ text })} rows={6} placeholder="Tulis pesan broadcast…" variables={waVars} />
         </Field>
         <Field label="Gambar (opsional)" hint="Dikirim sebagai foto dengan pesan di atas sebagai caption.">
           {imageInput("mediaUrl", "https://…/promo.jpg")}
         </Field>
-        <SaveAsHint saveAs={d.saveAs} />
+        {!standalone && <SaveAsHint saveAs={d.saveAs} />}
       </>
     );
   }
@@ -385,7 +388,7 @@ export function BroadcastMessageFields({
         </div>
       )}
 
-      {d.buttons.length > 0 && (
+      {!standalone && d.buttons.length > 0 && (
         <div className="rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 text-xs leading-relaxed text-indigo-900 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-200">
           <div className="mb-1 flex items-center gap-1.5 font-semibold">
             <MousePointerClick className="size-3.5" /> <T>Tiap tombol punya cabang sendiri</T>
@@ -393,7 +396,7 @@ export function BroadcastMessageFields({
           <T>{"Sambungkan titik tombol di kanvas ke langkah berikutnya. Klik juga tercatat di laporan broadcast. Teks tombol tersimpan di {{tombol}}."}</T>
         </div>
       )}
-      <SaveAsHint saveAs={d.saveAs} />
+      {!standalone && <SaveAsHint saveAs={d.saveAs} />}
     </>
   );
 }

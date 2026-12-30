@@ -1,8 +1,11 @@
 import "server-only";
-import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "./db";
-import { aiAgentKnowledge, aiAgents, aiUnanswered, broadcastRecipients, broadcasts, knowledgeDocuments, knowledgeFaqs, products, promos } from "./db/schema";
+import { aiAgentKnowledge, aiAgents, aiUnanswered, broadcastRecipients, broadcasts, contacts, knowledgeDocuments, knowledgeFaqs, products, promos } from "./db/schema";
+import type { RecipientRow } from "@/components/app/broadcast-recipients-table";
 import type { BroadcastRow } from "@/components/app/broadcasts-table";
+import type { BroadcastTemplates } from "./broadcast-flow";
+import { listWaTemplates } from "./wa-templates";
 import {
   businessFromEngine,
   normalizeAiConfig,
@@ -120,8 +123,37 @@ export async function loadPromos(tenantId: string): Promise<PromoItem[]> {
   });
 }
 
+// Approved WA Official templates a broadcast can use (live from Meta).
+export async function loadBroadcastTemplates(tenantId: string): Promise<BroadcastTemplates> {
+  try {
+    const { templates: all, errors } = await listWaTemplates(tenantId);
+    const templates = all.filter((r) => r.status === "APPROVED").map((r) => ({
+      name: r.name,
+      body: r.body,
+      language: r.language,
+      channelId: r.channelId,
+      variableCount: r.variableCount,
+      headerFormat: r.headerFormat,
+      headerText: r.headerText,
+      footer: r.footer,
+      buttons: r.buttons.map((b) => ({ type: b.type, text: b.text })),
+    }));
+    return { templates, waiting: all.filter((r) => r.status === "PENDING").map((r) => r.channelId), failed: errors.length > 0 };
+  } catch {
+    return { templates: [], waiting: [], failed: true };
+  }
+}
+
+/** Being sent, or due and about to be picked up by the worker. */
+export function isSending(status: string, scheduledAt: string | null): boolean {
+  return status === "running" || (status === "scheduled" && !!scheduledAt && Date.parse(scheduledAt) <= Date.now() + 60_000);
+}
+
+// Rows listed on a broadcast's page; its totals always count everyone.
+export const MAX_RECIPIENT_ROWS = 1000;
+
 // Broadcast page: every broadcast (flow and older wizard ones),
-// newest first, with button-click totals from one grouped query.
+// newest first, with delivery and button-click totals from one grouped query.
 export async function loadBroadcastHistory(tenantId: string): Promise<BroadcastRow[]> {
   const rows = await db.query.broadcasts.findMany({
     where: eq(broadcasts.tenantId, tenantId),
@@ -131,20 +163,30 @@ export async function loadBroadcastHistory(tenantId: string): Promise<BroadcastR
     with: { channel: { columns: { name: true, type: true } }, flow: { columns: { id: true, name: true } } },
   });
   if (rows.length === 0) return [];
-  const clicks = await db
-    .select({ id: broadcastRecipients.broadcastId, n: sql<number>`count(*)::int` })
+  const n = (condition: string) => sql<number>`(count(*) filter (where ${sql.raw(condition)}))::int`;
+  const totals = await db
+    .select({
+      id: broadcastRecipients.broadcastId,
+      sent: n("status in ('sent','delivered')"),
+      failed: n("status = 'failed'"),
+      skipped: n("status = 'skipped_optout'"),
+      pending: n("status = 'pending'"),
+      clicks: n("clicked_button is not null"),
+    })
     .from(broadcastRecipients)
     .where(
       and(
         eq(broadcastRecipients.tenantId, tenantId),
         inArray(broadcastRecipients.broadcastId, rows.map((r) => r.id)),
-        isNotNull(broadcastRecipients.clickedButton),
       ),
     )
     .groupBy(broadcastRecipients.broadcastId);
-  const clickMap = new Map(clicks.map((c) => [c.id, Number(c.n)]));
+  const byId = new Map(totals.map((x) => [x.id, x]));
   return rows.map((b) => {
-    const stats = (b.stats ?? {}) as Record<string, number | string>;
+    const { id: _id, ...counts } = byId.get(b.id) ?? { id: b.id, sent: 0, failed: 0, skipped: 0, pending: 0, clicks: 0 };
+    void _id;
+    const error = (b.stats as { error?: unknown } | null)?.error;
+    const when = b.scheduledAt ?? b.createdAt;
     return {
       id: b.id,
       name: b.name,
@@ -153,14 +195,30 @@ export async function loadBroadcastHistory(tenantId: string): Promise<BroadcastR
       channelType: b.channel?.type ?? "",
       flowId: b.flow?.id ?? null,
       flowName: b.flow?.name ?? null,
-      when: b.scheduledAt ?? b.createdAt,
-      sent: Number(stats.sent ?? 0),
-      total: Number(stats.total ?? 0),
-      skipped: Number(stats.skipped_optout ?? 0),
-      clicks: clickMap.get(b.id) ?? 0,
-      error: typeof stats.error === "string" ? stats.error : null,
+      when,
+      ...counts,
+      error: typeof error === "string" ? error : null,
+      live: isSending(b.status, when),
     };
   });
+}
+
+// Who got a broadcast, failures first so they are seen without searching.
+export async function loadBroadcastRecipients(tenantId: string, broadcastId: string): Promise<RecipientRow[]> {
+  return db
+    .select({
+      id: broadcastRecipients.id,
+      name: contacts.name,
+      phone: contacts.phone,
+      status: broadcastRecipients.status,
+      error: broadcastRecipients.error,
+      at: broadcastRecipients.updatedAt,
+    })
+    .from(broadcastRecipients)
+    .innerJoin(contacts, eq(contacts.id, broadcastRecipients.contactId))
+    .where(and(eq(broadcastRecipients.tenantId, tenantId), eq(broadcastRecipients.broadcastId, broadcastId)))
+    .orderBy(sql`${broadcastRecipients.status} <> 'failed'`, asc(contacts.name), asc(broadcastRecipients.id))
+    .limit(MAX_RECIPIENT_ROWS);
 }
 
 export type FaqRow = { id: string; question: string; answer: string; isActive: boolean; updatedAt: string };

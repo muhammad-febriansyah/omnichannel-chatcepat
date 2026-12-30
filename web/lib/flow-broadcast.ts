@@ -58,24 +58,35 @@ export async function prepareFlowBroadcast(session: Session, nodes: RuntimeNode[
   const msg = nodes.find((n) => n.id === trigger.next);
   if (!msg || msg.type !== "broadcast_message") throw userError("Langkah pertama broadcast harus Pesan Broadcast");
 
+  const tags = (t.tags ?? []).map((x) => String(x).trim()).filter(Boolean);
+  const snapshot = await buildBroadcast(session.tenantId, channelId, msg, t.schedule_at ?? null, tags.length ? { tags } : {});
+  return { ...snapshot, flowNodeId: String(msg.id) };
+}
+
+// Account + message + send time → what the broadcasts row stores (flow or form).
+export async function buildBroadcast(
+  tenantId: string,
+  channelId: string,
+  msg: Record<string, unknown>, // runtime "broadcast_message" node fields
+  scheduleAt: string | null,
+  audienceFilter: Record<string, unknown>,
+): Promise<Omit<BroadcastSnapshot, "flowNodeId">> {
   const channel = await db.query.channels.findFirst({
-    where: and(eq(channels.id, channelId), eq(channels.tenantId, session.tenantId)),
+    where: and(eq(channels.id, channelId), eq(channels.tenantId, tenantId)),
     columns: { id: true, type: true, status: true },
   });
   if (!channel) throw userError("Akun WhatsApp pengirim tidak ditemukan");
   if (!["wa_official", "wa_unofficial"].includes(channel.type)) throw userError("Broadcast hanya untuk WhatsApp");
   if (channel.status !== "connected") throw userError("Akun WhatsApp pengirim belum terhubung");
 
-  const at = t.schedule_at ? new Date(t.schedule_at) : new Date();
+  const at = scheduleAt ? new Date(scheduleAt) : new Date();
   if (Number.isNaN(at.getTime())) throw userError("Jadwal broadcast tidak valid");
   if (at.getTime() < Date.now() - PAST_GRACE_MS) throw userError("Jadwal broadcast sudah lewat. Pilih waktu yang akan datang.");
 
-  const tags = (t.tags ?? []).map((x) => String(x).trim()).filter(Boolean);
   const base = {
     channelId,
     scheduledAt: (at.getTime() < Date.now() ? new Date() : at).toISOString(),
-    audienceFilter: tags.length ? { tags } : {},
-    flowNodeId: String(msg.id),
+    audienceFilter,
   };
 
   if (channel.type === "wa_unofficial") {
@@ -89,7 +100,7 @@ export async function prepareFlowBroadcast(session: Session, nodes: RuntimeNode[
   // WA Official: template must be APPROVED on this WABA; snapshot how it is filled.
   const tplIn = (msg.template ?? {}) as { name?: string; lang?: string; header_url?: string; params?: { source?: string; value?: string; fallback?: string }[] };
   if (!tplIn.name) throw userError("Pilih template WhatsApp di Pesan Broadcast");
-  const { templates: approved } = await listWaTemplates(session.tenantId, { status: "APPROVED", channelId });
+  const { templates: approved } = await listWaTemplates(tenantId, { status: "APPROVED", channelId });
   const tpl = approved.find((x) => x.name === tplIn.name && (!tplIn.lang || x.language === tplIn.lang));
   if (!tpl) throw userError(`Template ${tplIn.name} belum disetujui Meta atau bukan milik akun ini`);
   const params = Array.isArray(tplIn.params) ? tplIn.params : [];
@@ -115,7 +126,7 @@ export async function prepareFlowBroadcast(session: Session, nodes: RuntimeNode[
 }
 
 // Opt-in contacts the broadcast will reach (same filter the engine applies).
-async function audienceSize(tx: Tx, tenantId: string, filter: Record<string, unknown>): Promise<number> {
+export async function audienceSize(tx: Pick<Tx, "select">, tenantId: string, filter: Record<string, unknown>): Promise<number> {
   const tags = Array.isArray(filter.tags) ? filter.tags.map(String) : [];
   const conds = [eq(contacts.tenantId, tenantId), eq(contacts.optInStatus, "opted_in")];
   if (tags.length) conds.push(arrayOverlaps(contacts.tags, tags));

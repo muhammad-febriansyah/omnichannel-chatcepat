@@ -14,6 +14,7 @@ const ACTION_META: Record<string, { label: string; tone: string }> = {
   "plan.update": { label: "Ubah paket", tone: "#f59e0b" },
   "plan.delete": { label: "Hapus paket", tone: "#ef4444" },
   "platform.settings_update": { label: "Ubah pengaturan platform", tone: "#6366f1" },
+  "broadcast.numbers_consent": { label: "Nyatakan izin nomor broadcast", tone: "#8b5cf6" },
   "wa_request.create": { label: "Ajukan WhatsApp Official", tone: "#0ea5e9" },
   "wa_request.approve": { label: "Assign nomor WA Official", tone: "#10b981" },
   "wa_request.reject": { label: "Tolak pengajuan WA", tone: "#ef4444" },

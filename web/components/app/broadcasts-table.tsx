@@ -6,6 +6,7 @@ import { MousePointerClick, Workflow } from "lucide-react";
 import { DataTable } from "@/components/ui/data-table";
 import { StatusPill } from "@/components/app/status-pill";
 import { ChannelBadge } from "@/components/app/channel-icon";
+import { broadcastBadge } from "@/lib/broadcast-flow";
 import { cleanIDR, type ChannelType } from "@/lib/format";
 import { useMemo } from "react";
 import { useLang, useT } from "@/components/i18n-provider";
@@ -21,20 +22,13 @@ export interface BroadcastRow {
   flowName: string | null;
   when: string; // scheduled time, else created time
   sent: number;
-  total: number;
+  failed: number;
   skipped: number;
+  pending: number;
   clicks: number;
   error: string | null;
+  live: boolean; // being sent right now
 }
-
-const BROADCAST_STATUS: Record<string, { label: string; tone: "blue" | "amber" | "emerald" | "red" | "slate" }> = {
-  draft: { label: "Draf", tone: "slate" },
-  scheduled: { label: "Terjadwal", tone: "blue" },
-  running: { label: "Mengirim", tone: "amber" },
-  done: { label: "Selesai", tone: "emerald" },
-  failed: { label: "Gagal", tone: "red" },
-  cancelled: { label: "Dibatalkan", tone: "slate" },
-};
 
 const fmtWhen = (iso: string, lang: Lang) =>
   new Intl.DateTimeFormat(localeOf(lang), {
@@ -74,10 +68,10 @@ const buildColumns = (t: TFn, lang: Lang): ColumnDef<BroadcastRow>[] => [
     accessorKey: "status",
     header: t("Status"),
     cell: ({ row }) => {
-      const s = BROADCAST_STATUS[row.original.status];
+      const badge = broadcastBadge(row.original.status, row.original);
       return (
         <div>
-          <StatusPill tone={s?.tone ?? "slate"}>{t(s?.label ?? row.original.status)}</StatusPill>
+          <StatusPill tone={badge.tone}>{t(badge.label)}</StatusPill>
           {row.original.error && <p className="mt-1 max-w-[220px] truncate text-[11px] text-red-600" title={row.original.error}>{row.original.error}</p>}
         </div>
       );
@@ -94,7 +88,8 @@ const buildColumns = (t: TFn, lang: Lang): ColumnDef<BroadcastRow>[] => [
     header: t("Terkirim"),
     cell: ({ row }) => (
       <span className="tabular-nums text-muted-foreground">
-        <b className="text-foreground">{cleanIDR(row.original.sent)}</b> / {cleanIDR(row.original.total)}
+        <b className="text-foreground">{cleanIDR(row.original.sent)}</b> / {cleanIDR(row.original.sent + row.original.failed + row.original.pending)}
+        {row.original.failed > 0 && <span className="block text-[11px] font-medium text-red-600 dark:text-red-400">{t("{n} gagal", { n: cleanIDR(row.original.failed) })}</span>}
         {row.original.skipped > 0 && <span className="block text-[11px]">{t("{n} opt-out dilewati", { n: cleanIDR(row.original.skipped) })}</span>}
       </span>
     ),
@@ -106,6 +101,16 @@ const buildColumns = (t: TFn, lang: Lang): ColumnDef<BroadcastRow>[] => [
       <span className="inline-flex items-center gap-1 tabular-nums text-muted-foreground">
         <MousePointerClick className="size-3.5 text-indigo-500" /> {cleanIDR(row.original.clicks)}
       </span>
+    ),
+  },
+  {
+    id: "detail",
+    header: "",
+    enableSorting: false,
+    cell: ({ row }) => (
+      <Link href={`/broadcasts/${row.original.id}`} className="whitespace-nowrap font-medium text-brand-blue hover:underline">
+        {t("Lihat detail")}
+      </Link>
     ),
   },
 ];

@@ -143,8 +143,8 @@ export function FlowGuide() {
         <ol className="list-decimal space-y-2 pl-5">
           <li>
             {t("Buat flow dengan Pemicu Broadcast terjadwal, atau pakai template di")}{" "}
-            <Link href="/broadcasts/new" className="font-medium text-brand-blue hover:underline">
-              {t("Broadcast Baru")}
+            <Link href="/flows?tab=template&kat=broadcast" className="font-medium text-brand-blue hover:underline">
+              {t("Template → Broadcast")}
             </Link>
             .
           </li>
