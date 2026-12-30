@@ -634,6 +634,11 @@ test("broadcast schedule input is WIB", () => {
     ]),
     "Hai [Nama kontak], promo 20%",
   );
+  // Each variable is shown inside its own sentence, with the other parts already filled.
+  const params = [{ source: "contact_name", value: "", fallback: "" }, { source: "static", value: "", fallback: "" }];
+  assert.deepEqual(bf.variableContext("Hai {{1}},\n\nDiskon *{{2}}*. Kode {{3}}", 2, [...params, params[1]]), { before: "Hai [Nama kontak], Diskon ", after: ". Kode ___" });
+  assert.deepEqual(bf.variableContext(`${"kata ".repeat(20)}{{2}} ${"akhir ".repeat(20)}`, 2, params).after.at(-1), "…");
+  assert.deepEqual(bf.variableContext("Halo", 1, params), { before: "", after: "" });
 });
 
 test("comment reply nodes only make sense under a comment trigger", () => {

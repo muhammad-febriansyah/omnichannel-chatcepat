@@ -85,7 +85,7 @@ export function BroadcastForm({
       if (noTemplate) return t("Butuh template yang sudah disetujui Meta");
       if (!msg.template) return t("Pilih template WhatsApp");
       if (["IMAGE", "VIDEO", "DOCUMENT"].includes(msg.headerFormat) && !msg.headerUrl) return t("Isi media header template");
-      if (msg.params.some((p) => p.source === "static" && !p.value.trim())) return t("Isi semua variabel template");
+      if (msg.params.some((p) => p.source === "static" && !p.value.trim())) return t("Lengkapi bagian kosong di isi pesan");
     } else if (!msg.text.trim()) return t("Tulis isi pesan");
     if (mode === "pick") {
       if (typed.invalid.length) return t("Perbaiki nomor yang tidak valid");

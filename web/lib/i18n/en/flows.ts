@@ -548,7 +548,18 @@ Object.assign(flows, {
   "Buat template": "Create template",
   "Template {name} tidak ditemukan / belum disetujui.": "Template {name} not found / not approved.",
   "Media header": "Header media",
-  "Isi variabel": "Fill in variables",
+  "Lengkapi isi pesan": "Complete the message",
+  "Template ini punya bagian kosong. Yang diberi warna di tiap kalimat adalah bagian yang Anda isi.": "This template has blank parts. The highlighted bit in each sentence is the part you fill in.",
+  "Isi bagian ini": "Fill in this part",
+  "isi di sini": "fill in here",
+  "Kalau kontak tidak punya nama, pakai": "If the contact has no name, use",
+  "Kalau nomornya kosong, pakai": "If the number is empty, use",
+  "Jenis isian": "Type",
+  "Jenis isian {n}": "Type for part {n}",
+  "mis. {x}": "e.g. {x}",
+  "Nama penerima (otomatis)": "Recipient's name (automatic)",
+  "Nomor penerima (otomatis)": "Recipient's number (automatic)",
+  "Teks sama untuk semua": "Same text for everyone",
   "Tiap tombol punya cabang sendiri": "Each button has its own branch",
   "Sambungkan titik tombol di kanvas ke langkah berikutnya. Klik juga tercatat di laporan broadcast. Teks tombol tersimpan di {{tombol}}.": "Connect each button's dot on the canvas to the next step. Clicks are also recorded in the broadcast report. The button text is saved in {{tombol}}.",
   "Balasan kontak tersimpan di": "The contact's reply is saved in",
@@ -556,11 +567,6 @@ Object.assign(flows, {
 });
 
 Object.assign(flows, {
-  "Nama kontak": "Contact name",
-  "Nomor kontak": "Contact number",
-  "Teks tetap": "Fixed text",
-  "Nilai, mis. 19 November": "Value, e.g. November 19",
-  "Jika kosong pakai… (mis. Kak)": "If empty use… (e.g. Friend)",
 });
 
 Object.assign(flows, {

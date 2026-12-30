@@ -11,6 +11,7 @@ export type BroadcastTemplateOpt = {
   language: string;
   channelId: string;
   variableCount: number;
+  examples: string[];
   headerFormat: string;
   headerText: string;
   footer: string;
@@ -21,9 +22,9 @@ export type BroadcastTemplateOpt = {
 export type BroadcastTemplates = { templates: BroadcastTemplateOpt[]; waiting: string[]; failed: boolean };
 
 export const PARAM_SOURCE_LABEL: Record<TemplateParamSource, string> = {
-  contact_name: "Nama kontak",
-  contact_phone: "Nomor kontak",
-  static: "Teks tetap",
+  contact_name: "Nama penerima (otomatis)",
+  contact_phone: "Nomor penerima (otomatis)",
+  static: "Teks sama untuk semua",
 };
 
 export type BroadcastCounts = { sent: number; failed: number; skipped: number; pending: number };
@@ -85,4 +86,18 @@ export function previewTemplateBody(body: string, params: TemplateParam[]): stri
     if (p.source === "contact_phone") return "[Nomor kontak]";
     return p.value || m;
   });
+}
+
+/** The words around {{n}} in a template, so people can see which part of the message they are filling in. */
+export function variableContext(body: string, n: number, params: TemplateParam[]): { before: string; after: string } {
+  const flat = body.replace(/\*/g, "").replace(/\s+/g, " ").trim();
+  const hit = new RegExp(`\\{\\{\\s*${n}\\s*\\}\\}`).exec(flat);
+  if (!hit) return { before: "", after: "" };
+  const show = (part: string) => previewTemplateBody(part, params).replace(/\{\{\s*\d+\s*\}\}/g, "___");
+  const before = show(flat.slice(0, hit.index));
+  const after = show(flat.slice(hit.index + hit[0].length));
+  return {
+    before: before.length > 45 ? `…${before.slice(-45).replace(/^\S*\s/, "")}` : before,
+    after: after.length > 45 ? `${after.slice(0, 45).replace(/\s\S*$/, "")}…` : after,
+  };
 }

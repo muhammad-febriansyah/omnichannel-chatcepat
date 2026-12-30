@@ -19,6 +19,7 @@ import {
   formatWib,
   isoToWibInput,
   previewTemplateBody,
+  variableContext,
   wibInputToIso,
   type BroadcastTemplateOpt,
 } from "@/lib/broadcast-flow";
@@ -343,33 +344,48 @@ export function BroadcastMessageFields({
       {needsMedia && <Field required label="Media header">{imageInput("headerUrl", "https://…/poster.jpg")}</Field>}
 
       {d.params.length > 0 && (
-        <Field required label="Isi variabel">
+        <Field required label="Lengkapi isi pesan" hint="Template ini punya bagian kosong. Yang diberi warna di tiap kalimat adalah bagian yang Anda isi.">
           <div className="space-y-2">
-            {d.params.map((p, i) => (
-              <div key={p.id} className="space-y-1.5 rounded-lg border border-border bg-muted/30 p-2">
-                <div className="flex items-center gap-2">
-                  <span className="w-9 shrink-0 text-center font-mono text-xs font-semibold text-muted-foreground">{`{{${i + 1}}}`}</span>
-                  <SimpleSelect
-                    value={p.source}
-                    onChange={(v) => set({ params: d.params.map((x) => (x.id === p.id ? { ...x, source: v as TemplateParamSource } : x)) })}
-                    options={(Object.keys(PARAM_SOURCE_LABEL) as TemplateParamSource[]).map((k) => ({ value: k, label: t(PARAM_SOURCE_LABEL[k]) }))}
-                    className="h-9"
-                  />
+            {d.params.map((p, i) => {
+              const isText = p.source === "static";
+              const around = variableContext(tpl?.body ?? d.text, i + 1, d.params);
+              const patch = (v: Partial<typeof p>) => set({ params: d.params.map((x) => (x.id === p.id ? { ...x, ...v } : x)) });
+              const inputLabel = isText ? "Isi bagian ini" : p.source === "contact_name" ? "Kalau kontak tidak punya nama, pakai" : "Kalau nomornya kosong, pakai";
+              const example = tpl?.examples[i];
+              return (
+                <div key={p.id} className="space-y-2.5 rounded-xl border border-border p-3">
+                  <p className="break-words text-sm leading-relaxed text-muted-foreground">
+                    {around.before}
+                    <mark className="rounded bg-blue-100 px-1.5 py-0.5 font-medium text-brand-blue dark:bg-blue-500/20 dark:text-blue-200">
+                      {isText && !p.value ? t("isi di sini") : previewTemplateBody(`{{${i + 1}}}`, d.params)}
+                    </mark>
+                    {around.after}
+                  </p>
+                  <div className={cn("grid gap-2", standalone && "sm:grid-cols-2")}>
+                    <div>
+                      <span className={hintCls}><T>Jenis isian</T></span>
+                      <SimpleSelect
+                        value={p.source}
+                        onChange={(v) => patch({ source: v as TemplateParamSource })}
+                        ariaLabel={t("Jenis isian {n}", { n: i + 1 })}
+                        options={(Object.keys(PARAM_SOURCE_LABEL) as TemplateParamSource[]).map((k) => ({ value: k, label: t(PARAM_SOURCE_LABEL[k]) }))}
+                        className="mt-1 h-10"
+                      />
+                    </div>
+                    <div>
+                      <span className={hintCls}>{t(inputLabel)}</span>
+                      <Input
+                        value={isText ? p.value : p.fallback}
+                        onChange={(e) => patch(isText ? { value: e.target.value } : { fallback: e.target.value })}
+                        aria-label={`${t(inputLabel)} (${i + 1})`}
+                        placeholder={isText ? t("mis. {x}", { x: example || "19 November" }) : t("mis. {x}", { x: "Kak" })}
+                        className="mt-1 h-10 w-full text-sm"
+                      />
+                    </div>
+                  </div>
                 </div>
-                <Input
-                  value={p.source === "static" ? p.value : p.fallback}
-                  onChange={(e) =>
-                    set({
-                      params: d.params.map((x) =>
-                        x.id === p.id ? (p.source === "static" ? { ...x, value: e.target.value } : { ...x, fallback: e.target.value }) : x,
-                      ),
-                    })
-                  }
-                  placeholder={p.source === "static" ? "Nilai, mis. 19 November" : "Jika kosong pakai… (mis. Kak)"}
-                  className="h-9 w-full text-sm"
-                />
-              </div>
-            ))}
+              );
+            })}
           </div>
         </Field>
       )}

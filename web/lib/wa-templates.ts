@@ -25,6 +25,7 @@ export type WaTemplate = {
   category: string;
   body: string; // BODY component text
   variableCount: number; // number of {{n}} placeholders in the body
+  examples: string[]; // sample value per placeholder, as given at review time
   headerFormat: WaHeaderFormat;
   headerText: string; // TEXT header (may contain {{1}})
   headerExample: string; // sample media URL Meta stored at review time (if any)
@@ -42,7 +43,7 @@ type GraphComponent = {
   format?: string;
   text?: string;
   buttons?: GraphButton[];
-  example?: { header_handle?: string[]; header_url?: string[] };
+  example?: { header_handle?: string[]; header_url?: string[]; body_text?: string[][] };
 };
 type GraphTemplate = {
   id?: string;
@@ -99,7 +100,8 @@ async function fetchChannelTemplates(ch: WaChannelCreds): Promise<WaTemplate[]> 
     const j = (await res.json()) as { data?: GraphTemplate[]; paging?: { next?: string } };
     for (const t of j.data ?? []) {
       const comps = t.components ?? [];
-      const body = comps.find((c) => c.type === "BODY")?.text ?? "";
+      const bodyComp = comps.find((c) => c.type === "BODY");
+      const body = bodyComp?.text ?? "";
       const header = comps.find((c) => c.type === "HEADER");
       const buttons: WaTemplateButton[] = (comps.find((c) => c.type === "BUTTONS")?.buttons ?? []).map((b) =>
         b.type === "URL"
@@ -117,6 +119,7 @@ async function fetchChannelTemplates(ch: WaChannelCreds): Promise<WaTemplate[]> 
         category: t.category ?? "",
         body,
         variableCount: countVariables(body),
+        examples: bodyComp?.example?.body_text?.[0] ?? [],
         headerFormat: ((header?.format ?? "NONE").toUpperCase() as WaHeaderFormat) || "NONE",
         headerText: header?.format === "TEXT" ? (header.text ?? "") : "",
         headerExample: header?.example?.header_handle?.[0] ?? header?.example?.header_url?.[0] ?? "",

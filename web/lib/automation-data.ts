@@ -133,6 +133,7 @@ export async function loadBroadcastTemplates(tenantId: string): Promise<Broadcas
       language: r.language,
       channelId: r.channelId,
       variableCount: r.variableCount,
+      examples: r.examples,
       headerFormat: r.headerFormat,
       headerText: r.headerText,
       footer: r.footer,

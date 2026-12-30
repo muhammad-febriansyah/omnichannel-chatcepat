@@ -61,7 +61,7 @@ export const broadcasts: Record<string, string> = {
   "Pilih akun WhatsApp pengirim": "Choose the sending WhatsApp account",
   "Pilih template WhatsApp": "Choose a WhatsApp template",
   "Isi media header template": "Add the template's header media",
-  "Isi semua variabel template": "Fill in all template variables",
+  "Lengkapi bagian kosong di isi pesan": "Complete the blank parts of the message",
   "Tulis isi pesan": "Write the message",
   "Perbaiki nomor yang tidak valid": "Fix the invalid numbers",
   "Maksimal {n} nomor yang diketik per broadcast": "At most {n} typed numbers per broadcast",
