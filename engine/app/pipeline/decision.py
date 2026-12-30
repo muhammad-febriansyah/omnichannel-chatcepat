@@ -1,6 +1,7 @@
 """DECIDE — pilih balasan (node 'Cocokkan balasan'). Fallback chain docs/prd/06.
 
 Urutan (berhenti di yang pertama menjawab), hanya saat handler != agent:
+  0. STOP/BERHENTI — akhiri flow yang sedang berjalan, balas konfirmasi berhenti.
   1. FLOW (state lanjut / trigger tombol/keyword/welcome/cadangan) — pipeline.flow_engine.
      AI menjawab lewat node "AI Agent" di dalam flow (mis. flow Cadangan → AI).
   2. FALLBACK — per channel (channels.fallback_action): 'ai' = asisten AI channel
@@ -15,8 +16,8 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..config import DEFAULT_FALLBACK_MESSAGE
-from ..repositories import messages
+from ..config import DEFAULT_FALLBACK_MESSAGE, OPT_OUT_KEYWORDS, OPT_OUT_REPLY
+from ..repositories import messages, states
 from ..contracts.events import InboundMessage
 from ..ai import agent as ai
 from ..models import Channel, Contact, Conversation
@@ -28,7 +29,7 @@ FALLBACK_REPEAT_HOURS = 12
 # An agent who took over and then went quiet this long hands the chat back to the bot.
 BOT_RESUME_HOURS = 3
 
-__all__ = ["Decision", "Reply", "text_reply", "decide"]
+__all__ = ["Decision", "Reply", "text_reply", "decide", "is_opt_out"]
 
 
 @dataclass
@@ -36,6 +37,10 @@ class Decision:
     replies: list[Reply] = field(default_factory=list)
     handoff: bool = False  # eskalasi ke agen (set handler=agent)
     stop: bool = False  # agen sudah pegang → bot diam
+
+
+def is_opt_out(body: str | None) -> bool:
+    return (body or "").strip().lower() in OPT_OUT_KEYWORDS
 
 
 async def decide(
@@ -68,6 +73,11 @@ async def decide(
         if outcome is None:
             return Decision(stop=True)
         return Decision(replies=outcome.replies, handoff=outcome.handoff)
+
+    # "stop" is never an answer to a flow question: end the flow instead of resuming it.
+    if is_opt_out(inbound.body):
+        await states.delete(session, conv.id)
+        return Decision(replies=[text_reply(OPT_OUT_REPLY)])
 
     # 1. Flow (state lanjut atau trigger baru). AI lives inside flows as the
     #    "AI Agent" node — a "Cadangan" flow with AI replaces the old AI Default.

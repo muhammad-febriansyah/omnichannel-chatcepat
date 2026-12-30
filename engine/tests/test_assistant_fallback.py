@@ -167,6 +167,25 @@ def test_bot_resumes_after_agent_goes_quiet(monkeypatch):
     assert conv.handler == "agent" and d.stop
 
 
+def test_stop_ends_the_flow_instead_of_answering_it(monkeypatch):
+    """"stop" to a flow question must not continue the flow (it was saved as a demo lead
+    and handed to an agent, which silenced the bot)."""
+    ended = []
+
+    async def flow_must_not_run(*args, **kwargs):
+        raise AssertionError("flow resumed")
+
+    async def delete(session, conv_id):
+        ended.append(conv_id)
+
+    monkeypatch.setattr(decision.flow_engine, "run", flow_must_not_run)
+    monkeypatch.setattr(decision.states, "delete", delete)
+    conv = SimpleNamespace(handler="bot", id=uuid.uuid4())
+    d = asyncio.run(decision.decide(None, conv, _channel(), None, SimpleNamespace(comment=None, body=" STOP ")))
+    assert [r.text for r in d.replies] == [decision.OPT_OUT_REPLY]
+    assert not d.handoff and conv.handler == "bot" and ended == [conv.id]
+
+
 def test_backlog_messages_are_not_auto_answered():
     """Offline backlog after a reconnect (hours old) stays in the inbox, unanswered."""
     from datetime import datetime, timedelta, timezone
