@@ -189,6 +189,9 @@ export default async function ChannelsPage() {
                           {t("Channel")}{" "}
                           <span className="font-semibold">{c.name}</span>{" "}
                           {t("akan diputus. Pesan masuk berhenti dan kredensial dihapus. Hubungkan ulang untuk mengaktifkan lagi.")}
+                          <span className="mt-2 block font-semibold text-danger">
+                            {t("Semua riwayat chat, broadcast, dan postingan channel ini di dashboard ikut terhapus permanen dan tidak kembali walau dihubungkan ulang.")}
+                          </span>
                         </>
                       }
                       successMessage={t("Channel diputus")}

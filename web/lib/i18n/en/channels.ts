@@ -17,6 +17,8 @@ export const channels: Record<string, string> = {
   "Hubungkan ulang": "Reconnect",
   "Ubah nama": "Rename",
   "Putuskan channel?": "Disconnect channel?",
+  "Semua riwayat chat, broadcast, dan postingan channel ini di dashboard ikut terhapus permanen dan tidak kembali walau dihubungkan ulang.":
+    "All of this channel's chat history, broadcasts, and posts in the dashboard are permanently deleted too, and reconnecting won't bring them back.",
   "akan diputus. Pesan masuk berhenti dan kredensial dihapus. Hubungkan ulang untuk mengaktifkan lagi.":
     "will be disconnected. Incoming messages stop and credentials are deleted. Reconnect to activate it again.",
   "Channel diputus": "Channel disconnected",
