@@ -45,8 +45,25 @@ function rememberRef(req: NextRequest, res: NextResponse): NextResponse {
   return res;
 }
 
+// chatcepat.id and www.chatcepat.id both reach this app, but the session cookie belongs to one
+// host. Facebook login and payments always return to APP_BASE_URL, so someone signed in on the
+// other host would land on /login. Only page loads move; webhooks and form posts stay put.
+function canonicalUrl(req: NextRequest): URL | null {
+  const base = process.env.APP_BASE_URL;
+  const host = req.headers.get("host");
+  if (!base || !host || (req.method !== "GET" && req.method !== "HEAD")) return null;
+  const url = new URL(base);
+  if (host === url.host || host.replace(/^www\./, "") !== url.host.replace(/^www\./, "")) return null;
+  // Set the parts one by one: parsed as a whole, a path like //evil.com would become the host.
+  url.pathname = req.nextUrl.pathname;
+  url.search = req.nextUrl.search;
+  return url;
+}
+
 // Gate admin panel: wajib login + cek ability per halaman.
 export async function middleware(req: NextRequest) {
+  const home = canonicalUrl(req);
+  if (home) return NextResponse.redirect(home);
   return rememberRef(req, await gate(req));
 }
 
