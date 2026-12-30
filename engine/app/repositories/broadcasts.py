@@ -21,10 +21,13 @@ async def get(session: AsyncSession, broadcast_id: uuid.UUID, *, lock: bool = Fa
 async def match_contacts(
     session: AsyncSession, tenant_id: uuid.UUID, audience_filter: dict
 ) -> list[Contact]:
-    """Kontak yang cocok filter (tags overlap, attributes contains). TANPA filter opt_in
+    """Kontak yang cocok filter (contact_ids pilihan, tags overlap, attributes contains). TANPA filter opt_in
     di sini — partisi opt_in dilakukan di service supaya opted_out tercatat skipped.
     """
     stmt = select(Contact).where(Contact.tenant_id == tenant_id)
+    # Present but empty = nobody, never everybody.
+    if "contact_ids" in (audience_filter or {}):
+        stmt = stmt.where(Contact.id.in_([uuid.UUID(str(i)) for i in audience_filter["contact_ids"]]))
     tags = (audience_filter or {}).get("tags")
     if tags:
         stmt = stmt.where(Contact.tags.overlap(tags))
@@ -139,6 +142,24 @@ async def due_scheduled(session: AsyncSession, now, limit: int = 20) -> list[Bro
         .limit(limit)
     )
     return list(res)
+
+
+async def record_delivery(
+    session: AsyncSession, idempotency_key: str | None, status: str, error: str | None
+) -> None:
+    """Delivery result of a broadcast message → its recipient (key bcast:<broadcast>:<contact>)."""
+    parts = (idempotency_key or "").split(":")
+    if len(parts) != 3 or parts[0] != "bcast" or status not in ("delivered", "read", "failed"):
+        return
+    stmt = update(BroadcastRecipient).where(
+        BroadcastRecipient.broadcast_id == uuid.UUID(parts[1]),
+        BroadcastRecipient.contact_id == uuid.UUID(parts[2]),
+    )
+    if status == "failed":
+        stmt = stmt.values(status="failed", error=(error or "")[:500] or None)
+    else:
+        stmt = stmt.where(BroadcastRecipient.status == "sent").values(status="delivered")
+    await session.execute(stmt)
 
 
 async def mark_failed(session: AsyncSession, broadcast_id: uuid.UUID, error: str) -> None:

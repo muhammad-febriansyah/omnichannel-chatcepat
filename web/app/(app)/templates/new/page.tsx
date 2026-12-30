@@ -21,5 +21,5 @@ export default async function NewTemplatePage() {
       /* kosong */
     }
   }
-  return <TemplateForm mode="create" waChannels={waChannels} />;
+  return <TemplateForm waChannels={waChannels} />;
 }

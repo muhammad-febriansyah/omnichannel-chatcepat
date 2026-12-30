@@ -9,27 +9,14 @@ import { cleanIDR, CHANNEL_META, type ChannelType } from "@/lib/format";
 import { ActionLink } from "@/components/app/action-link";
 import { StatusPill } from "@/components/app/status-pill";
 import { SectionCard } from "@/components/app/section-card";
+import { BroadcastRecipientsTable } from "@/components/app/broadcast-recipients-table";
+import { CancelBroadcastButton } from "@/components/app/cancel-broadcast-button";
+import { PostRefresher } from "@/components/app/posting/post-tools";
+import { isSending, loadBroadcastRecipients } from "@/lib/automation-data";
+import { broadcastBadge } from "@/lib/broadcast-flow";
 import { BroadcastClicksTable } from "@/components/app/broadcast-clicks-table";
 import { getLang } from "@/lib/i18n/server";
 import { localeOf, makeT } from "@/lib/i18n/core";
-
-const STATUS_TONE: Record<string, "blue" | "amber" | "emerald" | "red" | "slate"> = {
-  draft: "slate",
-  scheduled: "blue",
-  running: "amber",
-  done: "emerald",
-  failed: "red",
-  cancelled: "slate",
-};
-
-const STATUS_LABEL: Record<string, string> = {
-  draft: "Draf",
-  scheduled: "Terjadwal",
-  running: "Berjalan",
-  done: "Selesai",
-  failed: "Gagal",
-  cancelled: "Dibatalkan",
-};
 
 function fmtDateTime(iso: string | null, locale = "id-ID") {
   if (!iso) return "—";
@@ -87,8 +74,9 @@ async function buttonClicks(tenantId: string, broadcastId: string) {
 
 export default async function BroadcastDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const session = await requirePageAbility("broadcast.manage");
-  await requirePageFeature(session, "/flows", "broadcast");
+  await requirePageFeature(session, "/broadcasts", "broadcast");
   const lang = await getLang();
   const t = makeT(lang);
   const loc = localeOf(lang);
@@ -99,12 +87,13 @@ export default async function BroadcastDetailPage({ params }: { params: Promise<
   });
   if (!b) notFound();
 
-  const [channel, counts, clicks, flow] = await Promise.all([
+  const [channel, counts, clicks, recipients, flow] = await Promise.all([
     db.query.channels.findFirst({
       where: and(eq(channels.id, b.channelId), eq(channels.tenantId, session.tenantId)),
     }),
     recipientCounts(session.tenantId, id),
     buttonClicks(session.tenantId, id),
+    loadBroadcastRecipients(session.tenantId, id),
     b.flowId
       ? db.query.flows.findFirst({ where: and(eq(flows.id, b.flowId), eq(flows.tenantId, session.tenantId)), columns: { id: true, name: true } })
       : Promise.resolve(undefined),
@@ -124,6 +113,7 @@ export default async function BroadcastDetailPage({ params }: { params: Promise<
   const skipped = counts.skipped_optout ?? 0;
   const pending = counts.pending ?? 0;
   const total = sent + failed + skipped + pending;
+  const badge = broadcastBadge(b.status, { sent, failed, skipped, pending });
   const chMeta = channel ? CHANNEL_META[channel.type as ChannelType] : null;
 
   const cards = [
@@ -137,6 +127,7 @@ export default async function BroadcastDetailPage({ params }: { params: Promise<
 
   return (
     <div className="p-6">
+      {isSending(b.status, b.scheduledAt) && <PostRefresher />}
       <ActionLink href="/broadcasts" variant="ghost" size="sm" className="mb-4 -ml-4 text-muted-foreground">
         <ArrowLeft className="size-4" /> {t("Kembali ke Riwayat Broadcast")}
       </ActionLink>
@@ -145,9 +136,7 @@ export default async function BroadcastDetailPage({ params }: { params: Promise<
         <div>
           <div className="flex items-center gap-2.5">
             <h1 className="text-2xl font-bold tracking-tight">{b.name}</h1>
-            <StatusPill tone={STATUS_TONE[b.status] ?? "slate"}>
-              {t(STATUS_LABEL[b.status] ?? b.status)}
-            </StatusPill>
+            <StatusPill tone={badge.tone}>{t(badge.label)}</StatusPill>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             {chMeta ? `${chMeta.label} · ` : ""}
@@ -159,6 +148,7 @@ export default async function BroadcastDetailPage({ params }: { params: Promise<
             </p>
           )}
         </div>
+        {b.status === "scheduled" && !b.flowId && <CancelBroadcastButton id={b.id} />}
         {flow && (
           <ActionLink href={`/flows/${flow.id}`} variant="outline">
             <Workflow className="size-4" /> {t("Buka flow")} {flow.name}
@@ -240,6 +230,16 @@ export default async function BroadcastDetailPage({ params }: { params: Promise<
             <Tag className="mt-0.5 size-3.5 shrink-0" />
             {t("Mau follow-up yang klik tombol tertentu? Tambahkan langkah Beri Tag di flow tombol itu, lalu broadcast ke tag tersebut.")}
           </p>
+        </SectionCard>
+      )}
+
+      {total > 0 && (
+        <SectionCard
+          className="mt-6"
+          title={t("Penerima")}
+          description={total > recipients.length ? t("Menampilkan {n} dari {total} penerima, yang gagal lebih dulu.", { n: cleanIDR(recipients.length), total: cleanIDR(total) }) : undefined}
+        >
+          <BroadcastRecipientsTable rows={recipients} />
         </SectionCard>
       )}
 

@@ -9,7 +9,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, arrayOverlaps, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { db } from "./db";
-import { broadcasts, channels, contacts, flows, passwordResetTokens, platformSettings, products, referrals, tags, templates, tenants, users } from "./db/schema";
+import { broadcasts, channels, contacts, flows, passwordResetTokens, platformSettings, products, referrals, tags, tenants, users } from "./db/schema";
 import { REF_COOKIE, ReferralCodeError, resolveReferralCode } from "./referral";
 import { waUnofficialEnabled } from "./channel-policy";
 import { requireAbility, type Role } from "./rbac";
@@ -1758,55 +1758,7 @@ export async function deleteTag(id: string) {
   revalidatePath("/tags");
 }
 
-// --- Template Pesan (08): WA HSM + balasan cepat ---
-type TemplateInput = {
-  name: string;
-  kind: "hsm" | "quick_reply";
-  category?: string;
-  language?: string;
-  body: string;
-};
-
-function normalizeTemplate(input: TemplateInput) {
-  const name = input.name.trim();
-  const body = input.body.trim();
-  if (!name) throw userError("Nama template wajib diisi");
-  if (!body) throw userError("Isi template wajib diisi");
-  const isHsm = input.kind === "hsm";
-  return {
-    name,
-    body,
-    kind: input.kind,
-    // HSM perlu approval Meta → draft; balasan cepat langsung aktif.
-    status: (isHsm ? "draft" : "approved") as "draft" | "approved",
-    category: isHsm ? input.category?.trim() || null : null,
-    language: isHsm ? input.language?.trim() || null : null,
-  };
-}
-
-export async function createTemplate(input: TemplateInput) {
-  const session = await requireSession();
-  requireAbility(session, "broadcast.manage");
-  if (!session.tenantId) throw userError("Tenant tidak ditemukan");
-  const v = normalizeTemplate(input);
-  await db.insert(templates).values({ tenantId: session.tenantId, ...v });
-  revalidatePath("/templates");
-  redirect("/templates");
-}
-
-export async function updateTemplate(id: string, input: TemplateInput) {
-  const session = await requireSession();
-  requireAbility(session, "broadcast.manage");
-  if (!session.tenantId) throw userError("Tenant tidak ditemukan");
-  const v = normalizeTemplate(input);
-  await db
-    .update(templates)
-    .set({ ...v, updatedAt: new Date().toISOString() })
-    .where(and(eq(templates.id, id), eq(templates.tenantId, session.tenantId)));
-  revalidatePath("/templates");
-  redirect("/templates");
-}
-
+// --- Template Pesan (08) ---
 // Buat template WhatsApp (HSM) langsung di WABA channel terpilih lewat Graph API.
 // Meta = sumber kebenaran (status review), bukan tabel lokal.
 export async function createWaTemplate(input: CreateWaTemplateInput): Promise<{ status: string }> {
@@ -1862,16 +1814,6 @@ export async function uploadBroadcastMedia(form: FormData): Promise<{ url: strin
   const rel = await saveImage(file, `broadcast/${session.tenantId}`);
   const base = (process.env.APP_BASE_URL || "").replace(/\/+$/, "");
   return { url: `${base}${rel}` };
-}
-
-export async function deleteTemplate(id: string) {
-  const session = await requireSession();
-  requireAbility(session, "broadcast.manage");
-  if (!session.tenantId) throw userError("Tenant tidak ditemukan");
-  await db
-    .delete(templates)
-    .where(and(eq(templates.id, id), eq(templates.tenantId, session.tenantId)));
-  revalidatePath("/templates");
 }
 
 // --- Produk (katalog) — RBAC product.manage. Foto = URL hasil upload (/api/products/upload).

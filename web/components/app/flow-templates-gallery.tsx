@@ -171,17 +171,6 @@ export function FlowTemplatesGallery({ category: initialCategory, allowedNodes =
   );
 }
 
-/** Only the broadcast starters, for the Broadcast page. */
-export function BroadcastTemplates({ allowedNodes }: { allowedNodes: string[] | null }) {
-  return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-      {FLOW_TEMPLATES.filter((t) => t.category === "broadcast").map((t) => (
-        <TemplateCard key={t.id} t={t} allowedNodes={allowedNodes} />
-      ))}
-    </div>
-  );
-}
-
 function TemplateCard({ t, allowedNodes }: { t: FlowTemplate; allowedNodes: string[] | null }) {
   const style = CATEGORY_STYLE[t.category];
   const missing = [...new Set(t.build().nodes.map((n) => n.type).filter((k) => !nodeAllowed(allowedNodes, k)))];

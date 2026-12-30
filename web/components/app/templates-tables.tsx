@@ -2,10 +2,7 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "@/components/ui/data-table";
-import { DeleteButton } from "@/components/app/delete-button";
-import { EditButton } from "@/components/app/action-button";
 import { StatusPill, type PillTone } from "@/components/app/status-pill";
-import { deleteTemplate } from "@/lib/actions";
 import { useMemo, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
@@ -33,13 +30,6 @@ export interface WaTemplateRow {
   footer: string;
 }
 
-export interface QuickReplyRow {
-  id: string;
-  name: string;
-  body: string;
-}
-
-// Meta review status → display.
 const WA_STATUS_TONE: Record<string, PillTone> = {
   APPROVED: "emerald",
   PENDING: "amber",
@@ -103,39 +93,6 @@ const buildWaColumns = (t: TFn): ColumnDef<WaTemplateRow>[] => [
   },
 ];
 
-const buildQuickColumns = (t: TFn): ColumnDef<QuickReplyRow>[] => [
-  {
-    accessorKey: "name",
-    header: t("Nama"),
-    cell: ({ row }) => <span className="font-medium text-foreground">{row.original.name}</span>,
-  },
-  {
-    accessorKey: "body",
-    header: t("Isi"),
-    cell: ({ row }) => <span className="line-clamp-1 max-w-[520px] text-muted-foreground">{row.original.body}</span>,
-  },
-  {
-    id: "actions",
-    header: () => <span className="sr-only">{t("Aksi")}</span>,
-    enableSorting: false,
-    cell: ({ row }) => (
-      <div className="flex items-center justify-end gap-1.5">
-        <EditButton href={`/templates/${row.original.id}/edit`} />
-        <DeleteButton
-          onConfirm={() => deleteTemplate(row.original.id)}
-          title={t("Hapus template?")}
-          description={
-            <>
-              {t("Template")} <span className="font-semibold text-foreground">{row.original.name}</span> {t("akan dihapus permanen.")}
-            </>
-          }
-          successMessage={t("Template dihapus")}
-        />
-      </div>
-    ),
-  },
-];
-
 export function WaTemplatesTable({ rows }: { rows: WaTemplateRow[] }) {
   const t = useT();
   const router = useRouter();
@@ -151,13 +108,7 @@ export function WaTemplatesTable({ rows }: { rows: WaTemplateRow[] }) {
           <RefreshCw className={cn(refreshing && "animate-spin")} /> {t(refreshing ? "Mengecek…" : "Refresh status")}
         </Button>
       }
-      emptyMessage={t("Belum ada template WhatsApp. Buat lewat “Template Baru” → Template WhatsApp.")}
+      emptyMessage={t("Belum ada template WhatsApp. Buat lewat “Template Baru”.")}
     />
   );
-}
-
-export function QuickRepliesTable({ rows }: { rows: QuickReplyRow[] }) {
-  const t = useT();
-  const quickColumns = useMemo(() => buildQuickColumns(t), [t]);
-  return <DataTable columns={quickColumns} data={rows} searchPlaceholder={t("Cari balasan cepat…")} emptyMessage={t("Belum ada balasan cepat.")} />;
 }

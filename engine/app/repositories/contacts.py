@@ -31,7 +31,12 @@ async def get_or_create(
     if external_id:
         contact = await session.scalar(stmt.where(Contact.external_id == external_id))
     if contact is None and phone:
-        contact = await session.scalar(stmt.where(Contact.phone == phone))
+        # WhatsApp Official sends "+62…", the app and QR numbers use "62…": same person.
+        # Without this a STOP lands on a second contact and the first keeps getting broadcasts.
+        bare = phone.removeprefix("+")
+        contact = await session.scalar(
+            stmt.where(Contact.phone.in_([bare, f"+{bare}"])).order_by(Contact.phone != phone).limit(1)
+        )
 
     if contact is not None:
         if name and not contact.name:

@@ -226,9 +226,9 @@ def _media_url(b: Broadcast) -> str | None:
 
 
 def personal_body(b: Broadcast, contact: Contact) -> str:
-    """Text broadcast with {{nama}} filled per recipient (flow broadcasts)."""
+    """Text broadcast with {{nama}} filled per recipient."""
     body = b.body_snapshot or ""
-    if not b.flow_id or b.template_id:
+    if b.template_id:
         return body
     return render(body, {"nama": (contact.name or "").strip() or "Kak"})
 

@@ -1270,3 +1270,66 @@ test("the apex and www hosts share one address, so Facebook login returns to a s
     else process.env.APP_BASE_URL = keep;
   }
 });
+
+test("broadcast form: typed numbers need consent, a STOP always wins, and only chosen people are addressed", async () => {
+  const { parsePhones } = loadTS("lib/phone.ts");
+  assert.deepEqual(parsePhones("0812-3456-7890\n+62 812 3456 7890, 08129\nabc"), { phones: ["6281234567890"], invalid: ["08129", "abc"] });
+
+  const channelId = randomUUID();
+  const contactId = randomUUID();
+  let rows; // answers to the contact lookups, in order
+  let writes;
+  const tx = {
+    select: () => ({ from: () => ({ where: async () => rows.shift() }) }),
+    update: () => ({ set: (v) => ({ where: async () => writes.push(["update", v]) }) }),
+    insert: () => ({
+      values: (v) => {
+        writes.push(["insert", v]);
+        return { onConflictDoNothing: async () => {}, returning: async () => [{ id: "b1" }] };
+      },
+    }),
+  };
+  const { createBroadcast } = loadTS("lib/broadcast-actions.ts", {
+    "next/cache": { revalidatePath: () => {} },
+    "./audit": { writeAudit: async (_s, e) => writes.push(["audit", e.metadata.numbers]) },
+    "./db": { db: { transaction: (fn) => fn(tx) } },
+    "./entitlements": { assertBroadcastQuota: async (_s, n) => writes.push(["quota", n]), requireFeature: async () => {} },
+    "./flow-broadcast": { audienceSize: async () => 0, buildBroadcast: async (_t, channel, _m, at, audienceFilter) => ({ channelId: channel, templateId: "promo", scheduledAt: at, audienceFilter }) },
+    "./session": { requireSession: async () => ({ id: "u", role: "client", tenantId: "t1" }) },
+  });
+  const send = (audience, answers) => {
+    rows = answers;
+    writes = [];
+    return createBroadcast({ name: "Promo", channelId, text: "", mediaUrl: "", template: null, scheduleAt: null, audience });
+  };
+  const pick = (over) => ({ mode: "pick", contactIds: [], numbers: "", consent: false, ...over });
+  const number = "6281234567890";
+
+  await assert.rejects(send(pick({ numbers: number }), [[]]), /sudah setuju/);
+  assert.deepEqual(writes, []);
+  const stopped = [{ id: "c1", phone: `+${number}`, status: "opted_out" }];
+  await assert.rejects(send(pick({ numbers: number, consent: true }), [stopped]), /minta berhenti/);
+  assert.deepEqual(writes, []);
+
+  const { id } = await send(pick({ contactIds: [contactId], numbers: number, consent: true }), [[{ id: contactId }], [], [{ id: "new", phone: `+${number}`, status: "opted_in" }]]);
+  assert.equal(id, "b1");
+  assert.equal(writes[0][1][0].phone, `+${number}`, "saved the way WhatsApp Official reports it");
+  assert.deepEqual(writes[1], ["quota", 2]);
+  assert.deepEqual([writes[2][1].status, writes[2][1].audienceFilter], ["scheduled", { contact_ids: [contactId, "new"] }]);
+  assert.deepEqual(writes[3], ["audit", [number]]);
+
+  // Nobody left (contact deleted or opted out since): never falls back to everyone.
+  await assert.rejects(send(pick({ contactIds: [contactId] }), [[]]), /Pilih kontak/);
+  await assert.rejects(send({ mode: "tags", tags: [] }, []), /minimal satu tag/);
+});
+
+test("a finished broadcast shows whether its messages really arrived", () => {
+  const { broadcastBadge } = loadTS("lib/broadcast-flow.ts");
+  const c = { sent: 0, failed: 0, skipped: 0, pending: 0 };
+  const label = (over, status = "done") => broadcastBadge(status, { ...c, ...over }).label;
+  assert.equal(label({ sent: 3 }), "Terkirim");
+  assert.equal(label({ sent: 2, failed: 1 }), "Sebagian gagal");
+  assert.equal(label({ failed: 3 }), "Gagal");
+  assert.equal(label({ skipped: 2 }), "Tidak ada penerima");
+  assert.equal(label({ sent: 1, pending: 2 }, "running"), "Mengirim");
+});

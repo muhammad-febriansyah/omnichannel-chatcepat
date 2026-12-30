@@ -160,8 +160,8 @@ def test_text_broadcast_personalised_with_image():
     assert cmd.body == "Halo Kak!"
     assert cmd.media.url.endswith("/uploads/t/broadcast/promo.jpg") and cmd.media.url.startswith("http")
 
-    # Old (non-flow) broadcasts keep their text untouched.
+    # Broadcasts sent straight from the form (no flow) fill it in too.
     b.flow_id = None
     b.template_params = {}
     cmd = bsvc._build_command(b, channel, contact, uuid.uuid4(), "idem")
-    assert cmd.type == OutboundType.text and cmd.body == "Halo {{nama}}!"
+    assert cmd.type == OutboundType.text and cmd.body == "Halo Kak!"

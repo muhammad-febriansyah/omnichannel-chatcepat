@@ -17,11 +17,32 @@ export type BroadcastTemplateOpt = {
   buttons: PreviewButton[];
 };
 
+/** Approved templates, plus why an account may have none: still in review at Meta, or Meta could not be read. */
+export type BroadcastTemplates = { templates: BroadcastTemplateOpt[]; waiting: string[]; failed: boolean };
+
 export const PARAM_SOURCE_LABEL: Record<TemplateParamSource, string> = {
   contact_name: "Nama kontak",
   contact_phone: "Nomor kontak",
   static: "Teks tetap",
 };
+
+export type BroadcastCounts = { sent: number; failed: number; skipped: number; pending: number };
+
+/** Badge for a broadcast: once it is done, what really happened to its messages. */
+export function broadcastBadge(status: string, c: BroadcastCounts): { label: string; tone: "blue" | "amber" | "emerald" | "red" | "slate" } {
+  if (status === "scheduled") return { label: "Terjadwal", tone: "blue" };
+  if (status === "running") return { label: "Mengirim", tone: "amber" };
+  if (status === "failed") return { label: "Gagal", tone: "red" };
+  if (status === "cancelled") return { label: "Dibatalkan", tone: "slate" };
+  if (status !== "done") return { label: "Draf", tone: "slate" };
+  if (c.failed > 0) return c.sent > 0 ? { label: "Sebagian gagal", tone: "amber" } : { label: "Gagal", tone: "red" };
+  return c.sent > 0 ? { label: "Terkirim", tone: "emerald" } : { label: "Tidak ada penerima", tone: "slate" };
+}
+
+// Limits of the "pick recipients" choice in the broadcast form. Typed numbers stay few:
+// each one is a declaration of consent, not a way around the contact import rules.
+export const MAX_PICKED = 500;
+export const MAX_TYPED = 50;
 
 export const BROADCAST_CHANNEL_TYPES = ["wa_official", "wa_unofficial"];
 

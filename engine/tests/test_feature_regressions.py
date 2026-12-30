@@ -11,8 +11,8 @@ import pytest_asyncio
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from app.models import Base, Broadcast, Channel, Contact, Conversation, Flow, Message, Tenant, User
-from app.contracts.events import InboundMessage
+from app.models import Base, Broadcast, BroadcastRecipient, Channel, Contact, Conversation, Flow, Message, Tenant, User
+from app.contracts.events import InboundMessage, MessageStatus
 from app.repositories import broadcasts as broadcasts_repo
 from app.services import broadcast, conversation, inbound, status
 
@@ -164,6 +164,44 @@ async def test_broadcast_rechecks_optout_and_serializes_dispatch(service_db):
         assert result.stats["skipped_optout"] == 1
 
 
+async def test_broadcast_to_chosen_contacts_reports_real_delivery(service_db):
+    factory, sent = service_db
+    tid, cid = await seed(factory)
+    async with factory() as session, session.begin():
+        people = [
+            Contact(tenant_id=tid, name="Ani", phone="628111111111", opt_in_status="opted_in"),
+            Contact(tenant_id=tid, name="Budi", phone="628111111112", opt_in_status="opted_in"),
+            Contact(tenant_id=tid, name="Cici", phone="628111111113", opt_in_status="unknown"),
+            Contact(tenant_id=tid, name="Tidak dipilih", phone="628111111114", opt_in_status="opted_in"),
+        ]
+        session.add_all(people)
+        await session.flush()
+        chosen = [str(c.id) for c in people[:3]]
+        campaign = Broadcast(tenant_id=tid, channel_id=cid, name="Pilihan", body_snapshot="Halo {{nama}}", audience_filter={"contact_ids": chosen})
+        nobody = Broadcast(tenant_id=tid, channel_id=cid, name="Kosong", body_snapshot="Halo", audience_filter={"contact_ids": []})
+        session.add_all([campaign, nobody])
+        await session.flush()
+        bid, empty_id, ani, budi = campaign.id, nobody.id, people[0].id, people[1].id
+    assert (await broadcast.run_broadcast(empty_id, tid))["pending"] == 0
+    assert (await broadcast.run_broadcast(bid, tid))["pending"] == 2  # not Cici (no consent), not the fourth
+    await broadcast.dispatch(bid, throttle_s=0)
+    assert "Halo Ani" in "".join(c.args[0] for c in sent.await_args_list)
+
+    async def report(contact_id, state, error=None):
+        await status.apply_status_event(MessageStatus.model_validate({
+            "idempotency_key": f"bcast:{bid}:{contact_id}", "status": state, "error": error,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }))
+    await report(ani, "delivered")
+    await report(budi, "failed", "Nomor tidak terdaftar di WhatsApp")
+    await report(budi, "sent")  # late event: the failure and its reason stay
+    async with factory() as session:
+        query = sa.select(BroadcastRecipient).where(BroadcastRecipient.broadcast_id == bid)
+        rows = {r.contact_id: r for r in await session.scalars(query)}
+        assert rows[ani].status == "delivered"
+        assert (rows[budi].status, rows[budi].error) == ("failed", "Nomor tidak terdaftar di WhatsApp")
+
+
 async def test_compose_rejects_non_whatsapp_phone_and_empty_text(service_db):
     factory, sent = service_db
     tid, cid = await seed(factory, "telegram")
@@ -298,6 +336,19 @@ async def test_flow_loop_without_wait_sends_each_step_once(service_db):
         ]}))
     await inbound.handle(incoming(cid))
     assert sent.await_count == 2
+
+
+async def test_stop_from_official_number_reaches_the_saved_contact(service_db):
+    factory, _ = service_db
+    tid, cid = await seed(factory, "wa_official")
+    async with factory() as session, session.begin():
+        session.add(Contact(tenant_id=tid, phone="628123456789", opt_in_status="opted_in"))  # typed in the app
+    stop = incoming(cid, "STOP", channel_type="wa_official")
+    stop.from_.phone = stop.from_.external_id = "+628123456789"  # how WhatsApp Official sends it
+    await inbound.handle(stop)
+    async with factory() as session:
+        contact = (await session.scalars(sa.select(Contact))).one()
+        assert contact.opt_in_status == "opted_out"
 
 
 async def test_same_contact_created_twice_at_once(service_db):
