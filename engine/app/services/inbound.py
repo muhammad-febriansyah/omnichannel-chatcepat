@@ -13,12 +13,12 @@ from uuid import uuid4
 from urllib.parse import urljoin
 
 from ..bus import publish_outbound, publish_realtime
-from ..config import APP_BASE_URL, OPT_OUT_KEYWORDS, SERVICE_WINDOW_HOURS
+from ..config import APP_BASE_URL, SERVICE_WINDOW_HOURS
 from ..contracts.events import Button, InboundMessage, Media, OutboundCommand, Party
 from ..contracts.events import Type1 as OutboundType
 from ..db import AsyncSessionLocal
 from ..models import Channel, Contact, Conversation, Message
-from ..pipeline.decision import decide
+from ..pipeline.decision import decide, is_opt_out
 from ..pipeline.reply import Reply, options_as_text
 from ..repositories import broadcasts, channels, contacts, conversations, messages, tenants
 
@@ -73,12 +73,6 @@ _MIME_BY_EXT = {
 def _guess_mime(url: str) -> str:
     ext = url.rsplit(".", 1)[-1].split("?")[0].lower() if "." in url else ""
     return _MIME_BY_EXT.get(ext, "image/jpeg")
-
-
-def _is_opt_out(body: str | None) -> bool:
-    if not body:
-        return False
-    return body.strip().lower() in OPT_OUT_KEYWORDS
 
 
 async def _publish_message_new(
@@ -301,7 +295,7 @@ async def handle(inbound: InboundMessage) -> None:
                 conv.service_window_expires_at = now + timedelta(hours=SERVICE_WINDOW_HOURS)
 
             # Opt-out otomatis (07): kontak balas STOP/BERHENTI → opted_out.
-            if _is_opt_out(inbound.body):
+            if is_opt_out(inbound.body):
                 contact.opt_in_status = "opted_out"
 
             # Klik tombol broadcast → catat untuk laporan (terlepas dari balas otomatis).

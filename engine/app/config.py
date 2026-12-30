@@ -75,6 +75,7 @@ DEFAULT_FALLBACK_MESSAGE = "Terima kasih, pesan Anda kami terima. Agen kami akan
 
 # Opt-out otomatis (07): balasan kontak berisi kata kunci ini → opted_out
 OPT_OUT_KEYWORDS = {"stop", "berhenti", "unsub", "unsubscribe"}
+OPT_OUT_REPLY = "Baik Kak, kami tidak akan kirim promo lagi. Terima kasih 🙏"
 
 # Broadcast (07) — throttle anti-banned
 BROADCAST_BATCH = 50

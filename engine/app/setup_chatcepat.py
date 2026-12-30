@@ -114,13 +114,10 @@ GREETINGS = ["p", "halo", "hallo", "hai", "hi", "kak", "min", "permisi", "halo k
 
 
 def _broadcast(tags: list[str], text: str, ai: dict = SALES) -> list[dict]:
-    """Broadcast to opted-in contacts with one of `tags`; replies go to the AI, STOP ends it."""
-    stop = [{"if": f"balasan equals '{w}'", "next": "berhenti"} for w in ("stop", "berhenti", "unsub", "unsubscribe")]
+    """Broadcast to opted-in contacts with one of `tags`; replies go to the AI (STOP: see pipeline.decision)."""
     return [
         _trigger("broadcast", "pesan", tags=tags, schedule_at=None),
-        {"id": "pesan", "type": "broadcast_message", "text": text, "buttons": [], "save_as": "balasan", "next": "cek_stop"},
-        {"id": "cek_stop", "type": "condition", "branches": stop, "else": "tandai"},
-        _say("berhenti", None, "Siap Kak, kami tidak kirim promo lagi ya. Terima kasih 🙏"),
+        {"id": "pesan", "type": "broadcast_message", "text": text, "buttons": [], "save_as": "balasan", "next": "tandai"},
         _tag("tandai", "ai", "balas-broadcast"),
         _ai_step("ai", ai),
         *_HANDOFF,
