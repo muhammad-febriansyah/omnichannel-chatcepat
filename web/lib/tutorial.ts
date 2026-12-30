@@ -17,7 +17,7 @@ export const TUTORIAL_CHAPTERS: TutorialChapter[] = [
   { at: 140.4, title: "Ajari AI toko Anda", text: "Isi tanya jawab yang dipakai AI", href: "/flows?tab=pengetahuan" },
   { at: 157.6, title: "Balasan otomatis", text: "Pilih template, atur gaya AI, lalu aktifkan", href: "/flows?tab=template" },
   { at: 192.5, title: "Kontak dan opt-in", text: "Tag pelanggan dan form pendaftaran", href: "/contacts" },
-  { at: 214.2, title: "Broadcast terjadwal", text: "Kirim promo ke kontak yang setuju", href: "/flows?tab=broadcast" },
+  { at: 214.2, title: "Broadcast terjadwal", text: "Kirim promo ke kontak yang setuju", href: "/broadcasts" },
   { at: 245.6, title: "Dashboard dan laporan", text: "Pantau chat, jam ramai, dan hasil tim", href: "/reports" },
   { at: 261.8, title: "Paket dan referral", text: "Pilih paket dan ajak bisnis lain", href: "/billing" },
 ];

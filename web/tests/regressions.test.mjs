@@ -1014,7 +1014,8 @@ test("a WhatsApp-only plan hides the Facebook/Instagram menus, and only what is 
   const waOnly = openFeatures({ ...old, limits });
   const shown = menus(waOnly);
   for (const h of ["/comments", "/posts", "/products", "/reports"]) assert.ok(!shown.includes(h), h);
-  for (const h of ["/dashboard", "/inbox", "/contacts", "/templates", "/channels", "/billing", "/flows"]) assert.ok(shown.includes(h), h);
+  for (const h of ["/dashboard", "/inbox", "/contacts", "/templates", "/channels", "/billing", "/flows", "/broadcasts"]) assert.ok(shown.includes(h), h);
+  assert.ok(!menus({ ...waOnly, automation: true, broadcast: false }).includes("/broadcasts"), "no Broadcast menu without it in the plan");
   assert.ok(!menus({ ...waOnly, broadcast: false }).includes("/flows"));
   // An Instagram account from before the change: its comments stay reachable, new posts do not.
   assert.deepEqual([openFeatures({ ...old, limits }, true).comments, openFeatures({ ...old, limits }, true).posts], [true, false]);

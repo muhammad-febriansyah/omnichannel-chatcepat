@@ -167,7 +167,7 @@ export function SaveFlowDialog({
       ? t("Jadwal broadcast dibatalkan. Aktifkan lagi kapan saja.")
       : t("Aktifkan kapan saja saat flow siap.")
     : result?.state === "scheduled" || result?.state === "updated"
-      ? t(result.state === "updated" ? "Broadcast dijadwalkan ulang: {when}. Pantau di tab Riwayat Broadcast." : "Broadcast dijadwalkan: {when}. Pantau di tab Riwayat Broadcast.", { when: formatWib(result.scheduledAt) })
+      ? t(result.state === "updated" ? "Broadcast dijadwalkan ulang: {when}. Pantau di menu Broadcast." : "Broadcast dijadwalkan: {when}. Pantau di menu Broadcast.", { when: formatWib(result.scheduledAt) })
       : result?.state === "sent"
         ? t("Broadcast tidak dikirim ulang. Balasan & klik tombol tetap diproses flow ini.")
         : t("Flow sudah siap membalas pelanggan.");

@@ -120,7 +120,7 @@ export async function loadPromos(tenantId: string): Promise<PromoItem[]> {
   });
 }
 
-// Automation → Riwayat Broadcast: every broadcast (flow and older wizard ones),
+// Broadcast page: every broadcast (flow and older wizard ones),
 // newest first, with button-click totals from one grouped query.
 export async function loadBroadcastHistory(tenantId: string): Promise<BroadcastRow[]> {
   const rows = await db.query.broadcasts.findMany({

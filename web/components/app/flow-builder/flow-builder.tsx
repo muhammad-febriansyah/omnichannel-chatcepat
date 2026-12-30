@@ -428,7 +428,7 @@ function Builder({ id, name: initialName, status: initialStatus, definition, doc
     <div className="flex h-full min-h-[560px] flex-col bg-background">
       {/* Top bar */}
       <div className="flex flex-wrap items-center gap-2 border-b border-border bg-card px-3 py-2 sm:px-4">
-        <Link href="/flows" aria-label={tr("Kembali ke daftar flow")} className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground">
+        <Link href={triggerData?.kind === "broadcast" ? "/broadcasts" : "/flows"} aria-label={tr("Kembali")} className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground">
           <ArrowLeft className="size-4" />
         </Link>
         <div className="min-w-0 flex-1 sm:max-w-md">

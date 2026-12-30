@@ -23,6 +23,7 @@ import {
   CirclePlay,
   MessageCircle,
   ImagePlus,
+  Megaphone,
 } from "lucide-react";
 import { can, type Ability, type Role } from "@/lib/rbac";
 import type { PlanFeature } from "@/lib/plan-config";
@@ -71,7 +72,8 @@ export const TENANT_SECTIONS: NavSection[] = [
     id: "automation",
     title: "Otomasi & Marketing",
     items: [
-      { href: "/flows", label: "Automation", icon: Workflow, ability: "flow.manage", features: ["automation", "broadcast"], keywords: "flow bot alur chatbot menu knowledge promo broadcast blast kampanye" },
+      { href: "/flows", label: "Automation", icon: Workflow, ability: "flow.manage", features: ["automation", "broadcast"], keywords: "flow bot alur chatbot menu knowledge promo" },
+      { href: "/broadcasts", label: "Broadcast", icon: Megaphone, ability: "broadcast.manage", features: ["broadcast"], keywords: "blast kampanye promo pesan massal" },
       // AI is configured inside the flow AI Agent step; this page stays for the platform admin only.
       { href: "/ai-agent", label: "Asisten AI", icon: Sparkles, ability: "knowledge.manage", hideForClient: true, keywords: "ai agent bot prompt persona customer service cs sales gaya bahasa" },
       { href: "/templates", label: "Template Pesan", icon: FileText, ability: "broadcast.manage", keywords: "hsm balasan cepat" },
