@@ -634,6 +634,12 @@ test("broadcast schedule input is WIB", () => {
     ]),
     "Hai [Nama kontak], promo 20%",
   );
+  // The broadcast page shows what was sent, not the raw template.
+  assert.equal(
+    bf.broadcastText("Halo {{1}}, diskon {{2}}", { body: [{ source: "contact_name", value: "", fallback: "Kak" }, { source: "static", value: "20%", fallback: "Kak" }] }),
+    "Halo [Nama kontak], diskon 20%",
+  );
+  assert.equal(bf.broadcastText("Halo {{nama}}", {}), "Halo [Nama kontak]");
   // Each variable is shown inside its own sentence, with the other parts already filled.
   const params = [{ source: "contact_name", value: "", fallback: "" }, { source: "static", value: "", fallback: "" }];
   assert.deepEqual(bf.variableContext("Hai {{1}},\n\nDiskon *{{2}}*. Kode {{3}}", 2, [...params, params[1]]), { before: "Hai [Nama kontak], Diskon ", after: ". Kode ___" });

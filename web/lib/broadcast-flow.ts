@@ -98,6 +98,12 @@ export function previewTemplateBody(body: string, params: TemplateParam[]): stri
   });
 }
 
+/** A sent broadcast's text with the values it was sent with. Names differ per recipient, so they stay a label. */
+export function broadcastText(body: string, templateParams: unknown): string {
+  const params = (templateParams as { body?: TemplateParam[] } | null)?.body ?? [];
+  return previewTemplateBody(body, params).replace(/\{\{\s*nama\s*\}\}/gi, "[Nama kontak]");
+}
+
 /** The words around {{n}} in a template, so people can see which part of the message they are filling in. */
 export function variableContext(body: string, n: number, params: TemplateParam[]): { before: string; after: string } {
   const flat = body.replace(/\*/g, "").replace(/\s+/g, " ").trim();

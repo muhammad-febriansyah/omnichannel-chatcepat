@@ -165,3 +165,22 @@ def test_text_broadcast_personalised_with_image():
     b.template_params = {}
     cmd = bsvc._build_command(b, channel, contact, uuid.uuid4(), "idem")
     assert cmd.type == OutboundType.text and cmd.body == "Halo Kak!"
+
+
+def test_template_broadcast_is_recorded_as_the_recipient_reads_it():
+    params = {
+        "body": [
+            {"source": "contact_name", "value": "", "fallback": "Kak"},
+            {"source": "static", "value": "20%", "fallback": "Kak"},
+        ]
+    }
+    b = SimpleNamespace(
+        id=BCAST_ID, template_id="promo", template_params=params, body_snapshot="Halo {{1}}, diskon *{{2}}*. {{3}}"
+    )
+    contact = SimpleNamespace(name="Budi", phone="62812")
+    assert bsvc.personal_body(b, contact) == "Halo Budi, diskon *20%*. {{3}}"
+    # Same values as the ones WhatsApp receives.
+    sent = bsvc.template_components(b.id, params, contact)[0]["parameters"]
+    assert [p["text"] for p in sent] == ["Budi", "20%"]
+    contact.name = ""
+    assert bsvc.personal_body(b, contact).startswith("Halo Kak,")

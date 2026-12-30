@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urljoin
@@ -226,10 +227,16 @@ def _media_url(b: Broadcast) -> str | None:
 
 
 def personal_body(b: Broadcast, contact: Contact) -> str:
-    """Text broadcast with {{nama}} filled per recipient."""
+    """What this recipient reads: {{nama}} filled in text broadcasts, {{1}}, {{2}}, ... in templates."""
     body = b.body_snapshot or ""
     if b.template_id:
-        return body
+        specs = (b.template_params or {}).get("body") or []
+
+        def fill(m: re.Match) -> str:
+            i = int(m[1]) - 1
+            return _param_value(specs[i], contact) if 0 <= i < len(specs) else m[0]
+
+        return re.sub(r"\{\{\s*(\d+)\s*\}\}", fill, body)
     return render(body, {"nama": (contact.name or "").strip() or "Kak"})
 
 

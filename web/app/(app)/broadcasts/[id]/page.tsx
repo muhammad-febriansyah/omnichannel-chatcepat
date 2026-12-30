@@ -13,7 +13,7 @@ import { BroadcastRecipientsTable } from "@/components/app/broadcast-recipients-
 import { CancelBroadcastButton } from "@/components/app/cancel-broadcast-button";
 import { PostRefresher } from "@/components/app/posting/post-tools";
 import { isSending, loadBroadcastRecipients } from "@/lib/automation-data";
-import { broadcastBadge } from "@/lib/broadcast-flow";
+import { broadcastBadge, broadcastText } from "@/lib/broadcast-flow";
 import { BroadcastClicksTable } from "@/components/app/broadcast-clicks-table";
 import { getLang } from "@/lib/i18n/server";
 import { localeOf, makeT } from "@/lib/i18n/core";
@@ -246,7 +246,7 @@ export default async function BroadcastDetailPage({ params }: { params: Promise<
       {/* Body snapshot */}
       <SectionCard className="mt-6" title={t("Isi Pesan")}>
         {b.bodySnapshot ? (
-          <p className="whitespace-pre-wrap rounded-lg bg-muted/40 p-4 text-sm leading-relaxed text-foreground">{b.bodySnapshot}</p>
+          <p className="whitespace-pre-wrap rounded-lg bg-muted/40 p-4 text-sm leading-relaxed text-foreground">{broadcastText(b.bodySnapshot, b.templateParams)}</p>
         ) : (
           <p className="text-sm text-muted-foreground">{b.templateId ? `${t("Template")}: ${b.templateId}` : t("Tidak ada isi pesan.")}</p>
         )}
