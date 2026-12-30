@@ -1014,7 +1014,8 @@ test("a WhatsApp-only plan hides the Facebook/Instagram menus, and only what is 
   const waOnly = openFeatures({ ...old, limits });
   const shown = menus(waOnly);
   for (const h of ["/comments", "/posts", "/products", "/reports"]) assert.ok(!shown.includes(h), h);
-  for (const h of ["/dashboard", "/inbox", "/contacts", "/templates", "/channels", "/billing", "/flows"]) assert.ok(shown.includes(h), h);
+  for (const h of ["/dashboard", "/inbox", "/contacts", "/templates", "/channels", "/billing", "/flows", "/broadcasts"]) assert.ok(shown.includes(h), h);
+  assert.ok(!menus({ ...waOnly, automation: true, broadcast: false }).includes("/broadcasts"), "no Broadcast menu without it in the plan");
   assert.ok(!menus({ ...waOnly, broadcast: false }).includes("/flows"));
   // An Instagram account from before the change: its comments stay reachable, new posts do not.
   assert.deepEqual([openFeatures({ ...old, limits }, true).comments, openFeatures({ ...old, limits }, true).posts], [true, false]);
@@ -1242,5 +1243,30 @@ test("the WhatsApp display name is read live from Meta, with any change under re
     assert.deepEqual(await getWaDisplayName("123", "tok"), { name: "ChatCepat", status: "", newName: "", newStatus: "" });
   } finally {
     globalThis.fetch = real;
+  }
+});
+
+test("the apex and www hosts share one address, so Facebook login returns to a signed-in page", async () => {
+  const { NextRequest } = require("next/server");
+  const { middleware } = loadTS("middleware.ts", {
+    "@/lib/auth": { SESSION_COOKIE: "cc_session", authCookieOptions: () => ({}), verifySession: async () => ({ role: "client" }) },
+  });
+  const go = async (host, p, method = "GET") =>
+    (await middleware(new NextRequest(`http://internal:3000${p}`, { method, headers: { host } }))).headers.get("location");
+  const keep = process.env.APP_BASE_URL;
+  try {
+    process.env.APP_BASE_URL = "https://www.chatcepat.test";
+    assert.equal(await go("chatcepat.test", "/channels/connect?ref=ABCD"), "https://www.chatcepat.test/channels/connect?ref=ABCD");
+    assert.equal(await go("chatcepat.test", "//evil.test/x"), "https://www.chatcepat.test//evil.test/x", "never leaves our host");
+    assert.equal(await go("www.chatcepat.test", "/channels"), null, "already there: no loop");
+    assert.equal(await go("chatcepat.test", "/api/duitku/callback", "POST"), null, "a payment callback is not redirected");
+    assert.equal(await go("127.0.0.1:3000", "/channels"), null, "health checks and service calls stay on their host");
+    process.env.APP_BASE_URL = "https://chatcepat.test";
+    assert.equal(await go("www.chatcepat.test", "/login"), "https://chatcepat.test/login");
+    delete process.env.APP_BASE_URL;
+    assert.equal(await go("chatcepat.test", "/channels"), null);
+  } finally {
+    if (keep === undefined) delete process.env.APP_BASE_URL;
+    else process.env.APP_BASE_URL = keep;
   }
 });

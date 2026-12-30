@@ -1,12 +1,11 @@
 import { desc, eq } from "drizzle-orm";
 import Link from "next/link";
-import { AlertTriangle, Plus, Workflow, Zap, ArrowRight, ListChecks, Clock, LayoutTemplate, ChevronLeft, ChevronRight, GraduationCap, Megaphone, ShieldCheck, Settings2, BookOpen } from "lucide-react";
-import { loadBroadcastHistory, loadKnowledgeOverview } from "@/lib/automation-data";
+import { redirect } from "next/navigation";
+import { Plus, Workflow, Zap, ArrowRight, ListChecks, Clock, LayoutTemplate, ChevronLeft, ChevronRight, GraduationCap, Settings2, BookOpen } from "lucide-react";
+import { loadKnowledgeOverview } from "@/lib/automation-data";
 import { KnowledgeTab } from "@/components/app/knowledge/knowledge-tab";
 import { ReplySettings } from "@/components/app/reply-settings";
 import type { FallbackAction } from "@/lib/actions";
-import { BroadcastsTable } from "@/components/app/broadcasts-table";
-import { can } from "@/lib/rbac";
 import { FlowTemplatesGallery } from "@/components/app/flow-templates-gallery";
 import { FlowGuide } from "@/components/app/flow-guide";
 import { TEMPLATE_CATEGORIES, type TemplateCategory } from "@/lib/flow-templates";
@@ -75,11 +74,10 @@ function PageLink({ page, q, disabled, label, children }: { page: number; q: str
   );
 }
 
-type Tab = "flow" | "broadcast" | "template" | "pengetahuan" | "pengaturan" | "panduan";
+type Tab = "flow" | "template" | "pengetahuan" | "pengaturan" | "panduan";
 
 const TABS: { value: Tab; label: string; icon: React.ElementType }[] = [
   { value: "flow", label: "Flow", icon: Workflow },
-  { value: "broadcast", label: "Riwayat Broadcast", icon: Megaphone },
   { value: "template", label: "Template", icon: LayoutTemplate },
   { value: "pengetahuan", label: "Pengetahuan", icon: BookOpen },
   { value: "pengaturan", label: "Pengaturan Balasan", icon: Settings2 },
@@ -92,9 +90,8 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
   const q = (Array.isArray(rawQ) ? rawQ[0] : (rawQ ?? "")).trim();
   const lang = await getLang();
   const t = makeT(lang);
-  const canBroadcast = can(session, "broadcast.manage");
-  const tabs = TABS.filter((x) => x.value !== "broadcast" || canBroadcast);
-  const tab: Tab = tabs.some((x) => x.value === rawTab) ? (rawTab as Tab) : "flow";
+  if (rawTab === "broadcast") redirect("/broadcasts"); // links from when it was a tab here
+  const tab: Tab = TABS.some((x) => x.value === rawTab) ? (rawTab as Tab) : "flow";
   const category = TEMPLATE_CATEGORIES.find((c) => c.value === kat)?.value as TemplateCategory | undefined;
   if (!(await hasFeature(session, "automation")) && !(await hasFeature(session, "broadcast"))) {
     return (
@@ -106,7 +103,7 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
       />
     );
   }
-  const [rows, accounts, history] = await Promise.all([
+  const [rows, accounts] = await Promise.all([
     load(session.tenantId),
     tab === "flow" && session.tenantId
       ? db.query.channels.findMany({
@@ -114,7 +111,6 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
           columns: { id: true, name: true, type: true, status: true },
         })
       : Promise.resolve([]),
-    tab === "broadcast" && session.tenantId ? loadBroadcastHistory(session.tenantId).catch(() => []) : Promise.resolve([]),
   ]);
 
   const accountById = new Map(accounts.map((a) => [a.id, a]));
@@ -144,11 +140,7 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
             : t("Bangun alur balas otomatis: pemicu → pesan → menu → AI Agent (pengetahuan & promo diatur di node AI)")
         }
         actions={
-          tab === "broadcast" ? (
-            <ActionLink href="/flows?tab=template&kat=broadcast">
-              <Megaphone className="size-4" /> {t("Broadcast Baru")}
-            </ActionLink>
-          ) : tab === "flow" ? (
+          tab === "flow" ? (
             <div className="flex flex-wrap gap-2">
               <ActionLink href="/flows?tab=template" variant="outline">
                 <LayoutTemplate className="size-4" /> {t("Dari Template")}
@@ -163,7 +155,7 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
         }
         tabs={
           <div className="inline-flex flex-wrap gap-1 rounded-[16px] border border-border bg-card p-1 shadow-sm">
-            {tabs.map((x) => {
+            {TABS.map((x) => {
               const Icon = x.icon;
               const isActive = x.value === tab;
               return (
@@ -187,28 +179,6 @@ export default async function FlowsPage({ searchParams }: { searchParams: Promis
       {tab === "panduan" && <FlowGuide />}
       {tab === "pengaturan" && session.tenantId && (await replySettings(session.tenantId))}
       {tab === "pengetahuan" && session.tenantId && <KnowledgeTab {...await loadKnowledgeOverview(session.tenantId)} catalog={await hasFeature(session, "catalog")} />}
-      {tab === "broadcast" && (
-        <div className="space-y-4">
-          <div role="note" className="flex items-start gap-3 rounded-[16px] border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-            <p>{t("Kirim broadcast lewat WhatsApp Business API (akun WA Official) supaya nomor Anda tidak diblokir Meta. Nomor yang dihubungkan lewat QR berisiko diblokir.")}</p>
-          </div>
-          <div className="flex items-start gap-3 rounded-[16px] bg-card p-4 text-sm">
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
-              <ShieldCheck className="size-[18px]" />
-            </span>
-            <p className="text-muted-foreground">
-              {t("Broadcast dibuat sebagai flow dengan pemicu Broadcast terjadwal: pilih akun WhatsApp, penerima, dan jadwal, lalu atur langkah saat kontak membalas atau klik tombol. Hanya kontak opt-in yang dikirimi.")}
-            </p>
-          </div>
-          <Card>
-            <CardContent className="pt-6">
-              <BroadcastsTable rows={history} />
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
       {tab === "flow" && (
       <Card>
         <CardContent className="pt-6">

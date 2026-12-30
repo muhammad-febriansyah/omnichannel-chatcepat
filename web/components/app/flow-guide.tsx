@@ -143,8 +143,8 @@ export function FlowGuide() {
         <ol className="list-decimal space-y-2 pl-5">
           <li>
             {t("Buat flow dengan Pemicu Broadcast terjadwal, atau pakai template di")}{" "}
-            <Link href="/flows?tab=template&kat=broadcast" className="font-medium text-brand-blue hover:underline">
-              {t("Template → Broadcast")}
+            <Link href="/broadcasts/new" className="font-medium text-brand-blue hover:underline">
+              {t("Broadcast Baru")}
             </Link>
             .
           </li>
@@ -154,9 +154,9 @@ export function FlowGuide() {
           </li>
           <li>{t("Sambungkan langkah berikutnya: Kondisi, Kirim Teks, Beri Tag, AI Agent, atau Alihkan ke Agen — dijalankan saat kontak membalas.")}</li>
           <li>
-            {t("Simpan → Kirim/Jadwalkan. Progres, jumlah terkirim, dan klik tombol ada di tab")}{" "}
-            <Link href="/flows?tab=broadcast" className="font-medium text-brand-blue hover:underline">
-              {t("Riwayat Broadcast")}
+            {t("Simpan → Kirim/Jadwalkan. Progres, jumlah terkirim, dan klik tombol ada di menu")}{" "}
+            <Link href="/broadcasts" className="font-medium text-brand-blue hover:underline">
+              Broadcast
             </Link>
             .
           </li>
