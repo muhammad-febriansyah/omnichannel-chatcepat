@@ -6,12 +6,15 @@ Satu action; transaksi persist & reply terpisah supaya idempoten + realtime urut
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+import time
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 from urllib.parse import urljoin
 
+from ..ai.typing_signal import show_typing
 from ..bus import publish_outbound, publish_realtime
 from ..config import APP_BASE_URL, SERVICE_WINDOW_HOURS
 from ..contracts.events import Button, InboundMessage, Media, OutboundCommand, Party
@@ -42,6 +45,19 @@ def _is_stale(inbound: InboundMessage) -> bool:
 # lower limit: it can be banned for it. Official channels allow longer flows.
 BOT_REPLIES_PER_HOUR = 20
 BOT_REPLIES_PER_HOUR_OFFICIAL = 60
+
+
+async def _type_first(channel, contact, inbound: InboundMessage, text: str | None, spent: float) -> None:
+    """WhatsApp Official: show "typing…" as long as writing `text` plausibly takes.
+
+    Its indicator needs the customer's message id, which the gateway does not get with a
+    reply; it does this itself for the other channels. `spent` = seconds already typing."""
+    if channel.type != "wa_official":
+        return
+    wait = min(1.5 + len(text or "") / 40, 5) - spent
+    if wait > 0:
+        async with show_typing(channel, contact, inbound):
+            await asyncio.sleep(wait)
 
 
 def _now() -> datetime:
@@ -329,6 +345,7 @@ async def handle(inbound: InboundMessage) -> None:
         # lawan bot) — maks sekian balasan bot per percakapan per jam.
         # --- DECIDE + REPLY ---
         # decide() bisa menulis (flow state) → txn sendiri, commit sebelum kirim balasan.
+        started = time.monotonic()
         async with session.begin():
             limit = BOT_REPLIES_PER_HOUR if channel.type == "wa_unofficial" else BOT_REPLIES_PER_HOUR_OFFICIAL
             recent = await messages.count_bot_since(session, conv.id, _now() - timedelta(hours=1))
@@ -350,6 +367,8 @@ async def handle(inbound: InboundMessage) -> None:
                 continue
             is_media = bool(reply.media_url)
             idem = f"reply:{inbound.dedup_key}:{i}"
+            # The AI already showed "typing…" while it was writing the first reply.
+            await _type_first(channel, contact, inbound, reply.text, time.monotonic() - started if i == 0 else 0)
             async with session.begin():
                 out_msg = await messages.add_outbound(
                     session,
