@@ -551,18 +551,33 @@ func (m *MetaSender) Send(ctx context.Context, cmd contracts.OutboundCommand, cr
 	if err != nil {
 		return "", err
 	}
+	id, code, err := m.post(ctx, phoneNumberID, token, payload)
+	// A number can have several Messaging accounts. Meta then may bill one this token cannot
+	// reach and refuse the message (#10), so name ours. Only after a refusal: a wrong stored
+	// waba_id would otherwise break numbers that send fine today.
+	if waba := creds.String("waba_id"); code == metaPermissionCode && waba != "" {
+		payload["messaging_account_id"] = waba
+		id, _, err = m.post(ctx, phoneNumberID, token, payload)
+	}
+	return id, err
+}
+
+const metaPermissionCode = 10
+
+// post sends one message. The code is Meta's error code when it refused, else 0.
+func (m *MetaSender) post(ctx context.Context, phoneNumberID, token string, payload map[string]any) (string, int, error) {
 	reqBody, _ := json.Marshal(payload)
 	endpoint := fmt.Sprintf(graphBase+"/%s/messages", phoneNumberID)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(reqBody))
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := m.http.Do(req)
 	if err != nil {
-		return "", sendError(err)
+		return "", 0, sendError(err)
 	}
 	defer resp.Body.Close()
 
@@ -576,12 +591,12 @@ func (m *MetaSender) Send(ctx context.Context, cmd contracts.OutboundCommand, cr
 		} `json:"error"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return "", err
+		return "", 0, err
 	}
 	if resp.StatusCode >= 300 || len(out.Messages) == 0 {
-		return "", rejected(fmt.Errorf("meta send gagal: %s", out.Error.Message), resp.StatusCode, out.Error.Code)
+		return "", out.Error.Code, rejected(fmt.Errorf("meta send gagal: %s", out.Error.Message), resp.StatusCode, out.Error.Code)
 	}
-	return out.Messages[0].ID, nil
+	return out.Messages[0].ID, 0, nil
 }
 
 // Typing marks the customer's message read and shows "typing…" (up to 25 seconds).
