@@ -13,8 +13,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..ai.rag import keywords
 from ..models import AiUnanswered, KnowledgeFaq
 
-# Small FAQ lists go to the AI whole; bigger ones are filtered by the question.
+# Small FAQ lists go to the AI whole; bigger ones are filtered by the question. Keywords
+# miss other wordings ("langganan" never finds "harga paket"), so filter only when needed.
 FAQ_ALL_BELOW = 15
+FAQ_ALL_CHARS = 12_000  # about 4,000 tokens
 FAQ_LIMIT = 6
 _FAQ_SCAN = 500
 QUESTION_MAX = 300
@@ -28,7 +30,7 @@ def normalize_question(text: str) -> str:
 
 def rank_faqs(faqs: list[KnowledgeFaq], query: str, limit: int = FAQ_LIMIT) -> list[KnowledgeFaq]:
     """FAQs sharing the most keywords with the question (question text weighs double)."""
-    if len(faqs) <= FAQ_ALL_BELOW:
+    if len(faqs) <= FAQ_ALL_BELOW or sum(len(f.question or "") + len(f.answer or "") for f in faqs) <= FAQ_ALL_CHARS:
         return faqs
     words = keywords(query, limit=10)
     if not words:
