@@ -47,6 +47,25 @@ func TestWhatsAppCloudTyping(t *testing.T) {
 	}
 }
 
+// Same refusal as for messages: the indicator must name our Messaging account too.
+func TestWhatsAppCloudTypingNamesMessagingAccountWhenRefused(t *testing.T) {
+	var accounts []any
+	m := &MetaSender{http: &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		accounts = append(accounts, body["messaging_account_id"])
+		status, resp := 400, `{"error":{"code":10,"message":"refused"}}`
+		if body["messaging_account_id"] == "w1" {
+			status, resp = 200, `{"success":true}`
+		}
+		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(resp)), Header: http.Header{}}, nil
+	})}}
+	err := m.Typing(context.Background(), typingSignal, Credentials{"phone_number_id": "p1", "access_token": "tok", "waba_id": "w1"})
+	if err != nil || len(accounts) != 2 || accounts[0] != nil {
+		t.Fatalf("err=%v accounts=%v", err, accounts)
+	}
+}
+
 func TestMessengerTyping(t *testing.T) {
 	m, rec, pauses := newTestMessenger(t, contracts.ChannelTypeInstagram)
 	if err := m.Typing(context.Background(), typingSignal, testCreds); err != nil {

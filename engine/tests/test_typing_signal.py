@@ -54,3 +54,25 @@ async def test_failures_never_reach_the_reply_and_errors_still_stop_it(monkeypat
         async with typing_signal.show_typing(CHANNEL, CONTACT, INBOUND):
             raise ValueError("llm")
     assert len(asyncio.all_tasks()) == before
+
+
+async def test_whatsapp_official_types_before_every_bot_reply(sent, monkeypatch):
+    from app.services import inbound as svc
+
+    waits = []
+
+    async def fake_sleep(seconds):
+        waits.append(seconds)
+        await real_sleep(0)
+
+    real_sleep = asyncio.sleep
+    monkeypatch.setattr(svc.asyncio, "sleep", fake_sleep)
+    official = SimpleNamespace(id=uuid4(), type="wa_official")
+
+    await svc._type_first(official, CONTACT, INBOUND, "x" * 40, 0)
+    assert waits == [2.5] and sent[0]["message_id"] == "m1"
+    await svc._type_first(official, CONTACT, INBOUND, "x" * 1000, 0)
+    assert waits[-1] == 5  # long texts never hold the reply longer
+    await svc._type_first(official, CONTACT, INBOUND, "x" * 40, 6)  # the AI took longer than that
+    await svc._type_first(CHANNEL, CONTACT, INBOUND, "x" * 40, 0)  # the gateway types for the others
+    assert len(waits) == 2

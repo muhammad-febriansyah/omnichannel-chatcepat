@@ -551,6 +551,14 @@ func (m *MetaSender) Send(ctx context.Context, cmd contracts.OutboundCommand, cr
 	if err != nil {
 		return "", err
 	}
+	return m.postAs(ctx, creds, payload)
+}
+
+const metaPermissionCode = 10
+
+// postAs posts to the number's /messages (a message, or a read/typing indicator).
+func (m *MetaSender) postAs(ctx context.Context, creds Credentials, payload map[string]any) (string, error) {
+	phoneNumberID, token := creds.String("phone_number_id"), creds.String("access_token")
 	id, code, err := m.post(ctx, phoneNumberID, token, payload)
 	// A number can have several Messaging accounts. Meta then may bill one this token cannot
 	// reach and refuse the message (#10), so name ours. Only after a refusal: a wrong stored
@@ -562,9 +570,8 @@ func (m *MetaSender) Send(ctx context.Context, cmd contracts.OutboundCommand, cr
 	return id, err
 }
 
-const metaPermissionCode = 10
-
-// post sends one message. The code is Meta's error code when it refused, else 0.
+// post makes one call. The code is Meta's error code when it refused, else 0.
+// An indicator is answered with "success" and has no message id.
 func (m *MetaSender) post(ctx context.Context, phoneNumberID, token string, payload map[string]any) (string, int, error) {
 	reqBody, _ := json.Marshal(payload)
 	endpoint := fmt.Sprintf(graphBase+"/%s/messages", phoneNumberID)
@@ -585,13 +592,17 @@ func (m *MetaSender) post(ctx context.Context, phoneNumberID, token string, payl
 		Messages []struct {
 			ID string `json:"id"`
 		} `json:"messages"`
-		Error struct {
+		Success bool `json:"success"`
+		Error   struct {
 			Message string `json:"message"`
 			Code    int    `json:"code"`
 		} `json:"error"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		return "", 0, err
+	}
+	if resp.StatusCode < 300 && out.Success {
+		return "", 0, nil
 	}
 	if resp.StatusCode >= 300 || len(out.Messages) == 0 {
 		return "", out.Error.Code, rejected(fmt.Errorf("meta send gagal: %s", out.Error.Message), resp.StatusCode, out.Error.Code)
@@ -607,12 +618,13 @@ func (m *MetaSender) Typing(ctx context.Context, sig contracts.TypingSignal, cre
 	if phoneNumberID == "" || token == "" {
 		return fmt.Errorf("meta: phone_number_id/access_token kosong")
 	}
-	return postIndicator(ctx, m.http, phoneNumberID, token, map[string]any{
+	_, err := m.postAs(ctx, creds, map[string]any{
 		"messaging_product": "whatsapp",
 		"status":            "read",
 		"message_id":        sig.MessageId,
 		"typing_indicator":  map[string]any{"type": "text"},
 	})
+	return err
 }
 
 // MessengerSender mengirim lewat Messenger Platform Send API (Facebook + Instagram).
