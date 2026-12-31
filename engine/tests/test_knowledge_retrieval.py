@@ -34,7 +34,10 @@ def test_follow_up_is_searched_with_previous_question():
         {"role": "assistant", "content": "Senin–Sabtu 08.00–16.00 kak"},
     ]
     q = retrieval_query("kalau minggu?", history)
-    assert "jam buka" in q and q.endswith("kalau minggu?")
+    assert "jam buka" in q and q.startswith("kalau minggu?")
+    # "boleh" is about what we just offered.
+    offer = [{"role": "user", "content": "buat umkm roti"}, {"role": "assistant", "content": "Mau info paket Pro?"}]
+    assert "paket" in retrieval_query("boleh", offer)
     # A full question stands on its own.
     full = "ongkir pengiriman ke bandung berapa hari"
     assert retrieval_query(full, history) == full
